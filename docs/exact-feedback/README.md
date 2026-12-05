@@ -213,6 +213,10 @@ Later-lane evidence (2026-11-04): communities and Requests, finding 122; New Spa
 | 180 | The arity error for an event bound through an `action` prop says "requires 2 ... supplies 2 of its 2". | One build | P3 | [arity-error-reads-as-a-match](issues/20261118-the-arity-error-for-an-event-through-an-action-prop.md) |
 | 181 | `scale` takes one number; a one-axis scale has no documented form. | One build | P3 | [scale-takes-one-number](issues/20261118-scale-takes-one-number.md) |
 | 182 | A drive cannot record sound, and no doc says so. | Two drives | P3 | [drive-cannot-record-sound](issues/20261118-a-drive-cannot-record-sound.md) |
+| 183 | A scroll-driven animation cannot address the distance past a list's end (no `calc()` or overscroll range; a `list` refuses `scroll-timeline` at the integration revision). | About 20 min; effect left out | P3 | [no-scroll-range-past-a-lists-end](issues/20261205-no-scroll-range-past-a-lists-end.md) |
+| 184 | A native view cannot follow another node's scroll offset; it reads the host's view tree. | About 15 min | P3 | [a-native-view-cannot-follow-a-scroller](issues/20261205-a-native-view-cannot-follow-a-scroller.md) |
+| 185 | A native module's `frames` ticket stands still during a drive's held drag, so a drive cannot film native motion. | About 25 min, five drives | P3 | [native-frames-stand-still-in-a-held-drag](issues/20261205-native-frames-stand-still-in-a-held-drag.md) |
+| 186 | A parent's opacity leaves a `backgroundMaterial` blur drawn; a covering native view blocks a drive's tap without naming `pointer-events`. | About 10 min | P3 | [opacity-leaves-a-material-drawn](issues/20261205-opacity-leaves-a-material-drawn.md) |
 
 ## What worked well
 

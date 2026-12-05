@@ -4,6 +4,16 @@ Mux (formerly Multiplexer) combines many chat networks into one inbox on a serve
 
 ## Status
 
+**Overscroll lights (2026-12-05, branch `feat/overscroll-lights`):** Flint's overscroll effect,
+in the logo's colors (turquoise, blue, lime from `docs/brand.md`). A native module view behind the
+chat list follows the list's UIScrollView offset (key-value observing) in UIKit's scroll frame, so
+a pull writes no per-frame state; a second instance in front draws only the 1-point strip over the
+header's separator cover, so no line shows. The header drops its soft-edge material while the list
+is pulled past its top (`roomsPulled`, written once per crossing). Exact limits: no scroll range
+past a list's end and no scroll timeline on a `list` at the integration revision, so the rows do
+not spread and nothing glows (findings 183 to 186). Verified on a Simulator with a local
+sample-chat fixture (not committed); not on a phone or with a real account.
+
 The daily-use stack review on 2026-11-18 found a delivery-cache write race, unnecessary
 full-transcript work during inbox refresh, and a send animation that could start while
 the destination was still off screen. The review fixes are grouped on the stack tip.

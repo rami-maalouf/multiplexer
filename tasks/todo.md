@@ -1,5 +1,16 @@
 # Mux: tasks
 
+## Overscroll lights (2026-12-05, branch `feat/overscroll-lights`)
+
+- [x] A pull past the top or bottom of the chat list opens a drifting mesh of soft clouds in the
+  logo's colors behind the rows (Flint's approved effect, same math). Native view
+  `overscroll-lights` (`OverscrollLights.swift`) follows the list's own scroll; drift only while
+  pulled, still under Reduce Motion. Simulator evidence with sample chats, light and dark, both edges.
+- [ ] Rami: try it on the phone with a real inbox (the Simulator showed sample chats only: no
+  test-account password on this Mac).
+- [ ] Rows spreading apart and a glowing accent control: blocked on Exact (finding 183); the inbox
+  has no accent-filled button, its bar buttons are Liquid Glass.
+
 ## Stack review (2026-11-18)
 
 - [x] Exercise delivery-store concurrency, account-scoped push cleanup, notification routing
