@@ -183,6 +183,9 @@ component InboxHeader
     underStatusBar: bool
     // the list is scrolled from its top: chats are under the header (the first row's line is covered at rest).
     scrolled: bool
+    // the list is pulled past its top: the soft edge goes, so the overscroll lights behind the list
+    // (OverscrollLights.swift) show with no line where the header starts.
+    pulled: bool
     // Reduce Transparency: a solid fade in place of the blur. dark: the dark material, the faintest grey
     // over a black page.
     solid: bool
@@ -197,7 +200,9 @@ component InboxHeader
       // showing at the status bar's foot: the strength only falls going down, and it has no
       // corner (a flat part meeting a straight fade reads as a dark line). Always drawn while the list runs
       // under the status bar, as the bottom bar's is, not only once the list scrolls.
-      if underStatusBar
+      // a pull past the top takes the soft edge away (an opacity leaves UIKit's material drawn); it covers
+      // only the empty status bar then.
+      if underStatusBar and not pulled
         view position="absolute" left=0 right=0 top=0 bottom=0 pointer-events="none"
           if solid
             view position="absolute" top=0 left=0 right=0 bottom=-40

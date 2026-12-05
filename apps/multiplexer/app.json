@@ -44,7 +44,8 @@
     "KLIPY_KEY"
   ],
   "modules": [
-    "accent-picker"
+    "accent-picker",
+    "overscroll-lights"
   ],
   "description": "All your chats from different networks, together in one app.",
   "icons": [

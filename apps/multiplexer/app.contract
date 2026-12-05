@@ -397,6 +397,8 @@ component Multiplexer
   state sentAway = ""
   // the chat list is scrolled from its top: its header softens the chats under it (InboxHeader, R05).
   state roomsScrolled = false
+  // the chat list is pulled past its top: the header clears its soft edge so the overscroll lights show.
+  state roomsPulled = false
   // the "+" panel is open, in the keyboard's place.
   state panel = false
   // the composer has the keyboard's focus (its focus and blur events): Send and the voice button
@@ -691,6 +693,8 @@ component Multiplexer
   action roomsScrolledTo(scrollLeft: number, scrollTop: number)
     if (scrollTop > 1) != roomsScrolled
       roomsScrolled = scrollTop > 1
+    if (scrollTop < -1) != roomsPulled
+      roomsPulled = scrollTop < -1
   action toUser
     focus("user")
   action toPassword
@@ -1242,7 +1246,7 @@ component Multiplexer
                 InboxHeader(title=(labelFilter == "" ? listTitle(chatList, scopeName) : activeLabelName), selecting=selecting,
                   count=chosenIds.length, done=stopSelecting, busy=pending(changedChats), problem=selectionProblem,
                   select=startSelecting, settings=showSettings, merge=openMergeSheet, largeText=viewport.accessibilityTextSize,
-                  underStatusBar=false, scrolled=false, solid=viewport.prefersReducedTransparency, dark=viewport.prefersColorScheme == "dark")
+                  underStatusBar=false, scrolled=false, pulled=false, solid=viewport.prefersReducedTransparency, dark=viewport.prefersColorScheme == "dark")
               // the list stays under the search, covered, so closing the search finds it where it was.
               if roomsShown
                 if listedRooms.length == 0 and not gridShown and not searching
@@ -1276,6 +1280,12 @@ component Multiplexer
                   // the rows run on under the home indicator (its 34 points), as Beeper's do, so the softened band
                   // under the floating bar shows rows, not empty background (R06). The bottom padding grows by the
                   // same 34 points: the last row still ends 16 points above the bar.
+                  // the overscroll lights (OverscrollLights.swift): a pull past either end of the list opens a
+                  // drifting mesh of the logo's colors behind the rows. the native view follows the list's own
+                  // scroll in UIKit's frame, so a pull writes no state. iOS only; it draws nothing at rest.
+                  if not composerSurface.desktop
+                    overscroll-lights scroller="room-list" bottom-padding="98" reduced=(viewport.prefersReducedMotion ? "true" : "false")
+                      position="absolute" inset=0 testId="overscroll-lights"
                   list id="rooms" refresh=reloadRooms refreshing=pending(roomList) flex=1 min-height=0 padding-bottom=(composerSurface.desktop ? 8 : 98) testId="room-list"
                     overflow-x="hidden" margin-bottom=(composerSurface.desktop ? 0 : -34) margin-top=(composerSurface.desktop ? 0 : -62) scroll=roomsScrolledTo
                     // no UIKit edge effect: the header and the bottom bar draw their own soft edges; UIKit's
@@ -1288,7 +1298,7 @@ component Multiplexer
                       InboxHeader(title=(labelFilter == "" ? listTitle(chatList, scopeName) : activeLabelName), selecting=selecting,
                         count=chosenIds.length, done=stopSelecting, busy=pending(changedChats), problem=selectionProblem,
                         select=startSelecting, settings=showSettings, merge=openMergeSheet, largeText=viewport.accessibilityTextSize,
-                        underStatusBar=(not composerSurface.desktop), scrolled=roomsScrolled, solid=viewport.prefersReducedTransparency, dark=viewport.prefersColorScheme == "dark")
+                        underStatusBar=(not composerSurface.desktop), scrolled=roomsScrolled, pulled=roomsPulled, solid=viewport.prefersReducedTransparency, dark=viewport.prefersColorScheme == "dark")
                     if gridShown
                       PinnedGrid(rooms=roomList.pinned, open=tapPinned, aim=aim, menu="chat-menu", selecting=selecting,
                         chosen=selectedChats, busy=pending(changedChats))
@@ -1329,6 +1339,11 @@ component Multiplexer
                             flex-shrink=0 scroll-snap-align="start" testId=`swipe-mute-${r.id}`
                             image (r.muted ? "symbol:notifications" : "symbol:icon.bell-slash")
                             text (r.muted ? "Unmute" : "Mute")
+                  // in front of the list, the same light only over the content's top edge, where the header's
+                  // cover for the list's first separator would read as a line during a pull.
+                  if not composerSurface.desktop
+                    overscroll-lights scroller="room-list" seam="top" reduced=(viewport.prefersReducedMotion ? "true" : "false")
+                      position="absolute" inset=0 pointer-events="none" testId="overscroll-seam"
               else if not searching
                 if failed(roomList) and not pending(roomList)
                   column flex=1 justify-content="center" align-items="center" gap=12 padding=24
