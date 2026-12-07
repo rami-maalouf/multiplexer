@@ -8,15 +8,16 @@ bridge. [The self-hosting guide](self-hosting.md) describes that setup.
 ## iPhone
 
 Mux targets iOS 17 or newer. Everyone uses the same [main iPhone preview](https://appdrop.app/d/nb2nfrv68c)
-for shared releases. Save that link and reopen it for updates. Under **People you approve**,
-request approval for your iPhone on the first install.
+for shared releases. Install from that link using your own Apple account, and keep using
+the same account for updates. When AppDrop shows that automatic updates are on, new
+versions install while AppDrop VPN is on. You can also reopen the link and tap
+**Update available**. Publishing makes the new version available to everyone on that link.
 
-If the link asks you to sign the app with your own Apple account, pause and keep using
-your working copy. On December 7 that route installed a second Mux beside the original.
-The maintainer then updated the original from build 1 to build 7 in place with matching
-signing and verified the installed build on the phone. If you already have two icons,
-keep the one with your chats signed in. A copy with another bundle identifier has its own
-data; verify your session and access to encrypted chats before removing either copy.
+A copy installed directly from a Mac or from another drop may have a different app
+identifier. On December 7 the main link installed a second icon beside the maintainer's
+direct install. The direct install was updated separately from build 1 to 7. If you have
+two copies, keep the one with your chats signed in until you have confirmed access to
+your encrypted chats in the copy you plan to use.
 
 TestFlight archives have been uploaded, including build 4 on 2026-11-08, but this
 repository does not publish a verified public TestFlight invitation or App Store
@@ -92,17 +93,15 @@ bun scripts/publish-ios-preview.ts <next-build-number>
 ```
 
 The publisher requires `main`, checks the app and extension identity and entitlements,
-and sends an explicit update to this drop. It checks owner-signing mode before upload
+and sends an explicit update to this drop. It checks recipient-signing mode before upload
 and reads back the published build and revision. For a local package only, use
 `bun scripts/preview-ios.ts <build-number>`.
 
-In the existing drop's management page, choose **Who Can Install > People you approve**.
-Select the original Apple team. AppDrop asks the owner to grant an App Store Connect
-key with the App Manager role and approve each iPhone. Public drop metadata confirms
-the mode and source bundle. To verify the first owner-signed update, install from the
-link on an approved iPhone already running the original, read back the build under
-`com.ramimaalouf.multiplexer`, and confirm the existing chats open. Repeat on a second
-tester's iPhone before declaring the shared rollout verified.
+Keep **Who Can Install > Anyone with the link**. The Apple team above identifies the
+source archive. AppDrop signs the installed copy for each recipient. For a device-level
+check, record the build and installed identifier of a tester's existing AppDrop copy.
+After updating, confirm the new build has that same identifier and the tester's existing
+chats open. Signing with another Apple team can also affect push notifications.
 
 **The gateway is chosen at build time.** The maintainer defaults in
 `ios.config.json` use `sygnal.ramimaalouf.com`; self-hosted builds use their own

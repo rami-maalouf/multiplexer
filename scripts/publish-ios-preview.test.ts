@@ -1,9 +1,9 @@
 import { expect, test } from 'bun:test';
 import { previewURL, publishPreview } from './publish-ios-preview.ts';
 
-const current = { id: 'nb2nfrv68c', bundleId: 'com.ramimaalouf.multiplexer', version: '7', revision: 5, adhoc: { teamName: 'Rami Maalouf' } };
+const current = { id: 'nb2nfrv68c', bundleId: 'com.ramimaalouf.multiplexer', version: '7', revision: 5 };
 const next = { ...current, version: '8', revision: 6 };
-type State = Omit<typeof current, 'adhoc'> & { adhoc?: typeof current.adhoc };
+type State = typeof current & { adhoc?: { teamName?: string } };
 
 function run(states: State[], calls: string[], build = '8') {
   return publishPreview(build, {
@@ -24,8 +24,8 @@ test('a shared update checks the same drop again and confirms the new public bui
   expect(calls).toEqual(['build 8', 'upload Mux.ipa']);
 });
 
-test('recipient signing, another drop, a different bundle or a reused build stops before packaging', async () => {
-  for (const state of [{ ...current, adhoc: undefined }, { ...current, adhoc: { teamName: 'Other team' } },
+test('owner signing, another drop, a different bundle or a reused build stops before packaging', async () => {
+  for (const state of [{ ...current, adhoc: {} }, { ...current, adhoc: { teamName: 'Rami Maalouf' } },
     { ...current, id: 'other' }, { ...current, bundleId: 'org.example' }, next]) {
     const calls: string[] = [];
     await expect(run([state], calls)).rejects.toThrow();
@@ -34,7 +34,7 @@ test('recipient signing, another drop, a different bundle or a reused build stop
 });
 
 test('changing the mode or publishing concurrently during packaging stops the upload', async () => {
-  for (const state of [{ ...current, adhoc: undefined }, next]) {
+  for (const state of [{ ...current, adhoc: { teamName: 'Rami Maalouf' } }, next]) {
     const calls: string[] = [];
     await expect(run([current, state], calls)).rejects.toThrow();
     expect(calls).toEqual(['build 8']);

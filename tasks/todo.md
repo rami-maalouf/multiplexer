@@ -4,8 +4,9 @@
 
 - [x] Read both installed identifiers on the iPhone and verify the original updated from 1 to 7.
 - [x] Pin shared publication to the existing main link and check its signing mode before upload.
-- [ ] Enable owner-team signing on that link and verify an in-place update from it on the
-  maintainer's and a second tester's iPhone, including access to their existing chats.
+- [x] Keep recipient signing, verify the live preflight and keep one URL for all testers.
+- [ ] At the next app release, verify the build changes in place on a tester's existing
+  recipient-signed copy, including access to their existing chats.
 
 ## KLIPY release configuration (2026-12-07)
 

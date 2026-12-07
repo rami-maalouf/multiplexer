@@ -55,8 +55,8 @@ integration and its public-reproduction limit are documented in CONTRIBUTING.md.
 
 Publish shared iPhone updates from `main` with `bun scripts/publish-ios-preview.ts <next-build-number>`.
 Every tester uses the [existing main preview](https://appdrop.app/d/nb2nfrv68c). Update that drop
-in place with the original Mux identity. Never create a branch drop, substitute another link or
-fall back to recipient signing for shared releases. See [iPhone distribution](docs/install.md#appdrop-previews).
+in place with the original Mux source bundle. Keep **Anyone with the link** so testers continue
+signing with their own Apple accounts. Never create a branch drop or substitute another link. See [iPhone distribution](docs/install.md#appdrop-previews).
 
 After a fresh clone, or after any edit in `matrix-core/`:
 

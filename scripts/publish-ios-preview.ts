@@ -5,8 +5,6 @@ const origin = 'https://appdrop.app';
 const id = 'nb2nfrv68c';
 const bundleId = 'com.ramimaalouf.multiplexer';
 const teamId = '3V2UU7RRK9';
-// appdrop exposes the selected team's name; the archive check uses its apple team id.
-const teamName = 'Rami Maalouf';
 export const previewURL = `${origin}/d/${id}`;
 
 type Drop = { id: string; bundleId: string; version: string; revision: number; adhoc?: { teamName?: string } };
@@ -22,8 +20,8 @@ export function checkDrop(drop: Drop): void {
       || !Number.isSafeInteger(drop.revision) || drop.revision < 1) {
     throw new Error('unexpected identity or release metadata on the main preview');
   }
-  if (drop.adhoc?.teamName !== teamName) {
-    throw new Error(`build ${drop.version}, revision ${drop.revision}: enable “People you approve” with Apple team ${teamId} on ${previewURL} before publishing`);
+  if (drop.adhoc != null) {
+    throw new Error(`build ${drop.version}, revision ${drop.revision}: the shared preview uses recipient signing; check Who Can Install on ${previewURL} before publishing`);
   }
 }
 
@@ -52,7 +50,7 @@ export async function publishPreview(build: string, operations = release): Promi
   const published = await operations.readDrop();
   checkDrop(published);
   if (published.version !== build || published.revision <= current.revision) {
-    throw new Error('upload returned but the expected owner-signed release could not be confirmed; inspect the link before retrying');
+    throw new Error('upload returned but the expected shared release could not be confirmed; inspect the link before retrying');
   }
   console.log(`Mux build ${build}, revision ${published.revision}: ${previewURL}`);
 }
@@ -64,7 +62,7 @@ if (import.meta.main) {
     if (args[0] === '--check') {
       const drop = await readDrop();
       checkDrop(drop);
-      console.log(`Mux build ${drop.version}, revision ${drop.revision}, People you approve (${drop.adhoc?.teamName}): ${previewURL}`);
+      console.log(`Mux build ${drop.version}, revision ${drop.revision}, recipient signing: ${previewURL}`);
     } else {
       const config = loadIOSConfig();
       if (config.bundleId !== bundleId || config.teamId !== teamId) throw new Error('shared releases require the original Mux bundle and Apple team');
