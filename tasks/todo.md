@@ -1,5 +1,21 @@
 # Mux: tasks
 
+## Quoted reply performance (2026-12-07)
+
+- [x] Reproduce the signed-in quoted reply on the original Expo iPhone 17 simulator
+  build. Two warmups and five measured runs used the same isolated test chat. The
+  receiving account confirmed the relation in every run. The first uncached open
+  showed a spinner through about 0.91 s and the full chat by about 0.97 s in the
+  recording. Synapse logged no timeline pagination HTTP request for that opening.
+- [x] End MatrixCore's quiet wait at its actual deadline, retaining the grace period
+  after the latest timeline diff and the full first screen. The Swift method probe
+  used two warmups and five repetitions per scenario. The 150 ms quiet case took
+  206.6–217.2 ms before and 150.2–157.3 ms after. A late diff and a short timeout
+  verified both deadlines. MatrixCore typechecked for the arm64 iOS Simulator.
+- [ ] Compare a candidate build on a fresh Expo simulator chat open. The baseline
+  Time Profiler capture failed to flush, so the standalone probe establishes the
+  quiet wait's own timing and the recording establishes the separate screen timing.
+
 ## Overscroll lights (2026-12-05, branch `feat/overscroll-lights`)
 
 - [x] A pull past the top or bottom of the chat list opens a drifting mesh of soft clouds in the

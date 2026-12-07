@@ -4,6 +4,15 @@ Mux (formerly Multiplexer) combines many chat networks into one inbox on a serve
 
 ## Status
 
+**Quoted reply performance (2026-12-07):** The original build's first uncached chat
+showed the agenda by about 0.97 s on an Expo iPhone 17 simulator. Warm opens showed
+content during navigation. MatrixCore now sleeps to the timeline's quiet deadline
+using a monotonic clock. In a standalone Swift probe of the actual method, a
+150 ms quiet window took 212 ms at the median before and 152 ms after. Five warm
+quoted replies on the original build reached the receiver with the intended event
+relation. The quiet-window probe does not measure an installed candidate's chat
+opening. See `tasks/todo.md`.
+
 **Overscroll lights (2026-12-05, branch `feat/overscroll-lights`):** Flint's overscroll effect,
 in the logo's colors (turquoise, blue, lime from `docs/brand.md`). A native module view behind the
 chat list follows the list's UIScrollView offset (key-value observing) in UIKit's scroll frame, so
