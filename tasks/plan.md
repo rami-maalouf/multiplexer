@@ -4,6 +4,13 @@ Mux (formerly Multiplexer) combines many chat networks into one inbox on a serve
 
 ## Status
 
+**KLIPY GIF search (2026-12-07):** the December 5 overscroll distribution receipt recorded an
+empty default for the app key. Both trending and typed searches returned immediately without
+a request. The Apple release build now checks the compiled module's setting before packaging.
+Development builds still allow a missing key. A normally launched iPhone simulator with a
+synthetic chat rendered live results for `cats`; selecting Dancing Cats staged its animated
+image. Build 7's preview IPA contains the configured key and the notification extension.
+
 **Quoted reply from the unread inbox (2026-12-07):** the original iPhone 17 Expo
 Simulator build showed the outgoing quote and bubble before the receipt. The UX
 change shows `Sending…` while pending and the actual receipt during the flight.

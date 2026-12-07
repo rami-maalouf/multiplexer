@@ -60,6 +60,13 @@ describe.skipIf(!archive)("actual store archive", () => {
   const app = () => join(applications, readdirSync(applications).find((name) => name.endsWith(".app"))!);
   const extension = () => join(app(), "PlugIns/MultiplexerNotifications.appex");
 
+  test("ships a configured key for GIF search", () => {
+    const receipt = JSON.parse(readFileSync(join(app(), "receipt.json"), "utf8"));
+    const key = receipt.build.settings.env.KLIPY_KEY;
+    const length = typeof key?.value === "string" ? key.value.trim().length : key?.length;
+    expect(length).toBeGreaterThan(0);
+  });
+
   test("embeds a notification service with matching version and shared session configuration", () => {
     const main = plist(join(app(), "Info.plist"));
     expect(existsSync(extension())).toBe(true);

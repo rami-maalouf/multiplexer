@@ -1,5 +1,14 @@
 # Mux: tasks
 
+## KLIPY release configuration (2026-12-07)
+
+- [x] Reproduce the empty-key error in the native picker and confirm the December 5 distribution
+  receipt used the empty default. Recover the project's test key and restore the build checkout.
+- [x] Refuse an Apple release with an empty compiled key. Run the same archive command with a
+  working key and verify the key in the packaged IPA without printing it.
+- [x] Verify trending and `cats` against live KLIPY, inspect the visible grid, select Dancing Cats
+  and see it in the composer. The Matrix room was a local fixture. No message was sent.
+
 ## Quoted reply from the unread inbox (2026-12-07)
 
 - [x] Give both agents the same original build and matching synthetic timelines on separate Expo iPhone 17 sessions.

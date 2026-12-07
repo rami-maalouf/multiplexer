@@ -69,7 +69,8 @@ GIFs (B12) need KLIPY's app key at build. Once per checkout, and after the key c
 ./scripts/setup-klipy-key.sh   # Keychain -> apps/multiplexer/.env.local (gitignored)
 ```
 
-Without it the app builds, and the GIF sheet says it could not load GIFs.
+Apple release builds check the embedded key before packaging. Development builds can run
+without the key, in which case the GIF sheet reports that it could not load GIFs.
 
 MatrixCore live tests require configured Keychain test credentials and network access.
 The full suite can take many minutes; timings from early focused runs do not

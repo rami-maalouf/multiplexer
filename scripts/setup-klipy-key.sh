@@ -7,12 +7,16 @@ set -euo pipefail
 root="$(cd "$(dirname "$0")/.." && pwd)"
 account="${KLIPY_ACCOUNT:-test}"
 key="$(security find-generic-password -s multiplexer-klipy -a "$account" -w)"
+if [[ ! "$key" =~ ^[^[:space:]]+$ ]]; then
+  echo "the KLIPY Keychain item is empty or contains whitespace" >&2
+  exit 1
+fi
 env_file="$root/apps/multiplexer/.env.local"
-touch "$env_file"
-chmod 600 "$env_file"
-# keep the file's other lines; replace the key's.
-grep -v '^KLIPY_KEY=' "$env_file" > "$env_file.tmp" || true
-printf 'KLIPY_KEY=%s\n' "$key" >> "$env_file.tmp"
-mv "$env_file.tmp" "$env_file"
-chmod 600 "$env_file"
+tmp="$(mktemp "$env_file.XXXXXX")"
+trap 'rm -f "$tmp"' EXIT
+if [[ -f "$env_file" ]]; then
+  awk '!/^[[:space:]]*(export[[:space:]]+)?KLIPY_KEY[[:space:]]*=/' "$env_file" > "$tmp"
+fi
+printf 'KLIPY_KEY=%s\n' "$key" >> "$tmp"
+mv "$tmp" "$env_file"
 echo "KLIPY_KEY ($account) written to apps/multiplexer/.env.local"

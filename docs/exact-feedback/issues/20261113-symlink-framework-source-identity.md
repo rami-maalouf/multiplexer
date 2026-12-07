@@ -27,3 +27,6 @@ the next build failed with two `mismatched types` errors between two copies of o
 (`exact_markdown`): an unhashed `libexact_markdown_editor.rlib` built through the symlink path
 stayed in the target folder. Deleting that rlib and its two fingerprints fixed it. About fifteen
 minutes. Cleaning stale framework crates when `update` changes the framework path would avoid it.
+
+On 2026-12-07 an isolated build reproduced the package-manifest identity error after about a
+minute of compilation. An independent framework directory passed source identity capture.

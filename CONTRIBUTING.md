@@ -114,7 +114,8 @@ entries and live server are not prerequisites available to contributors. GIF
 search additionally needs your own KLIPY app key in the gitignored
 `apps/multiplexer/.env.local` as `KLIPY_KEY`. The Keychain helper
 `scripts/setup-klipy-key.sh` is for checkouts with a configured
-`multiplexer-klipy` item; do not expect it to work on a fresh Mac.
+`multiplexer-klipy` item. Configure the key in the checkout that produces your Apple release.
+The release build checks the embedded key before packaging, including for AppDrop previews.
 
 For iPhone push, see [installation and push requirements](docs/install.md#notifications).
 For a build signed by your own Apple team and using your own gateway, follow

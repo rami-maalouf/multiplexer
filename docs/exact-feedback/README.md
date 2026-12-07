@@ -218,7 +218,7 @@ Later-lane evidence (2026-11-04): communities and Requests, finding 122; New Spa
 | 185 | A native module's `frames` ticket stands still during a drive's held drag, so a drive cannot film native motion. | About 25 min, five drives | P3 | [native-frames-stand-still-in-a-held-drag](issues/20261205-native-frames-stand-still-in-a-held-drag.md) |
 | 186 | A parent's opacity leaves a `backgroundMaterial` blur drawn; a covering native view blocks a drive's tap without naming `pointer-events`. | About 10 min | P3 | [opacity-leaves-a-material-drawn](issues/20261205-opacity-leaves-a-material-drawn.md) |
 | 187 | An iOS build asks to rename the brand manifest when the launcher resolved the wrong framework revision. | About three minutes of diagnosis and a cold build | P3 | [framework revision mismatch](issues/20261207-a-build-error-asks-for-a.md) |
-
+| 188 | A simulator CLI launch can block the image workers opening capture assets, leaving remote thumbnails blank. | About seven minutes | P2 | [simulator capture asset path](issues/20261207-simulator-capture-asset-path.md) |
 
 ## What worked well
 
@@ -269,7 +269,7 @@ it must keep `!/.exact/diary/`.
 | Finding | Cost | Severity | Evidence |
 |---|---|---|---|
 | frame omits the keyboard toolbar lift | about 45 min | P3 | [keyboard geometry](issues/20261113-frame-omits-keyboard-toolbar-lift.md) |
-| framework symlink fails source identity capture | about 5 min and rebuilding | P3 | [build paths](issues/20261113-symlink-framework-source-identity.md) |
+| framework symlink fails source identity capture (also reproduced 2026-12-07) | about 5 min and rebuilding | P3 | [build paths](issues/20261113-symlink-framework-source-identity.md) |
 | chat recipe omits the template send handoff | about 20 min | P3 | [send recipe](issues/20261113-chat-send-motion-recipe.md) |
 
 ## Send coordination findings (2026-11-13)

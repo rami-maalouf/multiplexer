@@ -17,3 +17,4 @@ exact-js = { path = "../../../../exact/expo-exact/js" }
 
 [build-dependencies]
 exact-js-bake = { path = "../../../../exact/expo-exact/js/bake" }
+serde_json = "1"
