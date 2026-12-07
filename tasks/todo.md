@@ -7,6 +7,12 @@
   [dark](evidence/receipt-circles-20261207/inbox-dark.png) appearances. Check the conversation
   status line and accessible receipt text for WhatsApp and Signal.
 - [x] Allow the archive packaging test enough time to package a real IPA during a native build.
+- [x] 14 native iPhone tests passed. The Bun run passed 113 checks with two fixture-dependent
+  skips; the separate build 8 archive run passed 13 checks with one distribution-export skip.
+- [x] Installed the original bundle on the maintainer's iPhone and read back build 8, previously 7.
+  The authenticated publishing Mac verified the IPA SHA-256 and updated the existing main drop.
+  Public readback confirmed version 0.1.0, build 8, revision 6, recipient signing.
+  Source IPA SHA-256: `65c5edc3e23a073f5666eca18491170dff8e053bddd1a24c6d03140e6588fce2`.
 
 ## Shared iPhone updates (2026-12-07)
 
