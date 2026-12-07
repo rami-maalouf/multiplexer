@@ -4,14 +4,16 @@ Mux (formerly Multiplexer) combines many chat networks into one inbox on a serve
 
 ## Status
 
-**Quoted reply performance (2026-12-07):** The original build's first uncached chat
-showed the agenda by about 0.97 s on an Expo iPhone 17 simulator. Warm opens showed
-content during navigation. MatrixCore now sleeps to the timeline's quiet deadline
-using a monotonic clock. In a standalone Swift probe of the actual method, a
-150 ms quiet window took 212 ms at the median before and 152 ms after. Five warm
-quoted replies on the original build reached the receiver with the intended event
-relation. The quiet-window probe does not measure an installed candidate's chat
-opening. See `tasks/todo.md`.
+**Quoted reply from the unread inbox (2026-12-07):** the original iPhone 17 Expo
+Simulator build showed the outgoing quote and bubble before the receipt. The UX
+change shows `Sending…` while pending and the actual receipt during the flight.
+The separate MatrixCore change wakes at the timeline's quiet deadline. Five
+Swift samples put the 150 ms quiet wait at 212 ms before and 152 ms after at the
+median. Five uncached chat opens per build measured 0.95 s before and 0.85 s
+after at the median, with a slower 1.25 s candidate run. Warm full-flow times
+were 18.80 s and 18.67 s at the median with overlapping ranges. The combined
+cloud replay sent the quoted reply and the receiver verified its event relation.
+75 Bun tests and 14 native iOS tests passed. See [recordings and raw data](evidence/quoted-reply-20261207/README.md).
 
 **Overscroll lights (2026-12-05, branch `feat/overscroll-lights`):** Flint's overscroll effect,
 in the logo's colors (turquoise, blue, lime from `docs/brand.md`). A native module view behind the

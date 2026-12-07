@@ -1,0 +1,158 @@
+{
+  "samples": [
+    {
+      "sample": "perf-only-1",
+      "lineMatches": true,
+      "visualMs": {
+        "inboxToAgenda": 610.0492350260417,
+        "replyToQuote": 498.007080078125,
+        "sendToVisibleEcho": 424.9641191406263,
+        "sendToReceipt": 1159.9641191406263,
+        "inboxToReceipt": 18395.049568359376
+      },
+      "controllerMs": {
+        "inboxToAgenda": 1078,
+        "replyToQuote": 1158,
+        "sendToReceipt": 1999,
+        "inboxToReceipt": 19051,
+        "typing": 12999.392333,
+        "sendCommandToServerTimestamp": 591
+      }
+    },
+    {
+      "sample": "perf-only-2",
+      "lineMatches": true,
+      "visualMs": {
+        "inboxToAgenda": 648.2504069010417,
+        "replyToQuote": 631.3902994791665,
+        "sendToVisibleEcho": 403.52099609375,
+        "sendToReceipt": 1203.52099609375,
+        "inboxToReceipt": 18651.583740234375
+      },
+      "controllerMs": {
+        "inboxToAgenda": 1182,
+        "replyToQuote": 1247,
+        "sendToReceipt": 1990,
+        "inboxToReceipt": 19370,
+        "typing": 13181.270666999999,
+        "sendCommandToServerTimestamp": 555
+      }
+    },
+    {
+      "sample": "perf-only-3",
+      "lineMatches": true,
+      "visualMs": {
+        "inboxToAgenda": 652.8328450520835,
+        "replyToQuote": 533.674641927083,
+        "sendToVisibleEcho": 414.11669921875,
+        "sendToReceipt": 1197.4496992187524,
+        "inboxToReceipt": 18802.832511718752
+      },
+      "controllerMs": {
+        "inboxToAgenda": 1269,
+        "replyToQuote": 1272,
+        "sendToReceipt": 2083,
+        "inboxToReceipt": 19631,
+        "typing": 13323.534208000001,
+        "sendCommandToServerTimestamp": 604
+      }
+    },
+    {
+      "sample": "perf-only-4",
+      "lineMatches": true,
+      "visualMs": {
+        "inboxToAgenda": 662.5043131510415,
+        "replyToQuote": 523.690755208333,
+        "sendToVisibleEcho": 392.866943359375,
+        "sendToReceipt": 1196.1999433593737,
+        "inboxToReceipt": 18674.170646484374
+      },
+      "controllerMs": {
+        "inboxToAgenda": 1015,
+        "replyToQuote": 1207,
+        "sendToReceipt": 2147,
+        "inboxToReceipt": 19445,
+        "typing": 13307.479833000001,
+        "sendCommandToServerTimestamp": 591
+      }
+    },
+    {
+      "sample": "perf-only-5",
+      "lineMatches": true,
+      "visualMs": {
+        "inboxToAgenda": 664.66552734375,
+        "replyToQuote": 535.473795572917,
+        "sendToVisibleEcho": 156.12646484375,
+        "sendToReceipt": 962.7934648437513,
+        "inboxToReceipt": 18796.33252734375
+      },
+      "controllerMs": {
+        "inboxToAgenda": 1154,
+        "replyToQuote": 1141,
+        "sendToReceipt": 2211,
+        "inboxToReceipt": 19892,
+        "typing": 13327.782334,
+        "sendCommandToServerTimestamp": 630
+      }
+    }
+  ],
+  "video": {
+    "inboxToAgenda": {
+      "median": 653,
+      "minimum": 610,
+      "maximum": 665
+    },
+    "replyToQuote": {
+      "median": 534,
+      "minimum": 498,
+      "maximum": 631
+    },
+    "sendToVisibleEcho": {
+      "median": 404,
+      "minimum": 156,
+      "maximum": 425
+    },
+    "sendToReceipt": {
+      "median": 1196,
+      "minimum": 963,
+      "maximum": 1204
+    },
+    "inboxToReceipt": {
+      "median": 18674,
+      "minimum": 18395,
+      "maximum": 18803
+    }
+  },
+  "controller": {
+    "inboxToAgenda": {
+      "median": 1154,
+      "minimum": 1015,
+      "maximum": 1269
+    },
+    "replyToQuote": {
+      "median": 1207,
+      "minimum": 1141,
+      "maximum": 1272
+    },
+    "sendToReceipt": {
+      "median": 2083,
+      "minimum": 1990,
+      "maximum": 2211
+    },
+    "inboxToReceipt": {
+      "median": 19445,
+      "minimum": 19051,
+      "maximum": 19892
+    },
+    "typing": {
+      "median": 13307,
+      "minimum": 12999,
+      "maximum": 13328
+    },
+    "sendCommandToServerTimestamp": {
+      "median": 591,
+      "minimum": 555,
+      "maximum": 630
+    }
+  }
+}

@@ -94,3 +94,13 @@ exact_markdown::style::Styled, found Styled`). Package paths also needed alignme
 Canonical integration/package paths and an isolated Cargo target are the local build
 workaround. Investigation and attempted builds cost about five minutes before the clean
 build. Canonicalizing dependency identities before compilation would prevent this mismatch.
+
+## 2026-12-07 follow-up
+
+From an isolated git worktree, pointing `EXACT2` at the prepared framework
+checkout reached `contract build`. It reported that a declared
+`@exact/clipboard` package was not installed and suggested
+`bun install --frozen-lockfile`. The app's file dependencies still pointed
+below a different worktree root. About one minute to diagnose. Validation
+moved to the already provisioned sibling checkout. A shared resolution rule
+would let the launcher and package lookup resolve the same framework root.

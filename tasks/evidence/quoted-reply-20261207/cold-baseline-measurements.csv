@@ -1,0 +1,6 @@
+sample,video_tap_seconds,video_transcript_after_tap_seconds,controller_elapsed_seconds
+cold-baseline-stable-1,0.6169169921875,0.90,1.4701210000
+cold-baseline-stable-2,0.570944091796875,0.90,1.4355320000
+cold-baseline-stable-3,0.547837890625,0.95,1.3708160000
+cold-baseline-stable-4,0.6159912109375,0.95,1.4471130000
+cold-baseline-stable-5,0.57347509765625,0.95,1.4265560000

@@ -1,0 +1,158 @@
+{
+  "samples": [
+    {
+      "sample": "m1",
+      "lineMatches": true,
+      "visualMs": {
+        "inboxToAgenda": 593.3319498697917,
+        "replyToQuote": 572.824788411458,
+        "sendToVisibleEcho": 410.7685625000013,
+        "sendToReceipt": 1192.4345625000024,
+        "inboxToReceipt": 19189.998283203127
+      },
+      "controllerMs": {
+        "inboxToAgenda": 1270,
+        "replyToQuote": 1407,
+        "sendToReceipt": 2060,
+        "inboxToReceipt": 19928,
+        "typing": 13351.266208,
+        "sendCommandToServerTimestamp": 600
+      }
+    },
+    {
+      "sample": "m2",
+      "lineMatches": true,
+      "visualMs": {
+        "inboxToAgenda": 629.120849609375,
+        "replyToQuote": 549.3290201822915,
+        "sendToVisibleEcho": 370.8918378906237,
+        "sendToReceipt": 1159.2258378906226,
+        "inboxToReceipt": 18795.787849609373
+      },
+      "controllerMs": {
+        "inboxToAgenda": 1052,
+        "replyToQuote": 1355,
+        "sendToReceipt": 2126,
+        "inboxToReceipt": 19507,
+        "typing": 13099.914959,
+        "sendCommandToServerTimestamp": 673
+      }
+    },
+    {
+      "sample": "m3",
+      "lineMatches": true,
+      "visualMs": {
+        "inboxToAgenda": 617.9536946614583,
+        "replyToQuote": 612.761149088542,
+        "sendToVisibleEcho": 295.98265820312736,
+        "sendToReceipt": 1087.649658203125,
+        "inboxToReceipt": 18764.620361328125
+      },
+      "controllerMs": {
+        "inboxToAgenda": 1209,
+        "replyToQuote": 1407,
+        "sendToReceipt": 2081,
+        "inboxToReceipt": 19662,
+        "typing": 13145.300416,
+        "sendCommandToServerTimestamp": 597
+      }
+    },
+    {
+      "sample": "m4",
+      "lineMatches": true,
+      "visualMs": {
+        "inboxToAgenda": 636.654052734375,
+        "replyToQuote": 591.784830729167,
+        "sendToVisibleEcho": 437.8022539062513,
+        "sendToReceipt": 1237.8022539062513,
+        "inboxToReceipt": 19168.321052734376
+      },
+      "controllerMs": {
+        "inboxToAgenda": 1214,
+        "replyToQuote": 1341,
+        "sendToReceipt": 2551,
+        "inboxToReceipt": 20425,
+        "typing": 13306.347667,
+        "sendCommandToServerTimestamp": 543
+      }
+    },
+    {
+      "sample": "m5",
+      "lineMatches": true,
+      "visualMs": {
+        "inboxToAgenda": 604.6576334635417,
+        "replyToQuote": 526.9689127604161,
+        "sendToVisibleEcho": 390.3129804687487,
+        "sendToReceipt": 1175.3129804687487,
+        "inboxToReceipt": 18791.323966796874
+      },
+      "controllerMs": {
+        "inboxToAgenda": 1135,
+        "replyToQuote": 1236,
+        "sendToReceipt": 2196,
+        "inboxToReceipt": 19615,
+        "typing": 13218.90575,
+        "sendCommandToServerTimestamp": 615
+      }
+    }
+  ],
+  "video": {
+    "inboxToAgenda": {
+      "median": 618,
+      "minimum": 593,
+      "maximum": 637
+    },
+    "replyToQuote": {
+      "median": 573,
+      "minimum": 527,
+      "maximum": 613
+    },
+    "sendToVisibleEcho": {
+      "median": 390,
+      "minimum": 296,
+      "maximum": 438
+    },
+    "sendToReceipt": {
+      "median": 1175,
+      "minimum": 1088,
+      "maximum": 1238
+    },
+    "inboxToReceipt": {
+      "median": 18796,
+      "minimum": 18765,
+      "maximum": 19190
+    }
+  },
+  "controller": {
+    "inboxToAgenda": {
+      "median": 1209,
+      "minimum": 1052,
+      "maximum": 1270
+    },
+    "replyToQuote": {
+      "median": 1355,
+      "minimum": 1236,
+      "maximum": 1407
+    },
+    "sendToReceipt": {
+      "median": 2126,
+      "minimum": 2060,
+      "maximum": 2551
+    },
+    "inboxToReceipt": {
+      "median": 19662,
+      "minimum": 19507,
+      "maximum": 20425
+    },
+    "typing": {
+      "median": 13219,
+      "minimum": 13100,
+      "maximum": 13351
+    },
+    "sendCommandToServerTimestamp": {
+      "median": 600,
+      "minimum": 543,
+      "maximum": 673
+    }
+  }
+}
