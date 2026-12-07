@@ -1,0 +1,121 @@
+[
+  {
+    "run" : -2,
+    "scenario" : "quiet",
+    "wallMs" : 158.816084
+  },
+  {
+    "run" : -1,
+    "scenario" : "quiet",
+    "wallMs" : 158.111708
+  },
+  {
+    "run" : 0,
+    "scenario" : "quiet",
+    "wallMs" : 157.304792
+  },
+  {
+    "run" : 1,
+    "scenario" : "quiet",
+    "wallMs" : 150.249334
+  },
+  {
+    "run" : 2,
+    "scenario" : "quiet",
+    "wallMs" : 151.998666
+  },
+  {
+    "run" : 3,
+    "scenario" : "quiet",
+    "wallMs" : 151.291667
+  },
+  {
+    "run" : 4,
+    "scenario" : "quiet",
+    "wallMs" : 153.948916
+  },
+  {
+    "afterLastUpdateMs" : 160.052583,
+    "run" : -2,
+    "scenario" : "late-diff",
+    "wallMs" : 240.623041
+  },
+  {
+    "afterLastUpdateMs" : 160.069333,
+    "run" : -1,
+    "scenario" : "late-diff",
+    "wallMs" : 247.969042
+  },
+  {
+    "afterLastUpdateMs" : 156.234625,
+    "run" : 0,
+    "scenario" : "late-diff",
+    "wallMs" : 241.884625
+  },
+  {
+    "afterLastUpdateMs" : 154.288917,
+    "run" : 1,
+    "scenario" : "late-diff",
+    "wallMs" : 239.363
+  },
+  {
+    "afterLastUpdateMs" : 155.574333,
+    "run" : 2,
+    "scenario" : "late-diff",
+    "wallMs" : 239.693
+  },
+  {
+    "afterLastUpdateMs" : 153.757167,
+    "run" : 3,
+    "scenario" : "late-diff",
+    "wallMs" : 235.617834
+  },
+  {
+    "afterLastUpdateMs" : 152.286833,
+    "run" : 4,
+    "scenario" : "late-diff",
+    "wallMs" : 233.346542
+  },
+  {
+    "afterLastUpdateMs" : 111.184584,
+    "run" : -2,
+    "scenario" : "deadline",
+    "wallMs" : 194.501625
+  },
+  {
+    "afterLastUpdateMs" : 108.032667,
+    "run" : -1,
+    "scenario" : "deadline",
+    "wallMs" : 197.183459
+  },
+  {
+    "afterLastUpdateMs" : 104.685917,
+    "run" : 0,
+    "scenario" : "deadline",
+    "wallMs" : 194.790125
+  },
+  {
+    "afterLastUpdateMs" : 109.357417,
+    "run" : 1,
+    "scenario" : "deadline",
+    "wallMs" : 195.348
+  },
+  {
+    "afterLastUpdateMs" : 105.755417,
+    "run" : 2,
+    "scenario" : "deadline",
+    "wallMs" : 190.616292
+  },
+  {
+    "afterLastUpdateMs" : 101.396791,
+    "run" : 3,
+    "scenario" : "deadline",
+    "wallMs" : 190.281375
+  },
+  {
+    "afterLastUpdateMs" : 115.10075,
+    "run" : 4,
+    "scenario" : "deadline",
+    "wallMs" : 195.235042
+  }
+]

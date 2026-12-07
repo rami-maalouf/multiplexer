@@ -15,7 +15,14 @@ func moduleLog(_ line: String) {
 /// the session is in the keychain; its store is in data or the app group's container.
 final class Matrix: ExactModule {
     override class var views: [String: ExactNativeFactory] {
-        ["accent-picker": ExactNativeFactory { _, props, events in AccentPickerInstance(props, events) }]
+        var views = ["accent-picker": ExactNativeFactory { _, props, events in AccentPickerInstance(props, events) }]
+        #if os(iOS)
+        // the drifting logo-colored light behind a list pulled past its edges (OverscrollLights.swift)
+        views["overscroll-lights"] = ExactNativeFactory(for: Matrix.self, firstFrame: true) { module, props, events in
+            OverscrollLightsInstance(module, props, events)
+        }
+        #endif
+        return views
     }
 
     // the agent's data is a fresh scratch tree, so it keeps its session apart from the app's.

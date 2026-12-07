@@ -29,6 +29,10 @@ These values guided the image generation; the rendered glass includes shading an
 refraction. The app stays neutral and uses its existing appearance settings. The
 logo's colors do not override a chosen accent or message theme.
 
+One exception, at Rami's request on 2026-12-05: the overscroll lights (a pull past either end of
+the chat list) use turquoise, blue and lime as soft clouds behind the rows. They show only during
+a pull and change no accent or theme.
+
 ## App identity
 
 Use **Mux** in visible copy, device display names, push display names, and media

@@ -873,7 +873,7 @@ final class TimelineItems: TimelineListener, @unchecked Sendable {
     /// The time of the chat's newest message when it was deleted (`ChatMarks.cleared`): messages
     /// up to it do not show. 0 for none.
     private var cut: UInt64 = 0
-    private var lastUpdate = Date()
+    private var lastUpdate = ContinuousClock.now
     private var changed: (@Sendable () -> Void)?
     /// How many times the sdk cleared or reset the items: a sync with a gap can reset a timeline
     /// to its newest events, after which a page back is needed again.
@@ -929,7 +929,7 @@ final class TimelineItems: TimelineListener, @unchecked Sendable {
     func onUpdate(diff: [TimelineDiff]) {
         let changed = lock.withLock {
             for d in diff { apply(d) }
-            lastUpdate = Date()
+            lastUpdate = ContinuousClock.now
             return self.changed
         }
         changed?()
@@ -960,10 +960,15 @@ final class TimelineItems: TimelineListener, @unchecked Sendable {
     /// earliest (the diffs of a call that just returned may still be on their way), at most
     /// `limit` seconds.
     func settle(quiet: TimeInterval = 0.5, limit: TimeInterval = 5) async {
-        let start = Date()
-        while Date().timeIntervalSince(start) < limit {
-            if lock.withLock({ Date().timeIntervalSince(max(lastUpdate, start)) }) >= quiet { return }
-            try? await Task.sleep(nanoseconds: 100_000_000)
+        let clock = ContinuousClock()
+        let start = clock.now
+        let deadline = start + .seconds(limit)
+        let quietPeriod = Duration.seconds(quiet)
+        while !Task.isCancelled {
+            let now = clock.now
+            let wake = lock.withLock { min(max(lastUpdate, start) + quietPeriod, deadline) }
+            if now >= wake { return }
+            try? await clock.sleep(until: wake, tolerance: .zero)
         }
     }
 

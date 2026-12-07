@@ -1,0 +1,9 @@
+{
+  "device": "Expo iPhone 17, iOS 26.5",
+  "flow": "Open unread agenda chat, long-press the incoming message, choose Reply, type once, and send",
+  "sampledReceiptIntervalSeconds": 0.05,
+  "baseline": {"actions": 5, "backtracks": 0, "repeatedEntry": 0, "sentLabelSecondsAfterControllerTap": 1.55, "receiverRelationVerified": true},
+  "uxOnly": {"actions": 5, "backtracks": 0, "repeatedEntry": 0, "sentLabelSecondsAfterControllerTap": 0.95, "receiverRelationVerified": true},
+  "delayedServerCheck": {"isolatedServerPauseSeconds": 6, "pendingWithoutCheckmark": true, "confirmedAfterServerResumed": true, "receiverRelationVerified": true},
+  "note": "The receipt values are one recorded walkthrough per build, sampled from video using the controller gesture markers. They include controller input dispatch and are illustrative timings. The delayed-server case is a separate state check."
+}

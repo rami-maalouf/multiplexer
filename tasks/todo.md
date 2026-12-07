@@ -1,5 +1,24 @@
 # Mux: tasks
 
+## Quoted reply from the unread inbox (2026-12-07)
+
+- [x] Give both agents the same original build and matching synthetic timelines on separate Expo iPhone 17 sessions.
+- [x] Reproduce the missing send status, then verify pending, acknowledgment, and the exact quoted event on the UX-only build. The flow used five actions with zero backtracks or re-entry.
+- [x] Replace fixed timeline settle polling and compare repeat timings in Swift and on the independent performance-only build. Five measured warm runs and five fresh rooms per build. The remote Time Profiler did not flush, so the Swift probe isolates the timing mechanism. The recorded whole-flow timings include tool and typing time.
+- [x] Replay the combined build, verify receiver relation and visible receipt, and run the contract gate, 75 Bun tests, and 14 native iOS tests with 16 largest-text screens.
+- [x] Stop the Expo sessions and local Matrix fixtures. Link [recordings, method and raw data](evidence/quoted-reply-20261207/README.md).
+
+## Overscroll lights (2026-12-05, branch `feat/overscroll-lights`)
+
+- [x] A pull past the top or bottom of the chat list opens a drifting mesh of soft clouds in the
+  logo's colors behind the rows (Flint's approved effect, same math). Native view
+  `overscroll-lights` (`OverscrollLights.swift`) follows the list's own scroll; drift only while
+  pulled, still under Reduce Motion. Simulator evidence with sample chats, light and dark, both edges.
+- [ ] Rami: try it on the phone with a real inbox (the Simulator showed sample chats only: no
+  test-account password on this Mac).
+- [ ] Rows spreading apart and a glowing accent control: blocked on Exact (finding 183); the inbox
+  has no accent-filled button, its bar buttons are Liquid Glass.
+
 ## Stack review (2026-11-18)
 
 - [x] Exercise delivery-store concurrency, account-scoped push cleanup, notification routing
