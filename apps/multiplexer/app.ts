@@ -233,7 +233,7 @@ const namesText = (names: string[]): string =>
  * then "Sent" until its bridge reports that it reached the other person's device ("Delivered"; only some networks
  * report it) or someone reads it; then a direct chat says "Seen" (with the time the view writes)
  * and a group "Seen by" who. Under another person's, a group says who else has seen it.
- * ticks: the marks before your own message's status: 0 none (sending, failed, or not yours),
+ * ticks: the receipt level before your own message's status: 0 none (sending, failed, or not yours),
  * 1 sent, 2 delivered, 3 read. */
 export const statusOf = (m: Pick<MessagesAnswer['messages'][number], 'isOwn' | 'state' | 'readers' | 'isDelivered'>, group: boolean): { status: string; statusTime: number; ticks: number } => {
   const none = { status: '', statusTime: 0, ticks: 0 };

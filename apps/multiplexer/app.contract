@@ -13,7 +13,7 @@ use LabelEditor, LabelPicker from "./labels.contract"
 use ChatBar, MergeTab, ComposerNetwork, replyPlaceholder, composerPlaceholder from "./chat.contract"
 use MessageActions, ForwardSheet, ForwardChat, deleteMessageText from "./menu.contract"
 use EmojiSheet, EmojiRow, emojiGroupOf from "./emoji.contract"
-use Run, DayHeader, NewLine, StatusLine, Ticks, JumpButton, BigEmoji, RichBalloon, LinkBalloon, LinkPreview, Sticker, VideoPoster, VideoPlayer, SwipeReply, seenText, videoLabel, OlderLine from "./details.contract"
+use Run, DayHeader, NewLine, StatusLine, ReceiptMark, JumpButton, BigEmoji, RichBalloon, LinkBalloon, LinkPreview, Sticker, VideoPoster, VideoPlayer, SwipeReply, seenText, videoLabel, OlderLine from "./details.contract"
 use VoiceBar, VoiceBubble, VoiceStill, VoiceButton, VoiceCancel, VoiceStop, RecordingBar, DraftBar from "./voice.contract"
 use NewConversation from "./new-conversation.contract"
 use SearchBar, SearchResults, ChatSearchResults, JumpNote from "./search.contract"
@@ -1806,7 +1806,7 @@ component Multiplexer
                               button press=discard(m.id) destructive=true disabled=pending(discarded) testId=`discard-${m.id}`
                                 text "Delete"
                           // animate receipt heights only outside flight so they don't restart the transcript's end-follow scroll.
-                          StatusLine(label=seenText(m.status, m.statusTime, shown, time.utcOffset), own=m.isOwn, ticks=m.ticks,
+                          StatusLine(label=seenText(m.status, m.statusTime, shown, time.utcOffset), own=m.isOwn, ticks=m.ticks, network=openNetwork,
                             indent=(thread.group and not m.isOwn ? 36 : 0), identifier=`status-${m.presentationId}`,
                             reserved=(m.status != "" or (m.isOwn and m.id == lastId and m.state != "failed")),
                             reduced=(viewport.prefersReducedMotion or (flightPhase > 0 and flightRoom == openRoom)))
@@ -2186,13 +2186,11 @@ component RoomFace
         // an unread chat: a bold name and a count beside the preview; muted, a grey
         // count; with a mention, "@" and the accent. marked unread by hand: a dot.
         row gap=8 align-items="flex-start"
-          // an own message: its receipt in place of "You:": one tick once sent, two once delivered
-          // (known while its chat is open), two in the accent once seen. The ticks stand before the
-          // preview, whose second line starts under its first (a paragraph holds no svg).
+          // the receipt sits before an outgoing preview, with wrapped lines aligned under the text.
           // a word longer than the line (a link) breaks where it must, so the ellipsis ends it in its box.
           row flex=1 min-width=0 gap="0.3em" align-items="baseline" font="-exact-subheadline"
             if r.lastIsOwn and r.lastStatus != "" and r.lastMessage != ""
-              Ticks(level=(r.lastStatus == "seen" ? 3 : (r.lastStatus == "delivered" ? 2 : 1)), size=0.95,
+              ReceiptMark(network=r.network, level=(r.lastStatus == "seen" ? 3 : (r.lastStatus == "delivered" ? 2 : 1)), size=0.95,
                 label=(r.lastStatus == "seen" ? "Seen" : (r.lastStatus == "delivered" ? "Delivered" : "Sent")), identifier=`receipt-${r.id}`)
             text (r.lastMessage != "" ? preview(r) : "") font=(desktop ? "-exact-footnote" : "-exact-subheadline")
               color="-exact-secondary-label" line-clamp=(desktop and not largeText ? 1 : 2)

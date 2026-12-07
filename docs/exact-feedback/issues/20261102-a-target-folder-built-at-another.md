@@ -82,3 +82,7 @@ Reusing an app target through filesystem clones still rejected compilation with
 names the old target path and requests a rebuild, acknowledging the earlier fix.
 The copied target was moved aside and the official fresh cache seeding used instead.
 This cost one rejected build plus a fresh native build; no source workaround was needed.
+
+On 2026-12-07 a relocated simulator target again produced the improved diagnostic.
+It arrived after a 52-second Rust build. Checking its recorded path before compilation
+would have saved the redundant build.

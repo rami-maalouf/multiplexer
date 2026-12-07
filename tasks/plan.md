@@ -4,6 +4,11 @@ Mux (formerly Multiplexer) combines many chat networks into one inbox on a serve
 
 ## Status
 
+**Outgoing receipts (2026-12-07):** the inbox and latest-message status share the same neutral
+checkmark. A viewed message has a filled circle. Unseen messages have a dotted circle,
+except WhatsApp shows the bare check until delivery is confirmed. The original double checks
+and all six new WhatsApp/Signal states were observed on an iPhone simulator.
+
 **Shared iPhone releases (2026-12-07):** all testers use the existing main AppDrop link
 `nb2nfrv68c` with the original Mux source bundle and recipient signing. Each tester keeps their
 own Apple account. This stream updates copies installed from that link. The separate direct

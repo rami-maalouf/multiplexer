@@ -1,5 +1,13 @@
 # Mux: tasks
 
+## Outgoing receipt circles (2026-12-07)
+
+- [x] Reproduce the double ticks, then verify the bare, dotted and filled checks on a locally
+  staged iPhone inbox in [light](evidence/receipt-circles-20261207/inbox-light.png) and
+  [dark](evidence/receipt-circles-20261207/inbox-dark.png) appearances. Check the conversation
+  status line and accessible receipt text for WhatsApp and Signal.
+- [x] Allow the archive packaging test enough time to package a real IPA during a native build.
+
 ## Shared iPhone updates (2026-12-07)
 
 - [x] Read both installed identifiers on the iPhone and verify the original updated from 1 to 7.
