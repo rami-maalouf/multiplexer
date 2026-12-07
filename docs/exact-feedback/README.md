@@ -315,6 +315,7 @@ Findings go to the team through Exact's private feedback tool. Run it from
 
 | Date | Receipt | What | Sent by |
 |---|---|---|---|
+| 2026-12-07 | `fdba864e-a642-45c0-8e77-6bf4da4ff881` | GIF build-setting diary, including the simulator launcher finding. One diary, zero command logs and zero attachments. | Codex, with Rami's approval |
 | 2026-11-14 | `bd01a39d-7eeb-49af-8aaa-4da06a4a6d4e` | One notification-cleanup diary: delivered-notification selection and worktree compiler identities. Zero command logs or attachments; other pending diaries preserved. | Codex, with Rami's yes |
 | 2026-11-14 | `4e9f3d31-c7cb-4c50-9219-6399bebe6dcf` | One notification-tap diary: private activation metadata and runtime module naming. Zero command logs or attachments; other pending diaries preserved. | Codex, with Rami's yes |
 | 2026-11-07 | `be9ec5d7-b554-4bc1-8762-38bedae7bf5a` | 1 diary (member/composer/group fixes: finding 155, new evidence for 42 and 116) and 21 command-log lines | Codex, with Rami's prior yes |
