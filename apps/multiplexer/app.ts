@@ -229,8 +229,8 @@ const namesText = (names: string[]): string =>
   names.length <= 1 ? (names[0] ?? '')
     : names.length <= 3 ? `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`
       : `${names.slice(0, 2).join(', ')} and ${names.length - 2} others`;
-/** What shows under the chat's newest message: yours says "Sent" (our server has it) until its
- * bridge reports that it reached the other person's device ("Delivered"; only some networks
+/** What shows under the chat's newest message: yours says "Sending…" until our server has it,
+ * then "Sent" until its bridge reports that it reached the other person's device ("Delivered"; only some networks
  * report it) or someone reads it; then a direct chat says "Seen" (with the time the view writes)
  * and a group "Seen by" who. Under another person's, a group says who else has seen it.
  * ticks: the marks before your own message's status: 0 none (sending, failed, or not yours),
@@ -238,6 +238,7 @@ const namesText = (names: string[]): string =>
 export const statusOf = (m: Pick<MessagesAnswer['messages'][number], 'isOwn' | 'state' | 'readers' | 'isDelivered'>, group: boolean): { status: string; statusTime: number; ticks: number } => {
   const none = { status: '', statusTime: 0, ticks: 0 };
   if (m.isOwn) {
+    if (m.state === 'sending') return { status: 'Sending…', statusTime: 0, ticks: 0 };
     if (m.state !== 'sent') return none;
     if (m.readers.length === 0) return m.isDelivered ? { status: 'Delivered', statusTime: 0, ticks: 2 } : { status: 'Sent', statusTime: 0, ticks: 1 };
     if (!group) return { status: 'Seen', statusTime: m.readers.reduce((time, r) => Math.max(time, r.time), 0), ticks: 3 };

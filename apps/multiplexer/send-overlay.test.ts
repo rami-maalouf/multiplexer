@@ -25,6 +25,8 @@ test('send makes room immediately and identical sends have separate row identiti
   expect(thread.messages[0].status).toBe('');
   expect(thread.messages[1].startsGroup).toBe(false);
   expect(thread.messages[1].state).toBe('sending');
+  expect(thread.messages[1].status).toBe('Sending…');
+  expect(thread.messages[1].ticks).toBe(0);
   expect(empty.messages).toEqual([]);
 });
 

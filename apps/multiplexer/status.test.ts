@@ -25,8 +25,11 @@ test('a read own message is seen with the read ticks, delivered or not', () => {
   expect(statusOf({ ...own, readers: [ana, ben] }, true)).toEqual({ status: 'Seen by Ana and Ben', statusTime: 0, ticks: 3 });
 });
 
-test('a message on its way or failed has no status and no ticks', () => {
-  expect(statusOf({ ...own, state: 'sending', isDelivered: true }, false)).toEqual({ status: '', statusTime: 0, ticks: 0 });
+test('an own pending message says sending with no tick, even if delivery metadata is present', () => {
+  expect(statusOf({ ...own, state: 'sending', isDelivered: true }, false)).toEqual({ status: 'Sending…', statusTime: 0, ticks: 0 });
+});
+
+test('a failed message leaves the status line empty for the retry controls', () => {
   expect(statusOf({ ...own, state: 'failed' }, false)).toEqual({ status: '', statusTime: 0, ticks: 0 });
 });
 
