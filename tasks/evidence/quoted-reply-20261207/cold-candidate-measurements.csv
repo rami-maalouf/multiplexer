@@ -1,0 +1,6 @@
+sample,video_tap_seconds,video_transcript_after_tap_seconds,controller_elapsed_seconds
+cold-perf-only-1,0.601766845703125,1.25,2.0971930000
+cold-perf-only-2,0.45061865234375,0.85,1.1864730000
+cold-perf-only-3,0.4358916015625,0.85,1.1422420000
+cold-perf-only-4,0.5148896484375,0.85,1.1733420000
+cold-perf-only-5,0.474243408203125,0.80,1.1804830000

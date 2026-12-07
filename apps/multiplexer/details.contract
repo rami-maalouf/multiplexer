@@ -78,7 +78,7 @@ component Ticks
       if level > 1
         path d="M 9.6 9.6 L 11.5 11.5 L 19.5 2.5"
 
-// under the newest message: "Sent", "Delivered", "Seen 4:42 PM" or "Seen by Ana, Ben", on its
+// under the newest message: "Sending…", "Sent", "Delivered", "Seen 4:42 PM" or "Seen by Ana, Ben", on its
 // sender's side; before your own, its ticks.
 component StatusLine
   props

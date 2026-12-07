@@ -1795,8 +1795,8 @@ component Multiplexer
                                 text "Try Again"
                               button press=discard(m.id) destructive=true disabled=pending(discarded) testId=`discard-${m.id}`
                                 text "Delete"
-                          // changing receipt heights during flight restarts the transcript's end-follow scroll.
-                          StatusLine(label=(flightHidesReceipt and flightId == m.presentationId ? "" : seenText(m.status, m.statusTime, shown, time.utcOffset)), own=m.isOwn, ticks=m.ticks,
+                          // animate receipt heights only outside flight so they don't restart the transcript's end-follow scroll.
+                          StatusLine(label=seenText(m.status, m.statusTime, shown, time.utcOffset), own=m.isOwn, ticks=m.ticks,
                             indent=(thread.group and not m.isOwn ? 36 : 0), identifier=`status-${m.presentationId}`,
                             reserved=(m.status != "" or (m.isOwn and m.id == lastId and m.state != "failed")),
                             reduced=(viewport.prefersReducedMotion or (flightPhase > 0 and flightRoom == openRoom)))
