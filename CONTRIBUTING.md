@@ -90,9 +90,11 @@ For a preview IPA with the same notification packaging as a release:
 bun scripts/preview-ios.ts <next-build-number>
 ```
 
-This prints the IPA path and uploads nothing. Use AppDrop's owner-team **People
-you approve** mode to retain push identity; ordinary `exact share` omits the
-notification packager. For TestFlight/App Store signing without upload, use
+This prints the IPA path for local use. Maintainers publish shared iPhone updates from
+`main` with `bun scripts/publish-ios-preview.ts <next-build-number>`. It packages the
+release and updates the project's existing AppDrop link. Run it on the Mac that manages
+that link. Ordinary `exact share` skips the notification packager and can create another
+drop. For TestFlight/App Store signing without upload, use
 `./scripts/testflight.sh <next-build-number> --export`. See the
 [distribution requirements](docs/install.md#notifications) before publishing.
 

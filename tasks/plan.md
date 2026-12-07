@@ -4,6 +4,12 @@ Mux (formerly Multiplexer) combines many chat networks into one inbox on a serve
 
 ## Status
 
+**Shared iPhone releases (2026-12-07):** all testers use the existing main AppDrop link
+`nb2nfrv68c` with the original Mux bundle and Apple team. Recipient signing produced
+a second icon. A direct owner-signed update moved the original from build 1 to 7.
+The shared publisher checks the drop before uploading and verifies its revision afterward.
+Owner signing on the hosted link and a tester's in-place update remain to be verified.
+
 **KLIPY GIF search (2026-12-07):** the December 5 overscroll distribution receipt recorded an
 empty default for the app key. Both trending and typed searches returned immediately without
 a request. The Apple release build now checks the compiled module's setting before packaging.

@@ -1,5 +1,12 @@
 # Mux: tasks
 
+## Shared iPhone updates (2026-12-07)
+
+- [x] Read both installed identifiers on the iPhone and verify the original updated from 1 to 7.
+- [x] Pin shared publication to the existing main link and check its signing mode before upload.
+- [ ] Enable owner-team signing on that link and verify an in-place update from it on the
+  maintainer's and a second tester's iPhone, including access to their existing chats.
+
 ## KLIPY release configuration (2026-12-07)
 
 - [x] Reproduce the empty-key error in the native picker and confirm the December 5 distribution

@@ -20,7 +20,7 @@ function entitlements(path: string): any {
   return JSON.parse(converted.stdout.toString());
 }
 
-export function packagePreview(archive: string): string {
+export function packagePreview(archive: string, expectedBuild?: string): string {
   const applications = join(resolve(archive), 'Products/Applications');
   const apps = readdirSync(applications).filter(name => name.endsWith('.app'));
   if (apps.length !== 1) throw new Error('expected exactly one app in the preview archive');
@@ -28,6 +28,9 @@ export function packagePreview(archive: string): string {
   const extension = join(app, 'PlugIns/MultiplexerNotifications.appex');
   if (!existsSync(extension)) throw new Error('preview is missing its notification extension; build with scripts/testflight.sh --archive-only');
   const info = plist(join(app, 'Info.plist'));
+  if (expectedBuild !== undefined && info.CFBundleVersion !== expectedBuild) {
+    throw new Error('archived build number differs from the requested preview build');
+  }
   const ext = plist(join(extension, 'Info.plist'));
   const config = loadIOSConfig();
   const bundle = config.bundleId;
@@ -86,7 +89,7 @@ export function previewIOS(args: string[]): string {
   if (result.exitCode !== 0) throw new Error('preview archive build failed; nothing was uploaded');
   const archive = result.stdout.toString().match(/^archive: (.+)$/m)?.[1];
   if (!archive) throw new Error('build did not report a completed archive');
-  return packagePreview(archive);
+  return packagePreview(archive, args[0]);
 }
 
 if (import.meta.main) {

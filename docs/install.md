@@ -7,15 +7,16 @@ bridge. [The self-hosting guide](self-hosting.md) describes that setup.
 
 ## iPhone
 
-The app targets iOS 17 or newer. The existing
-[AppDrop preview link](https://appdrop.app/d/nb2nfrv68c) is the shared install path;
-follow its current pairing and signing instructions. The URL responded during
-this audit, but pairing and installation were not exercised. Preview access and
-signing can change, so a link alone does not establish notification support.
-On 2026-11-12, revision 3 (build 6) replaced the incomplete revision 2 through the
-notification-capable preview path below. The uploaded IPA includes the notification
-extension and push configuration; final AppDrop signing and physical delivery remain
-unverified.
+Mux targets iOS 17 or newer. Everyone uses the same [main iPhone preview](https://appdrop.app/d/nb2nfrv68c)
+for shared releases. Save that link and reopen it for updates. Under **People you approve**,
+request approval for your iPhone on the first install.
+
+If the link asks you to sign the app with your own Apple account, pause and keep using
+your working copy. On December 7 that route installed a second Mux beside the original.
+The maintainer then updated the original from build 1 to build 7 in place with matching
+signing and verified the installed build on the phone. If you already have two icons,
+keep the one with your chats signed in. A copy with another bundle identifier has its own
+data; verify your session and access to encrypted chats before removing either copy.
 
 TestFlight archives have been uploaded, including build 4 on 2026-11-08, but this
 repository does not publish a verified public TestFlight invitation or App Store
@@ -81,29 +82,27 @@ signed export, with no distribution artifact tests skipped.
 
 ### AppDrop previews
 
-Build a complete preview from the repository root:
+The shared release target is drop `nb2nfrv68c`, bundle `com.ramimaalouf.multiplexer`,
+and Apple team `3V2UU7RRK9`. Use the same link for all testers and releases. From
+the repository root on the Mac with the drop's management credential, run
 
 ```sh
-bun scripts/preview-ios.ts <next-build-number>
+bun scripts/publish-ios-preview.ts --check
+bun scripts/publish-ios-preview.ts <next-build-number>
 ```
 
-This builds the production archive, checks its notification extension, shared
-identity, production push and sender-photo entitlements, and prints an IPA path.
-It uploads nothing. Ordinary `bun exact.mjs share` skips this packaging step.
+The publisher requires `main`, checks the app and extension identity and entitlements,
+and sends an explicit update to this drop. It checks owner-signing mode before upload
+and reads back the published build and revision. For a local package only, use
+`bun scripts/preview-ios.ts <build-number>`.
 
-For push-capable previews, configure the AppDrop link as **People you approve**
-with the app owner's Apple team, then upload the printed IPA to that link. This
-keeps the signing team and bundle identity that the gateway serves. AppDrop's
-setup creates an App Store Connect key named AppDrop with the App Manager role;
-the owner must authorize that access and approve each iPhone. This mode is not
-yet enabled on the existing preview link. Its recipient-signing mode cannot
-preserve the owner's push identity for arbitrary Apple accounts. Re-signing with
-another team also requires that team's own gateway credentials and shared groups.
-
-The existing preview link serves revision 5 (0.1.0, build 7), confirmed through the
-public API on 2026-12-07. The uploaded IPA passed its GIF key and notification archive
-checks. AppDrop returned no warnings. Native GIF search was verified on a simulator.
-Physical installation after AppDrop re-signing and locked-phone push delivery remain unverified.
+In the existing drop's management page, choose **Who Can Install > People you approve**.
+Select the original Apple team. AppDrop asks the owner to grant an App Store Connect
+key with the App Manager role and approve each iPhone. Public drop metadata confirms
+the mode and source bundle. To verify the first owner-signed update, install from the
+link on an approved iPhone already running the original, read back the build under
+`com.ramimaalouf.multiplexer`, and confirm the existing chats open. Repeat on a second
+tester's iPhone before declaring the shared rollout verified.
 
 **The gateway is chosen at build time.** The maintainer defaults in
 `ios.config.json` use `sygnal.ramimaalouf.com`; self-hosted builds use their own
