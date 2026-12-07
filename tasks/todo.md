@@ -8,6 +8,8 @@
   working key and verify the key in the packaged IPA without printing it.
 - [x] Verify trending and `cats` against live KLIPY, inspect the visible grid, select Dancing Cats
   and see it in the composer. The Matrix room was a local fixture. No message was sent.
+- [x] Publish build 7 to the existing main preview. AppDrop confirmed revision 5 and no upload
+  warnings. The source IPA SHA-256 was `3905e1218597cdcc7bf0f983c430129102a48b140e6661bf3fb36dcf672e37a1`.
 
 ## Quoted reply from the unread inbox (2026-12-07)
 

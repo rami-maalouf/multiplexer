@@ -100,10 +100,10 @@ yet enabled on the existing preview link. Its recipient-signing mode cannot
 preserve the owner's push identity for arbitrary Apple accounts. Re-signing with
 another team also requires that team's own gateway credentials and shared groups.
 
-The complete preview IPA passed five fresh archive checks and was published to the
-existing link as revision 3 (build 6) on 2026-11-12, confirmed through the public API.
-The upload returned no warnings. AppDrop's access/signing mode was left unchanged;
-final re-signing, installation and locked-phone delivery remain separate verification gates.
+The existing preview link serves revision 5 (0.1.0, build 7), confirmed through the
+public API on 2026-12-07. The uploaded IPA passed its GIF key and notification archive
+checks. AppDrop returned no warnings. Native GIF search was verified on a simulator.
+Physical installation after AppDrop re-signing and locked-phone push delivery remain unverified.
 
 **The gateway is chosen at build time.** The maintainer defaults in
 `ios.config.json` use `sygnal.ramimaalouf.com`; self-hosted builds use their own

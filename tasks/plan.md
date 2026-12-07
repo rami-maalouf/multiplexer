@@ -10,6 +10,7 @@ a request. The Apple release build now checks the compiled module's setting befo
 Development builds still allow a missing key. A normally launched iPhone simulator with a
 synthetic chat rendered live results for `cats`; selecting Dancing Cats staged its animated
 image. Build 7's preview IPA contains the configured key and the notification extension.
+The existing main AppDrop link serves it as revision 5, verified against the public API.
 
 **Quoted reply from the unread inbox (2026-12-07):** the original iPhone 17 Expo
 Simulator build showed the outgoing quote and bubble before the receipt. The UX
