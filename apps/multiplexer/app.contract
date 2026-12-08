@@ -778,10 +778,20 @@ component Multiplexer
   action desktopDrop(event: DragEvent)
     if composerSurface.desktop and composerReady and recording == "idle" and event.files.length > 0
       preventDefault()
-      dropProblem = ""
-      dropRoom = openRoom
-      composers = withComposer(composers, composer)
-      send droppedFiles = importDroppedFiles(session.userId, openRoom, event.files, uploadLimit.bytes)
+      importFiles(event.files)
+  // a paste that carries files (a copied photo, a screenshot, a copied file) joins the tray, on the
+  // iphone and the mac alike, and inserts nothing. A paste of text alone stays the field's own, and
+  // so does any paste during an edit, which adds nothing.
+  action composerPaste(event: ClipboardEvent)
+    if composerReady and recording == "idle" and editing == "" and event.files.length > 0
+      preventDefault()
+      importFiles(event.files)
+  // dropped or pasted files are lent: each is copied into the app's own folder before it joins the tray.
+  action importFiles(paths: string[])
+    dropProblem = ""
+    dropRoom = openRoom
+    composers = withComposer(composers, composer)
+    send droppedFiles = importDroppedFiles(session.userId, openRoom, paths, uploadLimit.bytes)
   action didDropFiles
     match droppedFiles
       case some(result)
@@ -1949,12 +1959,12 @@ component Multiplexer
                       view flex-shrink=0 -exact-exit-animation="logoOut 150ms ease-in both"
                         ComposerNetwork(network=openNetwork)
                     if composerSurface.desktop
-                      textarea id="composer" key=composeKey appearance="none" outline="none" disabled=(not composerReady) value=(editing != "" ? editText : composer.text) input=editDraft focus=composerFocused blur=composerBlurred rows=1 field-sizing="content" max-height=(viewport.accessibilityTextSize ? 240 : 140)
+                      textarea id="composer" key=composeKey paste=composerPaste appearance="none" outline="none" disabled=(not composerReady) value=(editing != "" ? editText : composer.text) input=editDraft focus=composerFocused blur=composerBlurred rows=1 field-sizing="content" max-height=(viewport.accessibilityTextSize ? 240 : 140)
                         placeholder=composerPlaceholder(openNetwork, composer.attachments.length > 0, viewport.accessibilityTextSize)
                         aria-label=replyPlaceholder(openNetwork) testId="composer" flex=1 min-width=0 padding="13px 0"
                         border="none" background-color="transparent" line-height=1.25
                     else
-                      textarea id="composer" key=composeKey disabled=(not composerReady) value=(editing != "" ? editText : composer.text) input=editDraft focus=composerFocused blur=composerBlurred rows=1 field-sizing="content" max-height=(viewport.accessibilityTextSize ? 240 : 140)
+                      textarea id="composer" key=composeKey paste=composerPaste disabled=(not composerReady) value=(editing != "" ? editText : composer.text) input=editDraft focus=composerFocused blur=composerBlurred rows=1 field-sizing="content" max-height=(viewport.accessibilityTextSize ? 240 : 140)
                         placeholder=composerPlaceholder(openNetwork, composer.attachments.length > 0, viewport.accessibilityTextSize)
                         aria-label=replyPlaceholder(openNetwork) testId="composer" flex=1 min-width=0 padding="13px 0"
                         border="none" background-color="transparent" line-height=1.25

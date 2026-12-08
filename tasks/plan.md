@@ -4,6 +4,12 @@ Mux (formerly Multiplexer) combines many chat networks into one inbox on a serve
 
 ## Status
 
+**Paste into the composer (2026-12-08):** branch `fix/composer-paste` adds a `paste` listener to
+the composer on iPhone and Mac. A pasted photo, screenshot or copied file joins the tray as a
+dropped file does; a text paste is unchanged. The contract compiles and the Bun tests pass. It is
+not yet reproduced or verified in a signed-in chat, because no valid test password was available
+on the Mac mini (`tasks/todo.md`). Do not merge or publish before that check.
+
 **Outgoing receipts (2026-12-07):** the inbox and latest-message status share the same neutral
 checkmark. A viewed message has a filled circle. Unseen messages have a dotted circle,
 except WhatsApp shows the bare check until delivery is confirmed. The original double checks

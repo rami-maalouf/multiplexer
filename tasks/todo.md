@@ -1,5 +1,27 @@
 # Mux: tasks
 
+## Paste a photo or file into the composer (2026-12-08)
+
+Rami: "I cannot paste images. I can do that on Beeper." Branch `fix/composer-paste`, not merged.
+
+- [x] Cause: neither composer `textarea` had a `paste` listener. Exact offers Paste for an image
+  or file only at a field whose node or ancestor hears `paste` (its `FieldClipboardIOSTests`
+  asserts Paste is refused for an "unheard image").
+- [x] `composerPaste` on both composer fields (iPhone and Mac): a paste with files copies them
+  into the app's folder and adds them to the tray through the path a Mac file drop uses
+  (`importFiles`, shared with `desktopDrop`). A paste of text alone stays the field's own. A
+  paste during an edit or a recording adds nothing.
+- [x] `contract build` clean; `bun test` 75 passed.
+- [ ] Not reproduced or verified in a signed-in chat. The Mac mini's Keychain has no test
+  account, and the server refused the value entered for `@test1` (403 `M_FORBIDDEN`). With a
+  valid password: on the unfixed plan `type composer paste --image <png>` must leave the tray
+  empty, and on the fixed plan it must add `image.png`, which Send posts as a photo. Check a
+  text paste still inserts text, and check the Mac build.
+- [ ] Physical iPhone: copy a photo in Photos and a picture in Safari, hold the field, tap Paste.
+- [ ] The Mac mini's main checkout does not compile: its Exact clone is upstream `main`
+  (2026-12-04, wants `app.forma`), with no `local/mux-integration` branch. This lane used a copy
+  of the `mux-overscroll` worktree's Exact (2026-11-09 with the integration patches).
+
 ## Outgoing receipt circles (2026-12-07)
 
 - [x] Reproduce the double ticks, then verify the bare, dotted and filled checks on a locally
