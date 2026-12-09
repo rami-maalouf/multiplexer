@@ -4,7 +4,7 @@ Mux (formerly Multiplexer) combines many chat networks into one inbox on a serve
 
 ## Status
 
-**Expo Observe (2026-12-09).** Mux uses its existing EAS project for startup and navigation metrics, feature events, fixed operational errors, Settings ratings and Apple fatal signals. A backport adds upstream feedback to the pinned Exact integration. The Apple and web exporters retain approved route templates and remove concrete paths, bound IDs, startup trace text and exception stacks before queueing records. A signed-out production simulator sent a startup measurement and a Getting Started event that were read back from EAS. See the [verification record](todo.md#expo-observe-2026-12-09).
+**Expo Observe (2026-12-09).** Mux uses its existing EAS project for startup and navigation metrics, feature events, fixed operational errors, Settings ratings and Apple fatal signals. A backport adds upstream feedback to the pinned Exact integration. The Apple and web exporters retain approved route templates and remove concrete paths, bound IDs, startup trace text and exception stacks before queueing records. A signed-out production simulator sent a startup measurement and a Getting Started event that were read back from EAS. Build 9 shipped with the conversation swipe-back fix on the [existing AppDrop](https://appdrop.app/d/nb2nfrv68c) as revision 7 with recipient signing. See the [verification record](todo.md#expo-observe-2026-12-09).
 
 **Interactive conversation back swipe (2026-12-09).** The iPhone inbox now mounts
 a window of chat rows. On iOS 27.2 with 180 synthetic chats, the median time from
