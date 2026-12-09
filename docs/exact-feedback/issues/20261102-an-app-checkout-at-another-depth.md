@@ -104,3 +104,8 @@ checkout reached `contract build`. It reported that a declared
 below a different worktree root. About one minute to diagnose. Validation
 moved to the already provisioned sibling checkout. A shared resolution rule
 would let the launcher and package lookup resolve the same framework root.
+
+On 2026-12-09 the pinned compiler rejected the installed clipboard package's
+origin declaration. Both used a valid spelling for their own revision. A sibling
+worktree with matching packages built. Aliasing the framework into the same
+layout first failed source identity capture for the child-process manifest.

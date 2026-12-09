@@ -73,28 +73,28 @@ component BottomBar
         button popovertarget="filter-menu" appearance="none" flex=1 min-width=0 height=34 border-radius=6
           display="flex" align-items="center" justify-content="center" background-color=(filtered ? "-exact-secondary-fill" : "transparent")
           aria-label=(filtered ? `Filter, ${filterName(filter)}` : "Filter") aria-pressed=filtered title="Filter" testId="filter"
-          image "symbol:filter" font-size=16 color="-exact-label"
+          image "symbol:filter" font-size="min(-exact-title3, 24px)" color="-exact-label"
         button appearance="none" press=top flex=1 min-width=0 height=34 border-radius=6
           display="flex" align-items="center" justify-content="center" background-color=(inInbox ? "-exact-secondary-fill" : "transparent")
           aria-label=(communityName != "" ? communityName : (network == "" ? "Inbox" : networkName(network))) aria-selected=inInbox title="Inbox" testId="inbox"
           if communityName != "" and communityPicture != ""
             image communityPicture width=19 height=19 border-radius=4 object-fit="cover" aria-hidden=true
           else if communityName != ""
-            image "symbol:people" font-size=16 color="-exact-label"
+            image "symbol:people" font-size="min(-exact-title3, 24px)" color="-exact-label"
           else if network == ""
-            image "symbol:icon.tray" font-size=16 color="-exact-label"
+            image "symbol:icon.tray" font-size="min(-exact-title3, 24px)" color="-exact-label"
           else
             image `assets/networks/${network}.svg` width=19 height=19 aria-hidden=true
         button appearance="none" press=archive flex=1 min-width=0 height=34 border-radius=6
           display="flex" align-items="center" justify-content="center" background-color=(inArchive ? "-exact-secondary-fill" : "transparent")
           aria-label="Archive" aria-selected=inArchive title="Archive" testId="archive"
-          image "symbol:icon.archive" font-size=16 color="-exact-label"
+          image "symbol:icon.archive" font-size="min(-exact-title3, 24px)" color="-exact-label"
         button appearance="none" press=sheet flex=1 min-width=0 height=34
           display="flex" align-items="center" justify-content="center" aria-label="Inboxes" title="Inboxes" testId="inboxes-button"
-          image "symbol:chooser" font-size=16 color="-exact-label"
+          image "symbol:chooser" font-size="min(-exact-title3, 24px)" color="-exact-label"
         button appearance="none" press=search flex=1 min-width=0 height=34
           display="flex" align-items="center" justify-content="center" aria-label="Search" title="Search" testId="search"
-          image "symbol:search" font-size=16 color="-exact-label"
+          image "symbol:search" font-size="min(-exact-title3, 24px)" color="-exact-label"
     else
       // as iOS's scroll edge effect under a floating bar (R06): the rows stay visible under the glass, softened
       // by a thin material that is full at the screen's bottom edge and fades out a little above the bar. The
@@ -188,9 +188,8 @@ component PinnedGrid
 // the inbox's top edge (R05), as Beeper's: the title, or Select Chats' count, over the chats, which scroll on
 // under it and under the status bar, softened by the bottom bar's material recipe, mirrored (one ultra-thin
 // or dark layer plus chat.edge-bottom, full under the status bar, fading out just below the title). In the
-// list it is the first row, sticky: at rest it holds its natural height above the first chat at any text
-// size, and while scrolling it stays on top. Under the status bar: the list starts 62 points higher (the
-// status bar of the largest iPhones), so the header pads those points back. Under Reduce Transparency,
+// populated list its measured height reserves space above the first chat at any text size. The
+// header stays above the scrolling rows and covers the status band. Under Reduce Transparency,
 // UIKit draws the material solid.
 component InboxHeader
   props
@@ -205,7 +204,7 @@ component InboxHeader
     merge: action
     largeText: bool
     desktop: bool
-    // in the list, which starts under the status bar.
+    // the list and its overlaid header extend under the status bar.
     underStatusBar: bool
     // the list is scrolled from its top: chats are under the header (the first row's line is covered at rest).
     scrolled: bool
@@ -218,7 +217,7 @@ component InboxHeader
     dark: bool
   view
     // its own bottom edge: no list separator under the title (the line above the pinned chats).
-    column id="inbox-header" position="sticky" top=0 z-index=2 flex-shrink=0 padding-top=(underStatusBar ? 62 : 0) border-bottom="none"
+    column id="inbox-header" flex-shrink=0 padding=(underStatusBar ? "62px 16px 0" : 0) border-bottom="none"
       testId="inbox-header" min-width=0 flex-grow=(desktop ? 1 : 0)
       // soft edge over the list: the home bottom bar's recipe, mirrored (one material, the dark
       // one in dark mode, plus chat.edge-bottom): a little lighter than the bottom's (85%), even

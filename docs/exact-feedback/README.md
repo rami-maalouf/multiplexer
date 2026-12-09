@@ -219,6 +219,7 @@ Later-lane evidence (2026-11-04): communities and Requests, finding 122; New Spa
 | 186 | A parent's opacity leaves a `backgroundMaterial` blur drawn; a covering native view blocks a drive's tap without naming `pointer-events`. | About 10 min | P3 | [opacity-leaves-a-material-drawn](issues/20261205-opacity-leaves-a-material-drawn.md) |
 | 187 | An iOS build asks to rename the brand manifest when the launcher resolved the wrong framework revision. | About three minutes of diagnosis and a cold build | P3 | [framework revision mismatch](issues/20261207-a-build-error-asks-for-a.md) |
 | 188 | A simulator CLI launch can block the image workers opening capture assets, leaving remote thumbnails blank. | About seven minutes | P2 | [simulator capture asset path](issues/20261207-simulator-capture-asset-path.md) |
+| 189 | A windowed iOS list with a fixed header and scrolling pins needs an independently measured header and a synthetic first row. | About ten minutes | P3 | [windowed list header](issues/20261209-windowed-list-header.md) |
 
 ## What worked well
 

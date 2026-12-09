@@ -1,5 +1,32 @@
 # Mux: tasks
 
+## Interactive conversation back swipe (2026-12-09)
+
+- [x] Reproduce on the shipped Exact integration with an iPhone 18 Pro simulator
+  running iOS 27.2, 180 synthetic inbox rows and 40 messages per chat. Drag from
+  (3, 440) by 275 points over 640 ms with the keyboard closed. The outgoing
+  conversation stood still through 116 points of travel on each of three runs.
+  Main-thread sampling caught UIKit attaching the destination's offscreen views
+  and Exact updating accessibility as the transition started.
+- [x] Window the inbox's keyed rows. The first item reserves the phone header's
+  measured height and contains any pins. A keyed scroll can return to it after
+  it unmounts. The header stays above the rows at normal and accessibility text sizes.
+- [x] Repeat the same three gestures and compare a UIKit table/navigation control.
+  On a display-link callback, sample the touch's last received location and the
+  outgoing controller's presentation-layer origin in window coordinates. The
+  first sample with more than 1 point of route movement is the onset. The median
+  longest interval between callbacks fell from 152 to 54 ms. These are simulator
+  samples with a shared probe, not physical touch-to-photon timings.
+  [Individual runs](evidence/interactive-back-20261209.csv)
+- [x] Complete an edge and a content swipe, cancel a short swipe, open a room at a
+  scrolled position and return to the same rows, jump to the inbox top, reveal
+  Archive and Mute, open a pinned chat, select a room and exit selection. Inspect
+  the normal light and largest-text dark layouts.
+- [x] The 75 Bun app tests passed. The iOS native suite passed all 14 cases. The
+  first full report also flagged six fixed-size icons in the desktop inbox toolbar.
+  They now use a scalable platform text style capped at 24 points for the 34-point controls.
+- [ ] Confirm the feel on a physical iPhone.
+
 ## Paste a photo or file into the composer (2026-12-08)
 
 Rami: "I cannot paste images. I can do that on Beeper." Branch `fix/composer-paste`, not merged.
