@@ -7,7 +7,8 @@
 - [x] Test private URL parameters, dynamic trace values, unknown paths and error stacks against the actual Apple and web exporters. All eight exporter tests and five compiler tests passed. A fresh framework setup reproduced the pinned tree.
 - [x] Run 75 Bun app tests, two telemetry policy tests, five preview/setup checks and 16 native tests each on iOS and Mac. A development simulator recorded one fatal SIGTRAP after relaunch. Runtime tests used synthetic data and the signed-out UI.
 - [x] Confirm EAS received startup timings and `auth.help.opened` after tapping Getting Started in a production-mode simulator. The pinned simulator packager uses build 1, so the simulator copy used the archive’s build 9 metadata. The separately packaged device IPA contains the release Observe service, project configuration, privacy manifest and signed notification extension.
-- [ ] Confirm the existing AppDrop release and record its revision.
+- [x] Run the final iOS verifier against the rebuilt development host. All 16 tests passed, 18 screens fit at the largest text size, and light, dark and relaunch checks passed. Inspected the Settings rating controls in both appearances.
+- [ ] Publish build 9 and confirm the existing AppDrop revision. The device IPA passed packaging checks. The Mac mini received HTTP 403 for the supplied update credential. The existing preview still serves build 8, revision 6.
 
 ## Interactive conversation back swipe (2026-12-09)
 
