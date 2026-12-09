@@ -4,4 +4,5 @@ members Multiplexer
   resource phoneContacts = loadPhoneContacts(session.userId) as shape PhoneContacts else empty()
   mutation contactsChanged as shape PhoneContacts refreshes phoneContacts, roomList, found
   action togglePhoneContacts(on: bool)
+    observe("settings.contacts_change.requested")
     send contactsChanged = setPhoneContacts(on)

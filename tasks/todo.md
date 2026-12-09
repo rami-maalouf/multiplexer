@@ -1,5 +1,14 @@
 # Mux: tasks
 
+## Expo Observe (2026-12-09)
+
+- [x] Enable the launch module for the existing Mux project and mark the inbox and conversation loading indicators for time to interactive. Emit fixed event names for user actions across authentication, inbox, messaging, media, search, organization, notifications, settings and recovery.
+- [x] Port upstream `observeFeedback` to the pinned integration, provide a voluntary binary Settings rating, and include the Apple privacy manifest. Both rating values were observed in the iOS queue with the intended 0 to 1 scale.
+- [x] Test private URL parameters, dynamic trace values, unknown paths and error stacks against the actual Apple and web exporters. All eight exporter tests and five compiler tests passed. A fresh framework setup reproduced the pinned tree.
+- [x] Run 75 Bun app tests, two telemetry policy tests, five preview/setup checks and 16 native tests each on iOS and Mac. A development simulator recorded one fatal SIGTRAP after relaunch. Runtime tests used synthetic data and the signed-out UI.
+- [x] Confirm EAS received startup timings and `auth.help.opened` after tapping Getting Started in a production-mode simulator. The pinned simulator packager uses build 1, so the simulator copy used the archive’s build 9 metadata. The separately packaged device IPA contains the release Observe service, project configuration, privacy manifest and signed notification extension.
+- [ ] Confirm the existing AppDrop release and record its revision.
+
 ## Interactive conversation back swipe (2026-12-09)
 
 - [x] Reproduce on the shipped Exact integration with an iPhone 18 Pro simulator

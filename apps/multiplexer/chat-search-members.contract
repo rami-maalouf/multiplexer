@@ -19,6 +19,7 @@ members Multiplexer
     and chatFound.kind == chatKind)
 
   action openChatSearch
+    observe("search.conversation.opened")
     chatSearching = true
     chatQuery = ""
     chatKind = ""

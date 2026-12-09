@@ -5,7 +5,9 @@ members Multiplexer
   state accentColor = "#007aff" persist
   resource appearance = loadAppearance(accentColor) as shape Appearance
   action chooseAccent(color: string)
+    observe("settings.accent.selected")
     accentColor = color
     haptic("selection")
   action resetAccent
+    observe("settings.accent.reset")
     accentColor = "#007aff"

@@ -57,6 +57,8 @@ members Multiplexer
     flightNarrow = 0
 
   action sentText
+    if match sent { case some(r) => r.ok, case none => false }
+      observe("message.text.queued")
     if failed(sent)
       flightPhase = 0
 

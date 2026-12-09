@@ -17,6 +17,7 @@ members Multiplexer
   action unlockRecovery
     if recoveryDraft.trim() != "" and not pending(unlocked)
       recoveryAsked = true
+      observe("recovery.unlock.requested")
       send unlocked = recover(recoveryDraft)
       blur()
   // the key leaves the field once it worked; a refused one stays, to correct.

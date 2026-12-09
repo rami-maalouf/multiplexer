@@ -1,0 +1,1585 @@
+diff --git a/contract/cli/tests/it/observe_commands.rs b/contract/cli/tests/it/observe_commands.rs
+index a171ec2f1..604ed5c1a 100644
+--- a/contract/cli/tests/it/observe_commands.rs
++++ b/contract/cli/tests/it/observe_commands.rs
+@@ -1,4 +1,4 @@
+-//! `observe(…)`, `observeAttributes(…)` and `observeError(…)` reach the host as
++//! `observe(…)`, `observeAttributes(…)`, `observeError(…)` and `observeFeedback(…)` reach the host as
+ //! commands, in order, with their arguments. Malformed calls fail to compile.
+ use exact_runner::{DataError, DataSource, Runner, Value};
+ 
+@@ -9,6 +9,8 @@ const APP: &str = r#"shape Checkout
+ shape Tier
+   tier: string
+ 
++fn five(): number = 5
++
+ component App
+   state count = 0
+   action checkout(items: number)
+@@ -18,6 +20,11 @@ component App
+     observe("checkout.seen")
+   action fail
+     observeError("cart unavailable", "CartError")
++  action rate(stars: number)
++    observeFeedback("checkout", "Too slow", stars, 1, 5, Tier(tier="pro"))
++    observeFeedback("checkout", "", stars)
++    observeFeedback("checkout", "Computed", count + 1, 1, five())
++    observeFeedback("general", "Nice app")
+   view
+     column
+       button press=checkout(2) testId="buy"
+@@ -76,6 +83,51 @@ fn custom_events_are_commands_in_order() {
+     );
+ }
+ 
++#[test]
++fn feedback_goes_positionally() {
++    let mut r = boot(APP);
++    r.take_commands();
++    r.act("rate", vec![Value::Number(4.)]).unwrap();
++    let args: Vec<_> = r.take_commands().into_iter().map(|c| c.args).collect();
++    let (id, none) = (Value::str, Value::NONE);
++    assert_eq!(
++        args,
++        [
++            vec![
++                id("checkout"),
++                id("Too slow"),
++                Value::Number(4.),
++                Value::Number(1.),
++                Value::Number(5.),
++                id("tier"),
++                id("pro")
++            ],
++            vec![
++                id("checkout"),
++                id(""),
++                Value::Number(4.),
++                none.clone(),
++                none.clone()
++            ],
++            vec![
++                id("checkout"),
++                id("Computed"),
++                Value::Number(1.),
++                Value::Number(1.),
++                Value::Number(5.)
++            ],
++            vec![
++                id("general"),
++                id("Nice app"),
++                none.clone(),
++                none.clone(),
++                none
++            ],
++        ],
++        "what the call leaves out is none"
++    );
++}
++
+ #[test]
+ fn observe_arguments_are_checked() {
+     for statement in [
+@@ -85,6 +137,12 @@ fn observe_arguments_are_checked() {
+         r#"observe("a", Tier(tier="x"), 2)"#,
+         r#"observeAttributes("x")"#,
+         "observeError(3)",
++        r#"observeFeedback("a")"#,
++        r#"observeFeedback("a", 1)"#,
++        r#"observeFeedback("a", "m", 1, 5)"#,
++        r#"observeFeedback("a", "m", "4")"#,
++        r#"observeFeedback("a", "m", 1, 2, 3, 4)"#,
++        r#"observeFeedback("a", "m", Tier(tier="x"), 4)"#,
+     ] {
+         let source = APP.replace(r#"observe("checkout.seen")"#, statement);
+         let refused = contract::compile(&source).expect_err(statement);
+diff --git a/contract/lower/src/stmts.rs b/contract/lower/src/stmts.rs
+index 95ccb48dd..1329da27e 100644
+--- a/contract/lower/src/stmts.rs
++++ b/contract/lower/src/stmts.rs
+@@ -112,7 +112,10 @@ impl Lowerer<'_> {
+             // as arguments: `observe(name, Shape(a=x), sev)` becomes
+             // `name, sev, "a", x`, and `observeAttributes(Shape(a=x))` becomes `"a", x`.
+             Stmt::Command { name, args, .. }
+-                if name == "observe" || name == "observeAttributes" =>
++                if matches!(
++                    name.as_str(),
++                    "observe" | "observeAttributes" | "observeFeedback"
++                ) =>
+             {
+                 let (mut flat, record) = if name == "observe" {
+                     let severity = args
+@@ -120,6 +123,11 @@ impl Lowerer<'_> {
+                         .cloned()
+                         .unwrap_or_else(|| Expr::Str("info".into(), args[0].span()));
+                     (vec![args[0].clone(), severity], args.get(1))
++                } else if name == "observeFeedback" {
++                    let shape = args.len() > 2 && args.last().is_some_and(Expr::constructs_shape);
++                    let mut values = args[..args.len() - usize::from(shape)].to_vec();
++                    values.resize(5, Expr::None(args[0].span()));
++                    (values, args.last().filter(|_| shape))
+                 } else {
+                     (Vec::new(), args.first())
+                 };
+diff --git a/contract/syntax/src/ast.rs b/contract/syntax/src/ast.rs
+index 273df8945..26674cee3 100644
+--- a/contract/syntax/src/ast.rs
++++ b/contract/syntax/src/ast.rs
+@@ -1160,6 +1160,13 @@ pub enum TemplatePart {
+ }
+ 
+ impl Expr {
++    /// A shape built in place, `Shape(key=value, …)`: a call whose arguments are all
++    /// named, at least one of them. Observe's commands send its fields by name.
++    pub fn constructs_shape(&self) -> bool {
++        matches!(self, Expr::Call(_, args, _)
++            if !args.is_empty() && args.iter().all(|a| matches!(a, Expr::NamedArg(..))))
++    }
++
+     /// Where.
+     pub fn span(&self) -> Span {
+         match self {
+diff --git a/contract/syntax/src/lib.rs b/contract/syntax/src/lib.rs
+index 5bea87785..1fdf3d7f1 100644
+--- a/contract/syntax/src/lib.rs
++++ b/contract/syntax/src/lib.rs
+@@ -211,11 +211,13 @@ pub const HOST_COMMANDS: &[&str] = &[
+     // `event.stopPropagation()` for the same event: no ancestor's `key`
+     // handler hears it, and its default still happens.
+     "stopPropagation",
+-    // Observe's custom event, attributes added to every later event, and a
+-    // caught error. The Observe module sends them when the app links it.
++    // Observe's custom event, attributes added to every later event, a
++    // caught error and user feedback. The Observe module sends them when the
++    // app links it.
+     "observe",
+     "observeAttributes",
+     "observeError",
++    "observeFeedback",
+     // `window.close()` (studio diary R17): the window closes without asking
+     // its `beforeunload` again — what an app calls once its own "Save
+     // changes?" is answered. An action prop named `close` may be bound, but
+diff --git a/contract/types/src/checks/observe.rs b/contract/types/src/checks/observe.rs
+index cb4ab9b9f..2505e1b9a 100644
+--- a/contract/types/src/checks/observe.rs
++++ b/contract/types/src/checks/observe.rs
+@@ -1,7 +1,8 @@
+ use super::{err, infer, Expr, Scope, Shapes, Span, Ty, TypeError};
+ 
+ /// Checks `observe(name[, Shape(key=value)[, severity]])`,
+-/// `observeAttributes(Shape(key=value))` and `observeError(message[, "TypeName"])`.
++/// `observeAttributes(Shape(key=value))`, `observeError(message[, "TypeName"])` and
++/// `observeFeedback(id, message[, rating[, min, max]][, Shape(key=value)])`.
+ pub(super) fn args(
+     name: &str,
+     args: &[Expr],
+@@ -9,6 +10,9 @@ pub(super) fn args(
+     shapes: &Shapes,
+     span: Span,
+ ) -> Result<(), TypeError> {
++    if name == "observeFeedback" {
++        return feedback(args, scope, shapes, span);
++    }
+     let (usage, max) = match name {
+         "observe" => ("`observe(name)`, `observe(name, Shape(key=value))` or `observe(name, Shape(key=value), \"warn\")`", 3),
+         "observeAttributes" => ("`observeAttributes(Shape(key=value))`", 1),
+@@ -22,9 +26,7 @@ pub(super) fn args(
+         let record = name == "observeAttributes" || (name == "observe" && i == 1);
+         // The attributes must be constructed here: a record value carries no
+         // field names for the host.
+-        let constructed = matches!(arg, Expr::Call(_, fields, _)
+-            if fields.iter().all(|f| matches!(f, Expr::NamedArg(..))));
+-        if record && !constructed {
++        if record && !arg.constructs_shape() {
+             return err(
+                 "type-observe",
+                 format!("{usage}: the attributes are a shape constructed here, every field named"),
+@@ -46,3 +48,40 @@ pub(super) fn args(
+     }
+     Ok(())
+ }
++
++const FEEDBACK: &str = "`observeFeedback(id, message)`, `observeFeedback(id, message, rating)` or `observeFeedback(id, message, rating, min, max)`, each with an optional `Shape(key=value)` last";
++
++/// The id and message are strings, then a rating with an optional scale, all
++/// numbers. A last argument that constructs a shape is the attributes.
++fn feedback(args: &[Expr], scope: &Scope, shapes: &Shapes, span: Span) -> Result<(), TypeError> {
++    let shape = args.len() > 2 && args.last().is_some_and(Expr::constructs_shape);
++    let numbers = args.len().saturating_sub(2 + usize::from(shape));
++    if args.len() < 2 || !matches!(numbers, 0 | 1 | 3) {
++        return err("type-observe", FEEDBACK.to_string(), span);
++    }
++    for (i, arg) in args.iter().enumerate() {
++        let ty = infer(arg, scope, shapes)?;
++        let ok = match i {
++            0 | 1 => matches!(ty, Ty::String),
++            _ if shape && i == args.len() - 1 => !matches!(ty, Ty::String | Ty::Number | Ty::Bool),
++            _ => matches!(ty, Ty::Number),
++        };
++        if !ok && matches!(ty, Ty::Record(_)) {
++            return err(
++                "type-observe",
++                format!(
++                    "{FEEDBACK}: the attributes are a shape constructed here, every field named"
++                ),
++                arg.span(),
++            );
++        }
++        if !ok {
++            return err(
++                "type-observe",
++                format!("{FEEDBACK}: argument {} is `{ty}`", i + 1),
++                arg.span(),
++            );
++        }
++    }
++    Ok(())
++}
+diff --git a/host/apple/Sources/ExactKit/LaunchParts.swift b/host/apple/Sources/ExactKit/LaunchParts.swift
+index e8ae8fc45..3e6596712 100644
+--- a/host/apple/Sources/ExactKit/LaunchParts.swift
++++ b/host/apple/Sources/ExactKit/LaunchParts.swift
+@@ -307,8 +307,9 @@ extension ExactLaunch {
+ /// App-reported events, errors and attributes, journaled for a module such as
+ /// Observe. The module's service decides what to send.
+ public enum ExactEvents {
+-    /// Handles the contract's `observe`, `observeAttributes` and `observeError`
+-    /// host commands. The compiler sends a record's fields as name, value pairs.
++    /// Handles the contract's `observe`, `observeAttributes`, `observeError` and
++    /// `observeFeedback` host commands. The compiler sends a record's fields as
++    /// name, value pairs.
+     static func hostCommand(_ name: String, _ args: [Any]) {
+         let pairs = { (from: Int) -> [String: Any] in
+             var out: [String: Any] = [:]
+@@ -320,6 +321,9 @@ public enum ExactEvents {
+         switch name {
+         case "observe": log(text(0, ""), attributes: pairs(2), severity: text(1, "info"))
+         case "observeAttributes": setGlobalAttributes(pairs(0))
++        case "observeFeedback":
++            let number = { (i: Int) in args.count > i ? (args[i] as? NSNumber)?.doubleValue : nil }
++            reportFeedback(id: text(0, ""), message: text(1, ""), rating: number(2), min: number(3), max: number(4), attributes: pairs(5))
+         default: reportError(type: text(1, "ContractError"), message: text(0, ""))
+         }
+     }
+@@ -333,6 +337,14 @@ public enum ExactEvents {
+         ExactJournal.shared.record("app.event", f)
+     }
+ 
++    /// User feedback (Observe's `reportFeedback`). A blank message is none, and a rating
++    /// without a scale is on 0 to 10.
++    public static func reportFeedback(id: String, message: String, rating: Double? = nil, min: Double? = nil, max: Double? = nil, attributes: [String: Any] = [:]) {
++        var f: [String: Any] = ["id": id, "message": message, "attributes": attributes]
++        for (key, value) in [("rating", rating), ("min", min), ("max", max)] { if let value { f[key] = value } }
++        ExactJournal.shared.record("app.feedback", f)
++    }
++
+     /// Attributes merged into every later metric and event; per-record keys win.
+     public static func setGlobalAttributes(_ attributes: [String: Any]) {
+         ExactJournal.shared.record("app.attributes", ["attributes": attributes])
+diff --git a/host/apple/bundle.mjs b/host/apple/bundle.mjs
+index e1e553a36..94958eab6 100644
+--- a/host/apple/bundle.mjs
++++ b/host/apple/bundle.mjs
+@@ -21,6 +21,11 @@ const run = (cmd, args, opts = {}) => {
+   if (r.status !== 0) throw new Error(`${cmd} failed (${r.status ?? r.error?.message})${r.stderr?.length ? ': ' + String(r.stderr).trim() : ''}`);
+   return r;
+ };
++function copyPrivacyManifest(app, destination) {
++  const manifest = resolve(app.dir, 'PrivacyInfo.xcprivacy');
++  if (existsSync(manifest)) copyFileSync(manifest, resolve(destination, 'PrivacyInfo.xcprivacy'));
++}
++
+ export function assembleMac({intents, shared, library, serviceDylibs, macWidgets, triple, appleReach, hasWeb, webLoadName, args, app, paths, binDir, libDir, bin, loadName, hasGpu, dylib, moduleDylibs, looseArms, hasSvg, svgLoadName, modulesLoadName, modulesBuilt, svgBuilt, canvasGpuLoadName, canvasGpuBuilt, sha1, linkRoot, swiftc, buildReceipt, development, bakedCompat, rosterKeys, production, distribution, stampSdk, products, composition, sdk, bakedPlan, cleanup}, {runApple, appleArtifacts, macInfoPlist, copyAppleStaticTrees, writeUsageStrings, receipt, shippedReceipt, assertAppleIdentity, placeAppleArtifact, infoPlist, distributionKeys, copyAppleGpuProducts, entitlements}) {
+     // `--bundle`'s assembled `.app`, when one was asked for: what `--run`
+     // then launches, so the running process has the app's bundle identity —
+@@ -108,6 +113,7 @@ export function assembleMac({intents, shared, library, serviceDylibs, macWidgets
+       writeFileSync(resolve(resources, 'receipt.json'), distribution ? shippedReceipt(whole) : whole);
+       // Preserve the GPU artifact signatures that the baked receipt names.
+       for (const file of [...loaded, ...(canvasGpuBuilt ? [canvasGpuLoadName] : []), ...(modulesBuilt ? [modulesLoadName] : []), ...serviceDylibs.map(svc => svc.load)]) run('codesign', ['--force', '--sign', sha1 ?? '-', '--timestamp=none', resolve(executables, file)], { stdio: 'ignore' });
++      copyPrivacyManifest(app, resources);
+       copyMacResources(app, contents, buildReceipt.binary.metadata.nativeResources ?? []);
+       // A package's framework, where the executable's run path finds it, signed before the bundle.
+       if (library) run('codesign', ['--force', '--sign', sha1 ?? '-', '--timestamp=none', placeLibrary(library, resolve(contents, 'Frameworks'))], { stdio: 'ignore' });
+@@ -159,6 +165,7 @@ export function assembleIOS({intents, shared, library, serviceDylibs, triple, ap
+   const stamp = { ...rosterKeys, ...(ipa ? distributionKeys(sdkName) : {}), ...buildInfo(app, { root, archive: !!ipa, production: production || distribution, ...stampSdk }) };
+   writeFileSync(resolve(bundle, 'Info.plist'), infoPlist(app, device, { development, distributed: distribution, reach: appleReach, icon: assetKeys, distribution: stamp, tv }));
+   if (shared) run('plutil', ['-insert', 'ExactWidgetGeneration', '-string', createHash('sha256').update(JSON.stringify([bakedCompat.id, buildReceipt.graph.artifacts])).digest('hex'), resolve(bundle, 'Info.plist')]);
++  copyPrivacyManifest(app, bundle);
+   writeUsageStrings(appleReach, bundle);
+   // AlarmKit's countdown is a Live Activity the extension draws.
+   if (alarm && !tv) run('plutil', ['-replace', 'NSSupportsLiveActivities', '-bool', 'YES', resolve(bundle, 'Info.plist')]);
+diff --git a/host/web-js/marks.js b/host/web-js/marks.js
+index 22fd4f12d..285df2b3e 100644
+--- a/host/web-js/marks.js
++++ b/host/web-js/marks.js
+@@ -133,6 +133,9 @@ export function install(modules) {
+   Hosts.observe = (name, severity, ...rest) => record('app.event', { name, severity, attributes: pairs(rest) });
+   Hosts.observeAttributes = (...rest) => record('app.attributes', { attributes: pairs(rest) });
+   Hosts.observeError = (message, type) => record('app.error', { source: 'reportedByUser', message, type: type ?? 'ContractError' });
++  // A number that is not finite is none, as the native hosts' command JSON has it.
++  const finite = n => (Number.isFinite(n) ? n : undefined);
++  Hosts.observeFeedback = (id, message, rating, min, max, ...rest) => record('app.feedback', { id, message, rating: finite(rating), min: finite(min), max: finite(max), attributes: pairs(rest) });
+   globalThis.exact = Object.assign(globalThis.exact ?? {}, { observe: () => ({ marks: { ...marks }, outcome, trace, events: events.length }) });
+   // A server-rendered document carries capture.js's checkpoint script.
+   const served = !!document.querySelector('script[type="application/vnd.exact.checkpoint"]');
+diff --git a/host/web-js/rt.js b/host/web-js/rt.js
+index 73df2134c..62c53476e 100644
+--- a/host/web-js/rt.js
++++ b/host/web-js/rt.js
+@@ -266,7 +266,7 @@ export const Hosts = {
+   blur: id => { const a = document.activeElement; if (a && a !== document.body && (id == null || a.id === id)) a.blur(); }, ...commands(say, () => agentMode()), // commands.js's: selectText, openURL, postMessage, reload, delivery's; `blur()` drops whatever holds focus; `blur(id)` only when that node holds it (navigation.js runFocusCommands)
+   setScheme: s => heldOr("scheme", s, () => { document.documentElement.style.colorScheme = s === "system" ? "" : s; }), requestFullscreen: id => Media ? Media.requestFullscreen(id) : say(`requestFullscreen: refused: no video with id "${id}"`), // media.js's where a plan has media; without any, the same refusal
+   copyText: t => { if (!clock.agent) navigator.clipboard?.writeText(t); }, /* never the person's clipboard under the agent */ haptic: k => navigator.vibrate?.(k === "selection" ? 5 : 12), /* Vibration where the browser has it */ scrollIntoView: (id, block, inline, behavior) => { const e = liveById(id); if (e) e.scrollIntoView({ block: block ?? "start", inline: inline ?? "nearest", behavior: behavior ?? "auto" }); else say(`scrollIntoView "${id}" refused: no live node with that id`); }, /* an element's, by id (minesweeper F3); list.js takes a row's */ scrollBy: (id, x, y) => { const e = liveById(id); if (e) e.scrollBy(x, y); else say(`scrollBy "${id}" refused: no live node with that id`); },
+-  observe: n => say(`observe ${n}`), observeAttributes: () => {}, observeError: m => say(`observeError ${m}`) }; // journal lines only; marks.js replaces these when the app has launch modules
++  observe: n => say(`observe ${n}`), observeAttributes: () => {}, observeFeedback: id => say(`observeFeedback ${id}`), observeError: m => say(`observeError ${m}`) }; // journal lines only; marks.js replaces these when the app has launch modules
+ let KeyEvent = null, Propagating = null; Hosts.preventDefault = () => { KeyEvent?.preventDefault(); if (KeyEvent?.type === "beforeunload") KeyEvent.returnValue = ""; if (!KeyEvent && Propagating?.type === "pointerdown") Propagating.preventDefault(); /* a pointerdown handler's: the browser keeps the focus, places no caret, starts no selection; the click still fires */ }; Hosts.stopPropagation = () => { const e = KeyEvent ?? Propagating; if (e) e.$stopped = true; }; // Propagating: the pointer's down or up a handler is running for, which only its `stopPropagation()` reaches (its default is the browser's); // the key, focus, wheel, beforeunload or clipboard event whose handler is running (`on`): commands run before its commit returns; a stopped key reaches no ancestor's `key` handler, its default still does (files diary F8); a prevented beforeunload is the browser's "Leave site?" (Safari reads `returnValue`)
+ export const Sounds = { apply: null, own: new Set(["playSound", "playSounds", "stopSounds", "sendMIDI", "requestMIDIAccess"]), gate: null, stood: null, seq: null, midi: null, midiApply: null, beatAt: null }; // The voice table's and the MIDI queue's commands: the runtime's own, never a host's; sounds.js and midi.js apply a commit's once it stood, and transport.js reads the sequences in the gate step and plays them once it stood.
+ function command(name, args, origin) {
+diff --git a/modules/observe/README.md b/modules/observe/README.md
+index d2a478e36..369fd9b9a 100644
+--- a/modules/observe/README.md
++++ b/modules/observe/README.md
+@@ -14,7 +14,7 @@ Add these fields to `app.json`:
+ These settings are optional:
+ 
+ - `endpoint` (default `https://o.expo.dev`);
+-- `sampleRate` (0–1, decided per install);
++- `sampleRate` (0–1, decided per install). An install outside the sample sends only feedback;
+ - `dispatchingEnabled`;
+ - `dispatchInDebug`. A development build sends nothing unless this is true.
+ 
+@@ -69,7 +69,26 @@ The web exporter drops queued rows when configuration, sampling or development m
+ 
+ On Linux, startup has a 30-second deadline; a pending activation or resource reports a timeout without a TTI value. The exporter subscribes after startup and replays the journal's retained events. Headless runs keep the bounded in-memory journal but do not start the exporter or emit startup metrics. Crash capture records Rust panics, not fatal signals. Refused dispatches drop Linux's pending rows; Apple retains rows with `sent: false`.
+ 
++## Feedback
++
++```
++observeFeedback("checkout", message)                      // a message only
++observeFeedback("checkout", message, 8)                   // a rating on 0 to 10
++observeFeedback("checkout", message, stars, 1, 5, Context(screen=s))
++```
++
++`observeFeedback(id, message[, rating[, min, max]][, Shape(key=value)])` sends what expo-observe's `Observe.reportFeedback` sends: an `expo.feedback` log, info severity, whose body is the message. The id says where in the app the feedback was collected; Observe groups reports by it. The app draws the form.
++
++- the id must not be blank, and a report needs a message or a rating; a blank message is none;
++- a rating is a whole number within its scale, and the scale's ends are whole numbers with 0 ≤ min < max ≤ 10 (0 to 10 when left out); a rating that is not a finite number is none;
++- the message is cut to 4096 characters, and the attributes follow the rules above;
++- `expo.feedback.id`, `expo.feedback.rating`, `expo.feedback.scale.min` and `expo.feedback.scale.max` are added after the app's attributes, so none can replace them.
++
++A report that breaks a rule is dropped with a line on stderr (the console on the web). Feedback is sent outside the `sampleRate` sample too, as expo-observe sends it; `dispatchingEnabled: false` and a development build without `dispatchInDebug` drop it. The text can hold personal data: declare it in the iOS privacy manifest (`NSPrivacyCollectedDataTypeOtherUserContent`), the App Store privacy label and the Google Play Data safety form.
++
+ ## Tests
+ 
+ `modules/observe/tests/wire.json` is one fixture that all three encoders must produce:
+ `bun test ./modules/observe/tests/wire.test.mjs` checks Swift and JS. `cargo test -p exact-linux --test observe` checks Rust, including dispatch, retry, sampling and panic recovery.
++
++For apps with private navigation, the Apple and web services accept `safeRoutePatterns` and `safeErrorMessages`. Setting the route list strips URLs, parameter values, free-form timing traces and error stacks before storage. Undeclared route names and error messages become generic. Use literal event names and safe attributes in app code.
+diff --git a/modules/observe/apple/service/ObserveRules.swift b/modules/observe/apple/service/ObserveRules.swift
+index 65d593e2b..60f709dc7 100644
+--- a/modules/observe/apple/service/ObserveRules.swift
++++ b/modules/observe/apple/service/ObserveRules.swift
+@@ -6,6 +6,8 @@ import Foundation
+ 
+ enum ObserveRules {
+     static let maxName = 256, maxBody = 4096, maxDisplayName = 128, maxAttributes = 128
++    /// The log name of `Observe.reportFeedback`.
++    static let feedbackName = "expo.feedback"
+ 
+     static func name(_ raw: String) -> String? {
+         let name = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+@@ -27,6 +29,28 @@ enum ObserveRules {
+         return truncate(s, maxDisplayName)
+     }
+ 
++    /// Observe's feedback checks, from expo-observe's `reportFeedback.ts`: a non-empty id,
++    /// a message or a rating, and a whole-number rating within a scale from 0 to 10.
++    static func feedback(_ e: [String: Any]) -> (id: String, message: String?, rating: [String: Int]?)? {
++        let id = e["id"] as? String ?? ""
++        let message = (e["message"] as? String).flatMap { $0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? nil : $0 }
++        var rating: [String: Int]?
++        if let value = e["rating"] as? Double {
++            let whole = { (d: Double?) in d.flatMap { $0.rounded() == $0 && abs($0) < 1e15 ? Int($0) : nil } }
++            guard let v = whole(value), let min = whole(e["min"] as? Double ?? 0), let max = whole(e["max"] as? Double ?? 10),
++                  min >= 0, min < max, max <= 10, v >= min, v <= max else {
++                fputs("observe: dropped feedback with a rating outside its scale\n", stderr)
++                return nil
++            }
++            rating = ["value": v, "min": min, "max": max]
++        }
++        guard !id.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty, message != nil || rating != nil else {
++            fputs("observe: dropped feedback with no id, or with neither message nor rating\n", stderr)
++            return nil
++        }
++        return (id, message, rating)
++    }
++
+     static func reserved(_ key: String) -> Bool {
+         (key.hasPrefix("expo.") && key.count > 5) || key == "session.id" || key == "event.name"
+     }
+diff --git a/modules/observe/apple/service/ObserveService.swift b/modules/observe/apple/service/ObserveService.swift
+index c7fa796cf..8e3caf6d3 100644
+--- a/modules/observe/apple/service/ObserveService.swift
++++ b/modules/observe/apple/service/ObserveService.swift
+@@ -70,7 +70,26 @@ final class ObserveService {
+ 
+     func event(_ json: Data) {
+         queue.async { [self] in
+-            guard let e = (try? JSONSerialization.jsonObject(with: json)) as? [String: Any], let kind = e["kind"] as? String else { return }
++            guard var e = (try? JSONSerialization.jsonObject(with: json)) as? [String: Any], let kind = e["kind"] as? String else { return }
++            if let patterns = config["safeRoutePatterns"] as? [String] {
++                switch kind {
++                case "navigation.launch", "navigation":
++                    let route = e["route"] as? String ?? ""
++                    e = e.filter { ["kind", "wall", "name", "value"].contains($0.key) }
++                    e["route"] = patterns.contains(route) ? route : "/unmatched"
++                case "startup":
++                    e = e.filter { ["kind", "wall", "metrics", "marks", "debugger"].contains($0.key) }
++                case "app.error":
++                    e.removeValue(forKey: "stack")
++                    if !(config["safeErrorMessages"] as? [String] ?? []).contains(e["message"] as? String ?? "") {
++                        e["type"] = "RuntimeError"
++                        e["message"] = "runtime exception"
++                    } else {
++                        e["type"] = "OperationError"
++                    }
++                default: break
++                }
++            }
+             let wall = e["wall"] as? Double ?? Date().timeIntervalSince1970
+             switch kind {
+             case "startup": startup(e, wall: wall)
+@@ -80,6 +99,7 @@ final class ObserveService {
+             case "app.attributes": globals = ObserveRules.attributes(e["attributes"] as? [String: Any] ?? [:]).kept
+             case "app.event": log(e, wall: wall, error: false)
+             case "app.error": log(e, wall: wall, error: true)
++            case "app.feedback": feedback(e, wall: wall)
+             case "background": dispatch()
+             default: return
+             }
+@@ -211,17 +231,35 @@ final class ObserveService {
+                      attributes: attrs, dropped: user.dropped)
+     }
+ 
++    /// Stores feedback as expo-observe's `expo.feedback` log: the message is the body, and the
++    /// `expo.feedback.*` attributes are added after the user's, so none can replace them.
++    func feedback(_ e: [String: Any], wall: Double) {
++        guard let store, let f = ObserveRules.feedback(e) else { return }
++        let user = ObserveRules.attributes(e["attributes"] as? [String: Any] ?? [:])
++        var attrs = globals
++        for (k, v) in user.kept { attrs[k] = v }
++        attrs["expo.feedback.id"] = f.id
++        if let r = f.rating {
++            attrs["expo.feedback.rating"] = r["value"]
++            attrs["expo.feedback.scale.min"] = r["min"]
++            attrs["expo.feedback.scale.max"] = r["max"]
++        }
++        store.addLog(session: session, time: wall, severity: "info", name: ObserveRules.feedbackName, body: ObserveRules.body(f.message),
++                     attributes: attrs, dropped: user.dropped)
++    }
++
+     /// Turns each pending ObserveCrash record into a `native.exception` log for the crashed session.
++    /// A record is the only copy of its crash, so it is removed only once its row is stored.
+     func ingestCrashes() {
+         guard let store, let dir = crashDirectory,
+               let files = try? FileManager.default.contentsOfDirectory(atPath: dir) else { return }
+         for f in files where f.hasPrefix("exact-observe-pending-") && !f.contains(session) {
+             let path = "\(dir)/\(f)"
+-            defer { try? FileManager.default.removeItem(atPath: path) }
+             guard let data = FileManager.default.contents(atPath: path),
+                   let o = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any],
+                   let crashed = o["session"] as? String, let signal = o["signal"] as? Int else {
+                 fputs("observe: an incomplete pending crash record cannot be read and is removed\n", stderr)
++                try? FileManager.default.removeItem(atPath: path)
+                 continue
+             }
+             let start = o["sessionStart"] as? Double ?? 0
+@@ -230,19 +268,39 @@ final class ObserveService {
+             let attrs: [String: Any] = ["exception.type": names[signal] ?? "SIG\(signal)", "exception.message": "fatal signal \(signal)",
+                                         "expo.error.source": "nativeCrash", "expo.error.is_fatal": true, "expo.crash.signal_number": signal]
+             let modified = (try? FileManager.default.attributesOfItem(atPath: path)[.modificationDate] as? Date)?.timeIntervalSince1970 ?? start
+-            store.addLog(session: crashed, time: modified, severity: "fatal", name: "native.exception", body: nil, attributes: attrs, dropped: 0)
++            if store.addLog(session: crashed, time: modified, severity: "fatal", name: "native.exception", body: nil, attributes: attrs, dropped: 0) {
++                try? FileManager.default.removeItem(atPath: path)
++            } else {
++                fputs("observe: a pending crash record could not be stored and is kept for the next launch\n", stderr)
++            }
+         }
+     }
+ 
+     // MARK: Dispatch
+ 
+-    /// Observe's gate: dispatching enabled, this install in the sample, and not a development
+-    /// build unless `dispatchInDebug`. Refusal advances processing without acknowledging rows.
+-    var shouldDispatch: Bool {
++    /// Observe's gate: dispatching enabled, and not a development build unless `dispatchInDebug`.
++    /// Refusal advances processing without acknowledging rows.
++    var mayDispatch: Bool {
+         let enabled = config["dispatchingEnabled"] as? Bool ?? true
+-        let rate = min(max(config["sampleRate"] as? Double ?? 1, 0), 1)
+         let development = config["fact.development"] as? Bool == true || config["fact.agent"] as? Bool == true
+-        return enabled && ObserveWire.uniform(clientId) < rate && (!development || config["dispatchInDebug"] as? Bool == true)
++        return enabled && (!development || config["dispatchInDebug"] as? Bool == true)
++    }
++
++    /// Whether this install is in the `sampleRate` sample. Out of it, only feedback is sent,
++    /// as expo-observe sends it (`Observability.dispatch`).
++    var inSample: Bool {
++        ObserveWire.uniform(clientId) < min(max(config["sampleRate"] as? Double ?? 1, 0), 1)
++    }
++
++    /// Out of the sample: the log name that is still sent, and the only one `chunk` reads.
++    var only: String?
++
++    /// Moves the logs cursor past the rows that are not sent out of the sample, up to the
++    /// next unsent feedback row.
++    func skipToFeedback() {
++        guard let store else { return }
++        let next = store.rows("SELECT MIN(id) FROM logs WHERE id > ? AND name = ?", [store.cursor("logs"), ObserveRules.feedbackName]).first?.first as? Int64
++        store.setCursor("logs", next.map { $0 - 1 } ?? store.maxId("logs"))
+     }
+ 
+     func dispatch() {
+@@ -251,17 +309,20 @@ final class ObserveService {
+             scheduleDispatch(after: after.timeIntervalSinceNow)
+             return
+         }
+-        guard shouldDispatch, let project = config["projectId"] as? String else {
++        guard mayDispatch, let project = config["projectId"] as? String else {
+             store.setCursor("metrics", store.maxId("metrics"))
+             store.setCursor("logs", store.maxId("logs"))
+             return
+         }
++        only = inSample ? nil : ObserveRules.feedbackName
++        if only != nil { store.setCursor("metrics", store.maxId("metrics")) }
+         let base = (config["endpoint"] as? String ?? "https://o.expo.dev").trimmingCharacters(in: CharacterSet(charactersIn: "/"))
+         gate.after = nil
+         sending = true
+         send("metrics", url: "\(base)/\(project)/v1/metrics", limit: ObserveWire.chunk) { [self] in
+             send("logs", url: "\(base)/\(project)/v1/logs", limit: ObserveWire.chunk) { [self] in
+                 sending = false
++                if only != nil { skipToFeedback() }
+                 if store.cursor("metrics") < store.maxId("metrics") || store.cursor("logs") < store.maxId("logs") {
+                     scheduleDispatch(after: gate.after?.timeIntervalSinceNow ?? 5)
+                 }
+@@ -293,7 +354,7 @@ final class ObserveService {
+                     gate.failures = 0
+                     send(signal, url: url, limit: rows.count / 2, done: done)
+                 case .success:
+-                    if let first = rows.first?.first as? Int64 { store.acknowledge(signal, from: first, through: highest) }
++                    if let first = rows.first?.first as? Int64 { store.acknowledge(signal, from: first, through: highest, only: signal == "logs" ? only : nil) }
+                     gate.failures = 0
+                     store.setCursor(signal, highest)
+                     send(signal, url: url, limit: ObserveWire.chunk, done: done)
+@@ -316,7 +377,8 @@ final class ObserveService {
+         let cursor = store.cursor(signal)
+         let rows = signal == "metrics"
+             ? store.rows("SELECT id, session, time, category, name, value, route, updateId, params FROM metrics WHERE id > ? ORDER BY id LIMIT ?", [cursor, limit])
+-            : store.rows("SELECT id, session, time, severity, name, body, attributes, dropped FROM logs WHERE id > ? ORDER BY id LIMIT ?", [cursor, limit])
++            : only.map { store.rows("SELECT id, session, time, severity, name, body, attributes, dropped FROM logs WHERE id > ? AND name = ? ORDER BY id LIMIT ?", [cursor, $0, limit]) }
++                ?? store.rows("SELECT id, session, time, severity, name, body, attributes, dropped FROM logs WHERE id > ? ORDER BY id LIMIT ?", [cursor, limit])
+         guard !rows.isEmpty else { return nil }
+         var sessions: [String: [String: Any]] = [:]
+         for r in rows { if let s = r[1] as? String, sessions[s] == nil { sessions[s] = store.metadata(s) } }
+diff --git a/modules/observe/apple/service/ObserveStore.swift b/modules/observe/apple/service/ObserveStore.swift
+index 8a7f0f37b..320f289b9 100644
+--- a/modules/observe/apple/service/ObserveStore.swift
++++ b/modules/observe/apple/service/ObserveStore.swift
+@@ -82,12 +82,18 @@ final class ObserveStore {
+         run("INSERT INTO metrics (session, time, category, name, value, route, params) VALUES (?, ?, ?, ?, ?, ?, ?)", [session, time, category, name, value, route, json])
+     }
+ 
+-    func addLog(session: String, time: Double, severity: String, name: String, body: String?, attributes: [String: Any], dropped: Int) {
++    /// Whether the row was stored.
++    @discardableResult
++    func addLog(session: String, time: Double, severity: String, name: String, body: String?, attributes: [String: Any], dropped: Int) -> Bool {
+         let json = String(decoding: (try? JSONSerialization.data(withJSONObject: attributes, options: [.sortedKeys])) ?? Data("{}".utf8), as: UTF8.self)
+-        run("INSERT INTO logs (session, time, severity, name, body, attributes, dropped) VALUES (?, ?, ?, ?, ?, ?, ?)", [session, time, severity, name, body, json, dropped])
++        return run("INSERT INTO logs (session, time, severity, name, body, attributes, dropped) VALUES (?, ?, ?, ?, ?, ?, ?)", [session, time, severity, name, body, json, dropped])
+     }
+ 
+-    func acknowledge(_ signal: String, from first: Int64, through last: Int64) {
++    func acknowledge(_ signal: String, from first: Int64, through last: Int64, only name: String? = nil) {
++        if let name {
++            run("INSERT OR IGNORE INTO delivered SELECT ?, id FROM \(signal) WHERE id >= ? AND id <= ? AND name = ?", [signal, first, last, name])
++            return
++        }
+         run("INSERT OR IGNORE INTO delivered SELECT ?, id FROM \(signal) WHERE id >= ? AND id <= ?", [signal, first, last])
+     }
+ 
+diff --git a/modules/observe/tests/apple-web-wire.json b/modules/observe/tests/apple-web-wire.json
+new file mode 100644
+index 000000000..ace26734d
+--- /dev/null
++++ b/modules/observe/tests/apple-web-wire.json
+@@ -0,0 +1,403 @@
++{
++  "about": [
++    "Journal events, and the OTLP bodies Observe's web, Apple and Linux services must send for them.",
++    "wire.test.mjs runs the web and Apple services, host/painted/tests/observe the Linux one.",
++    "Walls are in seconds. The web journal uses milliseconds, so its runner multiplies them by 1000.",
++    "Bodies are compared as parsed JSON: object key order is ignored, expo.custom_params is parsed, and metrics are sorted by name, then time.",
++    "Only these resource attributes are compared: the ones below and platforms.<name>.resource. The rest (os.version, device.*, browser.language) describe the machine.",
++    "platforms.<name>.startupParams join every expo.app_startup.* metric's params, and launchNavigationParams the launch route's. They are each host's own launch phases and anchor.",
++    "Crash records and update downloads are not here: each platform records different ones.",
++    "Truncation lengths are counted per platform: graphemes on Apple, as Observe does, UTF-16 units on the web and chars on Linux. The strings here are ASCII, so the counts agree.",
++    "Pinned rules: the launch route gets a navigation tti exactly when the startup event has a timeToInteractive metric and nothing navigated first; navigation params copy every exact.* field of the event; a missing url is omitted; app.error uses the event's source (default reportedByUser); app.feedback is dropped without an id, without a message or rating, or with a rating outside its scale, and a rating without a scale is on 0 to 10; exact.boot.path appears only when the startup event has a bootPath."
++  ],
++  "session": "6f1e4d2c-8b3a-4c5d-9e7f-0a1b2c3d4e5f",
++  "sessionStart": 1700000000,
++  "clientId": "0d9c8b7a-6e5f-4a3b-8c2d-1e0f9a8b7c6d",
++  "app": {"id":"com.example.wire","name":"Wire"},
++  "environment": "production",
++  "device": {"expo.network.connected":true,"expo.network.type":"wifi"},
++  "events": [
++    {"kind":"app.attributes","wall":1700000000.1,"attributes":{"tier":"gold","count":2,"expo.plan":"dropped"}},
++    {"kind":"navigation.launch","wall":1700000000.2,"route":"/stations/[id]","routeParams":{"id":"sf"},"url":"/stations/sf"},
++    {
++      "kind": "startup",
++      "wall": 1700000001,
++      "tti": "failed",
++      "presentMethod": "raf",
++      "metrics": {"coldLaunchTime":0.25,"timeToFirstRender":0.1,"timeToInteractive":0.2},
++      "marks": {"process":0,"didFinishLaunching":2,"scene":3,"activation":4,"boot":4,"commit":50,"activated":60,"present":104,"interactive":204},
++      "trace": ["110.0 [requests:stations, activation]", "180.0 [requests:stations]", "204.0 []"]
++    },
++    {
++      "kind": "navigation",
++      "wall": 1700000002,
++      "name": "warm_ttr",
++      "value": 0.05,
++      "route": "/stations",
++      "routeParams": {},
++      "url": "/stations",
++      "exact.nav.cause": "tap"
++    },
++    {"kind":"navigation","wall":1700000002.5,"name":"tti","value":0.08,"route":"/stations","exact.nav.cause":"tap","exact.tti.failed":1},
++    {
++      "kind": "app.event",
++      "wall": 1700000003,
++      "name": "  station.opened  ",
++      "severity": "warn",
++      "body": "opened",
++      "displayName": "  Station opened  ",
++      "attributes": {
++        "station": "sf",
++        " padded ": true,
++        "ratio": 2.5,
++        "whole": 1,
++        "tags": ["a","b"],
++        "nested": {"b":1,"a":"x"},
++        "holes": [1,null],
++        "nothing": null,
++        "expo.custom": "reserved",
++        "expo.": "kept",
++        "session.id": "reserved",
++        "event.name": "reserved",
++        "   ": "blank"
++      }
++    },
++    {"kind":"app.event","wall":1700000003.5,"name":"expo.internal","severity":"info"},
++    {"kind":"app.event","wall":1700000004,"name":"plain","severity":"loud"},
++    {"kind":"app.error","wall":1700000005,"source":"contract","type":"TypeError","message":"boom","stack":"at f (app.js:1:1)"},
++    {"kind":"app.feedback","wall":1700000006,"id":"checkout","message":"Too slow","rating":4,"min":1,"max":5,"attributes":{"screen":"cart","expo.feedback.id":"spoofed"}},
++    {"kind":"app.feedback","wall":1700000007,"id":"general","message":"Nice app","attributes":{}},
++    {"kind":"app.feedback","wall":1700000007.5,"id":"nps","rating":7,"attributes":{}},
++    {"kind":"app.feedback","wall":1700000008,"id":"general","rating":6,"min":1,"max":5,"attributes":{}},
++    {"kind":"app.feedback","wall":1700000009,"id":"general","message":"   ","attributes":{}},
++    {"kind":"app.feedback","wall":1700000010,"id":" ","message":"no id","attributes":{}}
++  ],
++  "expected": {
++    "metrics": {
++      "resourceMetrics": [
++        {
++          "resource": {
++            "attributes": [
++              {"key":"telemetry.sdk.name","value":{"stringValue":"exact-observe"}},
++              {"key":"telemetry.sdk.version","value":{"stringValue":"0.1.0"}},
++              {"key":"expo.eas_client.id","value":{"stringValue":"0d9c8b7a-6e5f-4a3b-8c2d-1e0f9a8b7c6d"}},
++              {"key":"service.name","value":{"stringValue":"com.example.wire"}},
++              {"key":"expo.app.name","value":{"stringValue":"Wire"}},
++              {"key":"expo.environment","value":{"stringValue":"production"}}
++            ]
++          },
++          "scopeMetrics": [
++            {
++              "scope": {"name":"expo-observe","version":"0.1.0"},
++              "metrics": [
++                {
++                  "unit": "s",
++                  "name": "expo.app_startup.cold_launch_time",
++                  "gauge": {
++                    "dataPoints": [
++                      {
++                        "timeUnixNano": 1700000001000000000,
++                        "asDouble": 0.25,
++                        "attributes": [
++                          {"key":"session.id","value":{"stringValue":"6f1e4d2c-8b3a-4c5d-9e7f-0a1b2c3d4e5f"}},
++                          {"key":"expo.custom_params","value":{"stringValue":"{\"count\":2,\"tier\":\"gold\"}"}}
++                        ]
++                      }
++                    ]
++                  }
++                },
++                {
++                  "unit": "s",
++                  "name": "expo.app_startup.tti",
++                  "gauge": {
++                    "dataPoints": [
++                      {
++                        "timeUnixNano": 1700000001000000000,
++                        "asDouble": 0.2,
++                        "attributes": [
++                          {"key":"session.id","value":{"stringValue":"6f1e4d2c-8b3a-4c5d-9e7f-0a1b2c3d4e5f"}},
++                          {
++                            "key": "expo.custom_params",
++                            "value": {
++                              "stringValue": "{\"count\":2,\"exact.tti.reason\":\"failed\",\"exact.tti.trace\":\"110.0 [requests:stations, activation] → 180.0 [requests:stations] → 204.0 []\",\"expo.network.connected\":true,\"expo.network.type\":\"wifi\",\"tier\":\"gold\"}"
++                            }
++                          }
++                        ]
++                      }
++                    ]
++                  }
++                },
++                {
++                  "unit": "s",
++                  "name": "expo.app_startup.ttr",
++                  "gauge": {
++                    "dataPoints": [
++                      {
++                        "timeUnixNano": 1700000001000000000,
++                        "asDouble": 0.1,
++                        "attributes": [
++                          {"key":"session.id","value":{"stringValue":"6f1e4d2c-8b3a-4c5d-9e7f-0a1b2c3d4e5f"}},
++                          {"key":"expo.custom_params","value":{"stringValue":"{\"count\":2,\"tier\":\"gold\"}"}}
++                        ]
++                      }
++                    ]
++                  }
++                },
++                {
++                  "unit": "s",
++                  "name": "expo.navigation.cold_ttr",
++                  "gauge": {
++                    "dataPoints": [
++                      {
++                        "timeUnixNano": 1700000001000000000,
++                        "asDouble": 0.1,
++                        "attributes": [
++                          {"key":"session.id","value":{"stringValue":"6f1e4d2c-8b3a-4c5d-9e7f-0a1b2c3d4e5f"}},
++                          {"key":"expo.route_name","value":{"stringValue":"/stations/[id]"}},
++                          {
++                            "key": "expo.custom_params",
++                            "value": {
++                              "stringValue": "{\"count\":2,\"isAppLaunch\":true,\"routeParams\":{\"id\":\"sf\"},\"tier\":\"gold\",\"url\":\"/stations/sf\"}"
++                            }
++                          }
++                        ]
++                      }
++                    ]
++                  }
++                },
++                {
++                  "unit": "s",
++                  "name": "expo.navigation.tti",
++                  "gauge": {
++                    "dataPoints": [
++                      {
++                        "timeUnixNano": 1700000001000000000,
++                        "asDouble": 0.2,
++                        "attributes": [
++                          {"key":"session.id","value":{"stringValue":"6f1e4d2c-8b3a-4c5d-9e7f-0a1b2c3d4e5f"}},
++                          {"key":"expo.route_name","value":{"stringValue":"/stations/[id]"}},
++                          {
++                            "key": "expo.custom_params",
++                            "value": {
++                              "stringValue": "{\"count\":2,\"isAppLaunch\":true,\"routeParams\":{\"id\":\"sf\"},\"tier\":\"gold\",\"url\":\"/stations/sf\"}"
++                            }
++                          }
++                        ]
++                      }
++                    ]
++                  }
++                },
++                {
++                  "unit": "s",
++                  "name": "expo.navigation.warm_ttr",
++                  "gauge": {
++                    "dataPoints": [
++                      {
++                        "timeUnixNano": 1700000002000000000,
++                        "asDouble": 0.05,
++                        "attributes": [
++                          {"key":"session.id","value":{"stringValue":"6f1e4d2c-8b3a-4c5d-9e7f-0a1b2c3d4e5f"}},
++                          {"key":"expo.route_name","value":{"stringValue":"/stations"}},
++                          {
++                            "key": "expo.custom_params",
++                            "value": {
++                              "stringValue": "{\"count\":2,\"exact.nav.cause\":\"tap\",\"isAppLaunch\":false,\"routeParams\":{},\"tier\":\"gold\",\"url\":\"/stations\"}"
++                            }
++                          }
++                        ]
++                      }
++                    ]
++                  }
++                },
++                {
++                  "unit": "s",
++                  "name": "expo.navigation.tti",
++                  "gauge": {
++                    "dataPoints": [
++                      {
++                        "timeUnixNano": 1700000002500000000,
++                        "asDouble": 0.08,
++                        "attributes": [
++                          {"key":"session.id","value":{"stringValue":"6f1e4d2c-8b3a-4c5d-9e7f-0a1b2c3d4e5f"}},
++                          {"key":"expo.route_name","value":{"stringValue":"/stations"}},
++                          {
++                            "key": "expo.custom_params",
++                            "value": {
++                              "stringValue": "{\"count\":2,\"exact.nav.cause\":\"tap\",\"exact.tti.failed\":1,\"isAppLaunch\":false,\"routeParams\":{},\"tier\":\"gold\"}"
++                            }
++                          }
++                        ]
++                      }
++                    ]
++                  }
++                }
++              ]
++            }
++          ],
++          "schemaUrl": "https://opentelemetry.io/schemas/1.27.0"
++        }
++      ]
++    },
++    "logs": {
++      "resourceLogs": [
++        {
++          "resource": {
++            "attributes": [
++              {"key":"telemetry.sdk.name","value":{"stringValue":"exact-observe"}},
++              {"key":"telemetry.sdk.version","value":{"stringValue":"0.1.0"}},
++              {"key":"expo.eas_client.id","value":{"stringValue":"0d9c8b7a-6e5f-4a3b-8c2d-1e0f9a8b7c6d"}},
++              {"key":"service.name","value":{"stringValue":"com.example.wire"}},
++              {"key":"expo.app.name","value":{"stringValue":"Wire"}},
++              {"key":"expo.environment","value":{"stringValue":"production"}}
++            ]
++          },
++          "scopeLogs": [
++            {
++              "scope": {"name":"expo-observe","version":"0.1.0"},
++              "logRecords": [
++                {
++                  "timeUnixNano": 1700000003000000000,
++                  "observedTimeUnixNano": 1700000003000000000,
++                  "severityNumber": 13,
++                  "severityText": "WARN",
++                  "body": {"stringValue":"opened"},
++                  "attributes": [
++                    {"key":"session.id","value":{"stringValue":"6f1e4d2c-8b3a-4c5d-9e7f-0a1b2c3d4e5f"}},
++                    {"key":"event.name","value":{"stringValue":"station.opened"}},
++                    {"key":"count","value":{"intValue":2}},
++                    {"key":"expo.","value":{"stringValue":"kept"}},
++                    {"key":"expo.log.display_name","value":{"stringValue":"Station opened"}},
++                    {
++                      "key": "nested",
++                      "value": {"kvlistValue":{"values":[{"key":"a","value":{"stringValue":"x"}},{"key":"b","value":{"intValue":1}}]}}
++                    },
++                    {"key":"padded","value":{"boolValue":true}},
++                    {"key":"ratio","value":{"doubleValue":2.5}},
++                    {"key":"station","value":{"stringValue":"sf"}},
++                    {"key":"tags","value":{"arrayValue":{"values":[{"stringValue":"a"},{"stringValue":"b"}]}}},
++                    {"key":"tier","value":{"stringValue":"gold"}},
++                    {"key":"whole","value":{"intValue":1}}
++                  ],
++                  "droppedAttributesCount": 6
++                },
++                {
++                  "timeUnixNano": 1700000004000000000,
++                  "observedTimeUnixNano": 1700000004000000000,
++                  "severityNumber": 9,
++                  "severityText": "INFO",
++                  "body": {"stringValue":""},
++                  "attributes": [
++                    {"key":"session.id","value":{"stringValue":"6f1e4d2c-8b3a-4c5d-9e7f-0a1b2c3d4e5f"}},
++                    {"key":"event.name","value":{"stringValue":"plain"}},
++                    {"key":"count","value":{"intValue":2}},
++                    {"key":"tier","value":{"stringValue":"gold"}}
++                  ]
++                },
++                {
++                  "timeUnixNano": 1700000005000000000,
++                  "observedTimeUnixNano": 1700000005000000000,
++                  "severityNumber": 17,
++                  "severityText": "ERROR",
++                  "body": {"stringValue":""},
++                  "attributes": [
++                    {"key":"session.id","value":{"stringValue":"6f1e4d2c-8b3a-4c5d-9e7f-0a1b2c3d4e5f"}},
++                    {"key":"event.name","value":{"stringValue":"js.exception"}},
++                    {"key":"exception.message","value":{"stringValue":"boom"}},
++                    {"key":"exception.stacktrace","value":{"stringValue":"at f (app.js:1:1)"}},
++                    {"key":"exception.type","value":{"stringValue":"TypeError"}},
++                    {"key":"expo.error.is_fatal","value":{"boolValue":false}},
++                    {"key":"expo.error.source","value":{"stringValue":"contract"}}
++                  ]
++                },
++                {
++                  "timeUnixNano": 1700000006000000000,
++                  "observedTimeUnixNano": 1700000006000000000,
++                  "severityNumber": 9,
++                  "severityText": "INFO",
++                  "body": {"stringValue":"Too slow"},
++                  "attributes": [
++                    {"key":"session.id","value":{"stringValue":"6f1e4d2c-8b3a-4c5d-9e7f-0a1b2c3d4e5f"}},
++                    {"key":"event.name","value":{"stringValue":"expo.feedback"}},
++                    {"key":"count","value":{"intValue":2}},
++                    {"key":"expo.feedback.id","value":{"stringValue":"checkout"}},
++                    {"key":"expo.feedback.rating","value":{"intValue":4}},
++                    {"key":"expo.feedback.scale.max","value":{"intValue":5}},
++                    {"key":"expo.feedback.scale.min","value":{"intValue":1}},
++                    {"key":"screen","value":{"stringValue":"cart"}},
++                    {"key":"tier","value":{"stringValue":"gold"}}
++                  ],
++                  "droppedAttributesCount": 1
++                },
++                {
++                  "timeUnixNano": 1700000007000000000,
++                  "observedTimeUnixNano": 1700000007000000000,
++                  "severityNumber": 9,
++                  "severityText": "INFO",
++                  "body": {"stringValue":"Nice app"},
++                  "attributes": [
++                    {"key":"session.id","value":{"stringValue":"6f1e4d2c-8b3a-4c5d-9e7f-0a1b2c3d4e5f"}},
++                    {"key":"event.name","value":{"stringValue":"expo.feedback"}},
++                    {"key":"count","value":{"intValue":2}},
++                    {"key":"expo.feedback.id","value":{"stringValue":"general"}},
++                    {"key":"tier","value":{"stringValue":"gold"}}
++                  ]
++                },
++                {
++                  "timeUnixNano": 1700000007500000000,
++                  "observedTimeUnixNano": 1700000007500000000,
++                  "severityNumber": 9,
++                  "severityText": "INFO",
++                  "body": {"stringValue":""},
++                  "attributes": [
++                    {"key":"session.id","value":{"stringValue":"6f1e4d2c-8b3a-4c5d-9e7f-0a1b2c3d4e5f"}},
++                    {"key":"event.name","value":{"stringValue":"expo.feedback"}},
++                    {"key":"count","value":{"intValue":2}},
++                    {"key":"expo.feedback.id","value":{"stringValue":"nps"}},
++                    {"key":"expo.feedback.rating","value":{"intValue":7}},
++                    {"key":"expo.feedback.scale.max","value":{"intValue":10}},
++                    {"key":"expo.feedback.scale.min","value":{"intValue":0}},
++                    {"key":"tier","value":{"stringValue":"gold"}}
++                  ]
++                }
++              ]
++            }
++          ],
++          "schemaUrl": "https://opentelemetry.io/schemas/1.27.0"
++        }
++      ]
++    }
++  },
++  "platforms": {
++    "web": {
++      "resource": {"os.type":"browser","os.name":"MacIntel","telemetry.sdk.language":"javascript"},
++      "startupParams": {"exact.present.method":"raf","exact.since_process_start.ttr":0.1},
++      "launchNavigationParams": {"exact.nav.anchor":"activation"}
++    },
++    "apple": {
++      "resource": {"os.type":"darwin","os.name":"macOS","telemetry.sdk.language":"swift"},
++      "startupParams": {
++        "exact.phase.activate": 0.01,
++        "exact.phase.boot": 0.046,
++        "exact.phase.boot_wait": 0.001,
++        "exact.phase.present": 0.054,
++        "exact.phase.scene": 0.001,
++        "exact.present.method": "next_vsync",
++        "exact.since_process_start.tti": 0.204,
++        "exact.since_process_start.ttr": 0.104
++      },
++      "launchNavigationParams": {"exact.nav.anchor":"boot"}
++    },
++    "linux": {
++      "resource": {"os.type":"linux","os.name":"Linux","telemetry.sdk.language":"rust"},
++      "startupParams": {
++        "exact.phase.activate": 0.01,
++        "exact.phase.boot": 0.046,
++        "exact.phase.present": 0.054,
++        "exact.present.method": "modeset",
++        "exact.since_process_start.tti": 0.204,
++        "exact.since_process_start.ttr": 0.104
++      },
++      "launchNavigationParams": {"exact.nav.anchor":"boot"}
++    }
++  }
++}
+diff --git a/modules/observe/tests/private-routes.json b/modules/observe/tests/private-routes.json
+new file mode 100644
+index 000000000..b333a227f
+--- /dev/null
++++ b/modules/observe/tests/private-routes.json
+@@ -0,0 +1,81 @@
++{
++  "config": {
++    "safeRoutePatterns": [
++      "/room/:id"
++    ],
++    "safeErrorMessages": [
++      "Send failed"
++    ]
++  },
++  "events": [
++    {
++      "kind": "navigation.launch",
++      "route": "/room/:id",
++      "url": "/room/SECRET",
++      "routeParams": {
++        "id": "SECRET"
++      }
++    },
++    {
++      "kind": "startup",
++      "marks": {
++        "boot": 0,
++        "present": 100,
++        "interactive": 200
++      },
++      "metrics": {
++        "timeToInteractive": 0.2
++      },
++      "trace": [
++        "SECRET"
++      ],
++      "changes": [
++        "SECRET"
++      ],
++      "items": [
++        {
++          "item": "SECRET"
++        }
++      ]
++    },
++    {
++      "kind": "navigation",
++      "route": "/room/:id",
++      "url": "/room/SECRET",
++      "routeParams": {
++        "id": "SECRET"
++      },
++      "name": "cold_ttr",
++      "value": 0.1,
++      "exact.sensitive": "SECRET"
++    },
++    {
++      "kind": "navigation",
++      "route": "/SECRET",
++      "name": "warm_ttr",
++      "value": 0.1
++    },
++    {
++      "kind": "app.error",
++      "type": "SECRET",
++      "message": "SECRET",
++      "stack": "SECRET",
++      "source": "global"
++    },
++    {
++      "kind": "app.error",
++      "type": "OperationError",
++      "message": "Send failed",
++      "source": "reportedByUser",
++      "stack": "SECRET"
++    },
++    {
++      "kind": "app.feedback",
++      "id": "experience",
++      "message": "",
++      "rating": 0,
++      "min": 0,
++      "max": 1
++    }
++  ]
++}
+diff --git a/modules/observe/tests/wire.swift b/modules/observe/tests/wire.swift
+index 0d39bae50..0abaac188 100644
+--- a/modules/observe/tests/wire.swift
++++ b/modules/observe/tests/wire.swift
+@@ -68,9 +68,61 @@ enum WireHarness {
+         out["initialization"] = ["returnedMs": Double(constructed - began) / 1_000_000, "readyMs": Double(ready - began) / 1_000_000,
+                                  "threads": SQLiteThreads.counts()] as [String: Any]
+         out["retry"] = try retryState(fixture, config: config, root: root.appendingPathComponent("retry"))
++        out["crash"] = try crashState(fixture, config: config, root: root.appendingPathComponent("crash"))
++        out["outOfSample"] = try outOfSampleState(fixture, config: config, root: root.appendingPathComponent("sample"))
++        let privateFixture = try JSONSerialization.jsonObject(with: Data(contentsOf: URL(fileURLWithPath: args[1]).deletingLastPathComponent().appendingPathComponent("private-routes.json"))) as! [String: Any]
++        let filtered = ObserveService(config: config.merging(privateFixture["config"] as! [String: Any]) { _, new in new }, handoff: Data(), root: root.appendingPathComponent("private"))
++        for event in privateFixture["events"] as! [Any] { filtered.event(try JSONSerialization.data(withJSONObject: event)) }
++        out["private"] = filtered.queue.sync {
++            ["metrics": filtered.chunk("metrics", limit: 200)!.body, "logs": filtered.chunk("logs", limit: 200)!.body]
++        }
+         FileHandle.standardOutput.write(try JSONSerialization.data(withJSONObject: out))
+     }
+ 
++    /// A pending crash record across a launch whose store refuses the row, then one that stores it.
++    private static func crashState(_ fixture: [String: Any], config: [String: Any], root: URL) throws -> [String: Any] {
++        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
++        let record = root.appendingPathComponent("exact-observe-pending-crashed.json")
++        try JSONSerialization.data(withJSONObject: ["session": "crashed", "sessionStart": 1, "signal": 11]).write(to: record)
++        let clientId = UUID(uuidString: fixture["clientId"] as! String)!
++        let crashes = { (service: ObserveService) in
++            service.queue.sync { service.store?.rows("SELECT COUNT(*) FROM logs WHERE name = 'native.exception'", []).first?.first as? Int64 ?? -1 }
++        }
++        let schema = ObserveStore(directory: root)!
++        schema.run("CREATE TRIGGER refuse BEFORE INSERT ON logs BEGIN SELECT RAISE(ABORT, 'refused'); END", [])
++        let refused = ObserveService(config: config, handoff: Data(), root: root, clientId: clientId)
++        let refusedRows = crashes(refused)
++        let keptAfterRefusal = FileManager.default.fileExists(atPath: record.path)
++        schema.run("DROP TRIGGER refuse", [])
++        let stored = ObserveService(config: config, handoff: Data(), root: root, clientId: clientId)
++        return ["refusedRows": refusedRows, "keptAfterRefusal": keptAfterRefusal,
++                "storedRows": crashes(stored), "keptAfterStore": FileManager.default.fileExists(atPath: record.path)]
++    }
++
++    /// wire.json's events from an install outside the sample: only its feedback is sent and acknowledged.
++    private static func outOfSampleState(_ fixture: [String: Any], config: [String: Any], root: URL) throws -> [String: Any] {
++        precondition(URLProtocol.registerClass(SampleTransport.self))
++        defer { URLProtocol.unregisterClass(SampleTransport.self) }
++        var config = config
++        config["projectId"] = "fixture"
++        config["endpoint"] = "https://sample.example"
++        config["sampleRate"] = 0.0
++        let service = ObserveService(config: config, handoff: Data(), root: root,
++                                     clientId: UUID(uuidString: fixture["clientId"] as! String)!)
++        for event in fixture["events"] as! [Any] {
++            service.event(try JSONSerialization.data(withJSONObject: event))
++        }
++        service.queue.sync { service.dispatch() }
++        try waitForIdle(service, requests: 1) { SampleTransport.sent.count }
++        return service.queue.sync {
++            let store = service.store!
++            let delivered = store.rows("SELECT logs.name FROM logs JOIN delivered ON delivered.signal = 'logs' AND delivered.id = logs.id ORDER BY logs.id", [])
++            return ["requests": SampleTransport.sent.map(\.path), "names": SampleTransport.sent.flatMap(\.names),
++                    "delivered": delivered.compactMap { $0.first as? String },
++                    "processed": store.cursor("metrics") == store.maxId("metrics") && store.cursor("logs") == store.maxId("logs")] as [String: Any]
++        }
++    }
++
+     private static func retryState(_ fixture: [String: Any], config: [String: Any], root: URL) throws -> [String: Any] {
+         precondition(URLProtocol.registerClass(RetryTransport.self))
+         defer { URLProtocol.unregisterClass(RetryTransport.self) }
+@@ -103,12 +155,12 @@ enum WireHarness {
+         return result
+     }
+ 
+-    private static func waitForIdle(_ service: ObserveService, requests: Int) throws {
++    private static func waitForIdle(_ service: ObserveService, requests: Int, count: @escaping () -> Int = { RetryTransport.paths.count }) throws {
+         let finished = DispatchSemaphore(value: 0)
+         let observer = DispatchSource.makeTimerSource(queue: service.queue)
+         observer.schedule(deadline: .now(), repeating: .milliseconds(1))
+         observer.setEventHandler {
+-            if RetryTransport.paths.count >= requests && !service.sending {
++            if count() >= requests && !service.sending {
+                 finished.signal()
+             }
+         }
+@@ -142,3 +194,43 @@ private final class RetryTransport: URLProtocol {
+     }
+     override func stopLoading() {}
+ }
++
++/// Answers 200 and records each request's path and its log records' event names.
++private final class SampleTransport: URLProtocol {
++    private static let lock = NSLock()
++    nonisolated(unsafe) private static var recorded: [(path: String, names: [String])] = []
++    static var sent: [(path: String, names: [String])] {
++        lock.lock()
++        defer { lock.unlock() }
++        return recorded
++    }
++
++    override class func canInit(with request: URLRequest) -> Bool { request.url?.host == "sample.example" }
++    override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
++    override func startLoading() {
++        var body = request.httpBody ?? Data()
++        if let stream = request.httpBodyStream {
++            stream.open()
++            var buffer = [UInt8](repeating: 0, count: 4096)
++            while stream.hasBytesAvailable {
++                let n = stream.read(&buffer, maxLength: buffer.count)
++                if n <= 0 { break }
++                body.append(buffer, count: n)
++            }
++            stream.close()
++        }
++        let json = (try? JSONSerialization.jsonObject(with: body)) as? [String: Any] ?? [:]
++        let records = (json["resourceLogs"] as? [[String: Any]] ?? [])
++            .flatMap { ($0["scopeLogs"] as? [[String: Any]] ?? []).flatMap { $0["logRecords"] as? [[String: Any]] ?? [] } }
++        let names = records.compactMap { record in
++            (record["attributes"] as? [[String: Any]])?.first { $0["key"] as? String == "event.name" }
++                .flatMap { ($0["value"] as? [String: Any])?["stringValue"] as? String }
++        }
++        Self.lock.lock()
++        Self.recorded.append((request.url!.lastPathComponent, names))
++        Self.lock.unlock()
++        client?.urlProtocol(self, didReceive: HTTPURLResponse(url: request.url!, statusCode: 200, httpVersion: nil, headerFields: nil)!, cacheStoragePolicy: .notAllowed)
++        client?.urlProtocolDidFinishLoading(self)
++    }
++    override func stopLoading() {}
++}
+diff --git a/modules/observe/tests/wire.test.mjs b/modules/observe/tests/wire.test.mjs
+index fcc437d8e..78ecb59d3 100644
+--- a/modules/observe/tests/wire.test.mjs
++++ b/modules/observe/tests/wire.test.mjs
+@@ -1,5 +1,5 @@
+ // Observe's web and Apple services against wire.json, the bodies all three services must send.
+-// The Linux service runs the same fixture in host/linux/tests/observe.
++// The Linux service runs the same fixture in host/painted/tests/observe.
+ // `bun test ./modules/observe/tests/wire.test.mjs`. The Apple half needs swiftc, so it runs on macOS only.
+ import { expect, test } from 'bun:test';
+ import { spawnSync } from 'node:child_process';
+@@ -8,7 +8,7 @@ import { tmpdir } from 'node:os';
+ import { join } from 'node:path';
+ 
+ const dir = import.meta.dir;
+-const fixture = await Bun.file(join(dir, 'wire.json')).json();
++const fixture = await Bun.file(join(dir, 'apple-web-wire.json')).json();
+ 
+ // The resource keys wire.json compares: those in its expected bodies and the platform's.
+ const shared = fixture.expected.metrics.resourceMetrics[0].resource.attributes;
+@@ -74,6 +74,64 @@ test("the web service sends wire.json's bodies", async () => {
+   check(sent, 'web');
+ });
+ 
++function checkPrivate(payload) {
++  const json = JSON.stringify(payload);
++  expect(json).not.toContain('SECRET');
++  for (const kept of ['/room/:id', '/unmatched', 'runtime exception', 'Send failed', 'expo.feedback']) expect(json).toContain(kept);
++}
++
++test('route templates, authored errors and ratings survive before web export', async () => {
++  const input = await Bun.file(join(dir, 'private-routes.json')).json();
++  const saved = Object.getOwnPropertyDescriptor(globalThis, 'localStorage');
++  const storage = new Map();
++  Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: {
++    getItem: k => storage.get(k) ?? null, setItem: (k, v) => storage.set(k, v),
++  } });
++  try {
++    const { start } = await import('../web/service.js');
++    const service = start({ ...input.config, 'app.CFBundleIdentifier': 'private-test' });
++    for (const e of input.events) service.event({ ...e, wall: Date.now() });
++    checkPrivate(JSON.parse(storage.get('exact-observe:private-test')));
++    await service.background();
++  } finally {
++    if (saved) Object.defineProperty(globalThis, 'localStorage', saved);
++    else delete globalThis.localStorage;
++  }
++});
++
++test('out of the sample, the web service sends only feedback', async () => {
++  const storage = new Map([['expo.eas-client-id', fixture.clientId]]);
++  const sent = [];
++  const names = ['localStorage', 'navigator', 'setTimeout', 'fetch'];
++  const saved = Object.fromEntries(names.map(n => [n, Object.getOwnPropertyDescriptor(globalThis, n)]));
++  Object.assign(globalThis, {
++    localStorage: { getItem: k => storage.get(k) ?? null, setItem: (k, v) => storage.set(k, String(v)) },
++    navigator: { platform: 'MacIntel', language: 'en-US' },
++    setTimeout: () => 0,
++    fetch: async (url, init) => {
++      sent.push([url.split('/').pop(), JSON.parse(init.body)]);
++      // An event recorded during the request is not sent after it.
++      service.event({ kind: 'app.event', name: 'during.fetch', wall: Date.now() });
++      return new Response(null, { status: 200 });
++    },
++  });
++  let service;
++  try {
++    const { start } = await import('../web/service.js');
++    service = start({ 'app.CFBundleIdentifier': 'com.example.sample', projectId: 'p', endpoint: 'https://example.com', sampleRate: 0 });
++    for (const e of fixture.events) service.event({ ...e, wall: e.wall * 1000 });
++    await service.background();
++  } finally {
++    for (const n of names) saved[n] ? Object.defineProperty(globalThis, n, saved[n]) : delete globalThis[n];
++  }
++  expect(sent.map(([signal]) => signal)).toEqual(['logs']);
++  const records = sent[0][1].resourceLogs.flatMap(r => r.scopeLogs.flatMap(s => s.logRecords));
++  expect(records.map(r => r.attributes.find(a => a.key === 'event.name').value.stringValue)).toEqual(Array(3).fill('expo.feedback'));
++  const queue = JSON.parse(storage.get('exact-observe:com.example.sample'));
++  expect(queue.metrics).toEqual([]);
++  expect(queue.logs.map(r => r.name)).toEqual(['during.fetch']);
++});
++
+ test('the web service retains only current and queued session metadata', async () => {
+   const names = ['localStorage', 'navigator', 'setTimeout', 'fetch'];
+   const saved = Object.fromEntries(names.map(n => [n, Object.getOwnPropertyDescriptor(globalThis, n)]));
+@@ -304,10 +362,11 @@ test.skipIf(process.platform !== 'darwin')('the Apple service sends wire.json\'s
+     const build = spawnSync('xcrun', ['swiftc', '-parse-as-library', '-swift-version', '5', '-module-cache-path', join(work, 'cache'),
+       ...service, join(dir, 'wire.swift'), '-lsqlite3', '-o', exe], { encoding: 'utf8' });
+     expect(build.status, build.stderr).toBe(0);
+-    const run = spawnSync(exe, [join(dir, 'wire.json'), join(work, 'store')], { encoding: 'utf8' });
++    const run = spawnSync(exe, [join(dir, 'apple-web-wire.json'), join(work, 'store')], { encoding: 'utf8' });
+     expect(run.status, run.stderr).toBe(0);
+     const out = JSON.parse(run.stdout);
+     check(out, 'apple');
++    checkPrivate(out.private);
+     expect(out.initialization.threads.totalOpens).toBeGreaterThan(0);
+     expect(out.initialization.threads.mainOpens).toBe(0);
+     // What an app's own screen reads back (`ExactServices.query("observe", …)`):
+@@ -328,5 +387,9 @@ test.skipIf(process.platform !== 'darwin')('the Apple service sends wire.json\'s
+     expect(out.refused.metrics.length).toBeGreaterThan(0);
+     expect(out.refused.metrics.every(metric => metric.sent === false)).toBe(true);
+     expect(out.acknowledged.metrics.filter(metric => metric.sent === true).length).toBe(1);
++    // Out of the sample, only feedback is sent and acknowledged, and every row is processed.
++    expect(out.outOfSample).toEqual({ requests: ['logs'], names: Array(3).fill('expo.feedback'), delivered: Array(3).fill('expo.feedback'), processed: true });
++    // A crash record whose row the store refused stays for the next launch, which stores it once.
++    expect(out.crash).toEqual({ refusedRows: 0, keptAfterRefusal: true, storedRows: 1, keptAfterStore: false });
+   } finally { rmSync(work, { recursive: true, force: true }); }
+ }, 120_000);
+diff --git a/modules/observe/web/service.js b/modules/observe/web/service.js
+index 5d4f6d6d1..779a4b28d 100644
+--- a/modules/observe/web/service.js
++++ b/modules/observe/web/service.js
+@@ -1,6 +1,12 @@
+ // Observe's web service, loaded by the host's marks.js after startup. It queues journal
+ // events as Observe rows in localStorage until the server accepts them, and sends them
+ // in expo-observe's OTLP/JSON with its retry rules.
++// Every tab of the app shares the stored queue. A tab adds its rows to what is stored, and
++// sends while holding a Web Lock named for the queue, so one tab at a time sends and each
++// row is sent once (https://w3c.github.io/web-locks/). Each change to the stored queue, an
++// append or a send's removal, holds a second lock, so tabs in other processes do not save
++// over each other's changes (localStorage makes each getItem and setItem atomic, not the
++// pair) and an append never waits on a send's fetch.
+ // On page hide it flushes with fetch(keepalive), limiting each signal's JSON length
+ // to 60 * 1024 UTF-16 code units. The browser's shared byte limit may still reject
+ // a request; those rows stay queued for retry.
+@@ -45,6 +51,25 @@ function anyValue(v) {
+ /** Observe's custom-event validation, copied from expo-app-metrics (`LogEvents`). */
+ function rulesName(raw) { const n = String(raw ?? '').trim(); return n && !n.startsWith('expo.') && n.length <= 256 ? n : null; }
+ const truncate = (s, max) => (s.length <= max ? s : s.slice(0, max - 1) + '…');
++/** Observe's feedback checks, from expo-observe's `reportFeedback.ts`. */
++function rulesFeedback(e) {
++  const id = typeof e.id === 'string' ? e.id : '';
++  const message = typeof e.message === 'string' && e.message.trim() ? e.message : undefined;
++  let rating;
++  if (typeof e.rating === 'number') {
++    const value = e.rating, min = e.min ?? 0, max = e.max ?? 10;
++    if (![value, min, max].every(Number.isSafeInteger) || min < 0 || min >= max || max > 10 || value < min || value > max) {
++      console.warn('observe: dropped feedback with a rating outside its scale');
++      return null;
++    }
++    rating = { value, min, max };
++  }
++  if (!id.trim() || (message === undefined && !rating)) {
++    console.warn('observe: dropped feedback with no id, or with neither message nor rating');
++    return null;
++  }
++  return { id, message, rating };
++}
+ function rulesAttributes(raw) {
+   const kept = {}; let dropped = 0;
+   for (const key of Object.keys(raw ?? {}).sort()) {
+@@ -55,11 +80,29 @@ function rulesAttributes(raw) {
+   return { kept, dropped };
+ }
+ 
++/** `stored` without one row equal to each of `sent`, matched from the front. */
++function without(stored, sent) {
++  const left = new Map();
++  for (const row of sent) { const k = JSON.stringify(row); left.set(k, (left.get(k) ?? 0) + 1); }
++  return stored.filter(row => {
++    const k = JSON.stringify(row), n = left.get(k);
++    if (!n) return true;
++    left.set(k, n - 1);
++    return false;
++  });
++}
++
+ export function start(config, { boot = 0 } = {}) {
+   const key = `exact-observe:${config['app.CFBundleIdentifier'] ?? location.host}`;
+   const clientId = localStorage.getItem('expo.eas-client-id') ?? uuid();
+   localStorage.setItem('expo.eas-client-id', clientId);
+   const session = uuid();
++  const meta = {
++    osName: navigator.userAgentData?.platform ?? navigator.platform, language: navigator.language, clientVersion: '0.1.0',
++    appIdentifier: config['app.CFBundleIdentifier'], appName: config['app.CFBundleName'],
++    environment: config.environment ?? (config['fact.development'] ? 'development' : 'production'),
++  };
++  const load = () => (() => { try { return JSON.parse(localStorage.getItem(key)); } catch {} })() ?? { sessions: {}, metrics: [], logs: [] };
+   const save = q => {
+     q.metrics = q.metrics.slice(-MAX_ROWS); q.logs = q.logs.slice(-MAX_ROWS);
+     const live = new Set([session, ...q.metrics.map(r => r.session), ...q.logs.map(r => r.session)]);
+@@ -68,17 +111,19 @@ export function start(config, { boot = 0 } = {}) {
+     }
+     try { localStorage.setItem(key, JSON.stringify(q)); } catch {}
+   };
+-  const q = (() => { try { return JSON.parse(localStorage.getItem(key)); } catch {} })() ?? { sessions: {}, metrics: [], logs: [] };
+-  q.sessions[session] = {
+-    osName: navigator.userAgentData?.platform ?? navigator.platform, language: navigator.language, clientVersion: '0.1.0',
+-    appIdentifier: config['app.CFBundleIdentifier'], appName: config['app.CFBundleName'],
+-    environment: config.environment ?? (config['fact.development'] ? 'development' : 'production'),
++  // A read-modify-write of the stored queue, under the edit lock where there are Web Locks;
++  // it resolves once saved. The session's metadata goes with each change, since another
++  // tab's save drops it while this session has no queued rows.
++  const update = change => {
++    const edit = () => { const q = load(); q.sessions[session] = meta; change(q); save(q); };
++    return navigator.locks ? navigator.locks.request(`${key}:edit`, edit) : edit();
+   };
+-  save(q);
++  const queued = () => { const q = load(); return q.metrics.length > 0 || q.logs.length > 0; };
++  update(() => {});
+   let globals = {}, gate = { after: 0, failures: 0 }, sending = false, timer = null, launchRoute = null, navigated = false;
+   const params = extra => ({ ...globals, ...extra });
+-  const metric = (category, name, value, wall, route, p) => { q.metrics.push({ session, time: wall / 1000, category, name, value, route, params: JSON.stringify(p) }); save(q); schedule(); };
+-  const log = (severity, name, body, attributes, dropped, wall) => { q.logs.push({ session, time: wall / 1000, severity, name, body, attributes, dropped }); save(q); schedule(); };
++  const metric = (category, name, value, wall, route, p) => { update(q => q.metrics.push({ session, time: wall / 1000, category, name, value, route, params: JSON.stringify(p) })); schedule(); };
++  const log = (severity, name, body, attributes, dropped, wall) => { update(q => q.logs.push({ session, time: wall / 1000, severity, name, body, attributes, dropped })); schedule(); };
+ 
+   function startup(e) {
+     const m = e.marks ?? {}, from = m.activation ?? 0;
+@@ -108,11 +153,11 @@ export function start(config, { boot = 0 } = {}) {
+     return { attributes: a.filter(([, v]) => v != null).map(([k, v]) => stringAttr(k, String(v))) };
+   };
+   /** `{outer: [{resource, inner: [{scope, list: items}], schemaUrl}]}`, one resource per session. */
+-  const envelope = (by, outer, inner, list) => ({ [outer]: Object.keys(by).filter(s => q.sessions[s]).map(s => ({
+-    resource: resource(q.sessions[s]), [inner]: [{ scope: { name: 'expo-observe', version: q.sessions[s].clientVersion ?? '0' }, [list]: by[s] }], schemaUrl: SCHEMA_URL })) });
++  const envelope = (sessions, by, outer, inner, list) => ({ [outer]: Object.keys(by).filter(s => sessions[s]).map(s => ({
++    resource: resource(sessions[s]), [inner]: [{ scope: { name: 'expo-observe', version: sessions[s].clientVersion ?? '0' }, [list]: by[s] }], schemaUrl: SCHEMA_URL })) });
+   // A JSON number, as expo-observe sends it.
+   const nanos = s => Math.round(s * 1000) * 1e6;
+-  function metricsBody(rows) {
++  function metricsBody(rows, sessions) {
+     const by = {};
+     for (const r of rows) {
+       const attrs = [stringAttr('session.id', r.session)];
+@@ -120,9 +165,9 @@ export function start(config, { boot = 0 } = {}) {
+       if (r.params && r.params !== '{}') attrs.push(stringAttr('expo.custom_params', r.params));
+       (by[r.session] ??= []).push({ unit: 's', name: NAMES[`${r.category}/${r.name}`] ?? `expo.unknown.${r.name}`, gauge: { dataPoints: [{ timeUnixNano: nanos(r.time), asDouble: r.value, attributes: attrs }] } });
+     }
+-    return envelope(by, 'resourceMetrics', 'scopeMetrics', 'metrics');
++    return envelope(sessions, by, 'resourceMetrics', 'scopeMetrics', 'metrics');
+   }
+-  function logsBody(rows) {
++  function logsBody(rows, sessions) {
+     const by = {};
+     for (const r of rows) {
+       const attrs = [stringAttr('session.id', r.session), stringAttr('event.name', r.name)];
+@@ -132,22 +177,24 @@ export function start(config, { boot = 0 } = {}) {
+       if (dropped) rec.droppedAttributesCount = dropped;
+       (by[r.session] ??= []).push(rec);
+     }
+-    return envelope(by, 'resourceLogs', 'scopeLogs', 'logRecords');
++    return envelope(sessions, by, 'resourceLogs', 'scopeLogs', 'logRecords');
+   }
+ 
+   const inSample = () => uniform(clientId) < Math.min(Math.max(config.sampleRate ?? 1, 0), 1);
+-  const shouldDispatch = () => (config.dispatchingEnabled ?? true) && inSample() && (!config['fact.development'] || config.dispatchInDebug === true);
++  const mayDispatch = () => (config.dispatchingEnabled ?? true) && (!config['fact.development'] || config.dispatchInDebug === true);
+   const backoff = n => Math.min(60 * 2 ** (n - 1), 900) * Math.random();
+   const retryAfter = h => { if (!h) return null; const s = Number(h); const clamp = x => Math.min(Math.max(x, 60), 900); if (Number.isFinite(s)) return clamp(s); const d = Date.parse(h); return Number.isNaN(d) ? null : clamp((d - Date.now()) / 1000); };
+ 
+   /** Sends one signal's rows chunk by chunk, as expo-observe's `DispatchLoop.swift` does.
+    * With `keepalive`, it also stops at the per-signal JSON-length budget. */
+-  async function send(signal, url, keepalive) {
++  async function send(signal, url, keepalive, only) {
+     if (Date.now() < gate.after) return;
+     let limit = CHUNK, budget = KEEPALIVE_BUDGET;
+-    while (q[signal].length) {
+-      const rows = q[signal].slice(0, limit);
+-      const body = JSON.stringify(signal === 'metrics' ? metricsBody(rows) : logsBody(rows));
++    for (;;) {
++      // With `only`, just the rows of that name: another tab may add others during a fetch.
++      const q = load(), rows = (only ? q[signal].filter(r => r.name === only) : q[signal]).slice(0, limit);
++      if (!rows.length) return;
++      const body = JSON.stringify(signal === 'metrics' ? metricsBody(rows, q.sessions) : logsBody(rows, q.sessions));
+       if (keepalive && body.length > budget) {
+         if (rows.length > 1) { limit = rows.length >> 1; continue; }
+         return; // Keep a row over the JSON-length budget for a normal fetch
+@@ -162,10 +209,9 @@ export function start(config, { boot = 0 } = {}) {
+       if (status === 413 && rows.length > 1) { gate.failures = 0; limit = rows.length >> 1; continue; }
+       if (status !== null && ![429, 502, 503, 504].includes(status)) {
+         gate.failures = 0;
+-        // Remove only this request's rows when capacity trimming changed the queue during fetch
+-        const processed = new Set(rows);
+-        q[signal] = q[signal].filter(row => !processed.has(row));
+-        save(q);
++        // Remove only this request's rows: this tab or another may have added rows, and
++        // the capacity trim dropped old ones, during the fetch.
++        await update(q => { q[signal] = without(q[signal], rows); });
+         limit = CHUNK;
+         continue;
+       }
+@@ -173,18 +219,27 @@ export function start(config, { boot = 0 } = {}) {
+       return;
+     }
+   }
++  async function drain(keepalive) {
++    if (!mayDispatch() || !config.projectId) { await update(q => { q.metrics = []; q.logs = []; }); return; }
++    // Out of the sample only feedback is sent, as expo-observe sends it.
++    const only = inSample() ? undefined : 'expo.feedback';
++    if (only) await update(q => { q.metrics = []; q.logs = q.logs.filter(r => r.name === only); });
++    const base = String(config.endpoint ?? 'https://o.expo.dev').replace(/\/+$/, '');
++    await send('metrics', `${base}/${config.projectId}/v1/metrics`, keepalive, only);
++    await send('logs', `${base}/${config.projectId}/v1/logs`, keepalive, only);
++  }
++  // Without Web Locks (a page that is not a secure context) each tab sends alone, and a
++  // row two tabs read before either removes it is sent twice.
++  const exclusive = work => navigator.locks ? navigator.locks.request(key, work) : work();
+   async function dispatch(keepalive = false) {
+-    if (sending || (!q.metrics.length && !q.logs.length)) return;
++    if (sending || !queued()) return;
+     if (Date.now() < gate.after) { schedule(gate.after - Date.now()); return; }
+-    if (!shouldDispatch() || !config.projectId) { q.metrics.length = 0; q.logs.length = 0; save(q); return; }
+     sending = true;
+-    const base = String(config.endpoint ?? 'https://o.expo.dev').replace(/\/+$/, '');
+     try {
+-      await send('metrics', `${base}/${config.projectId}/v1/metrics`, keepalive);
+-      await send('logs', `${base}/${config.projectId}/v1/logs`, keepalive);
++      await exclusive(() => drain(keepalive));
+     } finally {
+       sending = false;
+-      if (q.metrics.length || q.logs.length) schedule(Math.max(0, gate.after - Date.now()));
++      if (queued()) schedule(Math.max(0, gate.after - Date.now()));
+     }
+   }
+   function schedule(delay = 5000) { if (timer === null) timer = setTimeout(() => { timer = null; return dispatch(); }, delay); }
+@@ -192,6 +247,19 @@ export function start(config, { boot = 0 } = {}) {
+ 
+   return {
+     event(e) {
++      if (Array.isArray(config.safeRoutePatterns)) {
++        if (e.kind === 'navigation' || e.kind === 'navigation.launch') {
++          const { kind, wall, name, value, route } = e;
++          e = { kind, wall, name, value, route: config.safeRoutePatterns.includes(route) ? route : '/unmatched' };
++        } else if (e.kind === 'startup') {
++          const { kind, wall, marks, metrics } = e;
++          e = { kind, wall, marks, metrics };
++        } else if (e.kind === 'app.error') {
++          const authored = e.source === 'reportedByUser' && (config.safeErrorMessages ?? []).includes(e.message);
++          e = { kind: e.kind, wall: e.wall, source: e.source, type: authored ? 'OperationError' : 'RuntimeError',
++            message: authored ? e.message : 'runtime exception' };
++        }
++      }
+       switch (e.kind) {
+         case 'startup': startup(e); break;
+         case 'navigation.launch': launchRoute = e; break;
+@@ -205,9 +273,17 @@ export function start(config, { boot = 0 } = {}) {
+           log(SEVERITY[e.severity] ? e.severity : 'info', name, e.body == null ? undefined : truncate(String(e.body), 4096), attrs, a.dropped, e.wall);
+           break;
+         }
++        case 'app.feedback': {
++          const f = rulesFeedback(e); if (!f) break;
++          const a = rulesAttributes(e.attributes);
++          const attrs = { ...globals, ...a.kept, 'expo.feedback.id': f.id };
++          if (f.rating) Object.assign(attrs, { 'expo.feedback.rating': f.rating.value, 'expo.feedback.scale.min': f.rating.min, 'expo.feedback.scale.max': f.rating.max });
++          log('info', 'expo.feedback', f.message === undefined ? undefined : truncate(f.message, 4096), attrs, a.dropped, e.wall);
++          break;
++        }
+         case 'app.error': log('error', 'js.exception', undefined, { 'expo.error.source': e.source ?? 'reportedByUser', 'expo.error.is_fatal': false, 'exception.type': e.type ?? 'Error', 'exception.message': e.message ?? '', ...(e.stack ? { 'exception.stacktrace': e.stack } : {}) }, 0, e.wall); break;
+       }
+     },
+-    background() { dispatch(true); },
++    background() { return dispatch(true); },
+   };
+ }

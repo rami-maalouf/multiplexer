@@ -40,6 +40,7 @@ members Multiplexer
     after(4000, clearMissed)
 
   action openSearch
+    observe("search.opened")
     searching = true
     searchQuery = ""
     searchKind = ""

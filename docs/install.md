@@ -30,6 +30,10 @@ In Mux, enter your base Matrix domain, user name and password. The domain must
 serve the Matrix well-known client configuration, or enter the homeserver's
 hostname directly. Your full Matrix ID keeps its original domain.
 
+## Preview diagnostics
+
+Mux sends Expo Observe launch and screen timings, feature usage, and diagnostic errors. On Apple devices a fatal signal is recorded on the next launch. Records include app and OS versions and an installation identifier. Screen records use route templates. Messages, search terms, contact details, room IDs and credentials are excluded from the authored events. Settings → Feedback lets you send a positive or negative rating.
+
 ## Mac
 
 A native Mac app exists, targeting macOS 14+ on Apple silicon. Desktop navigation,

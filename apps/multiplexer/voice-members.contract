@@ -42,7 +42,7 @@ members Multiplexer
   mutation recordDropped as shape RecordedMedia
   mutation micClosed as shape MediaStreamTrack
   mutation voicePrepared as shape VoiceDraft
-  mutation sentVoice as shape VoiceSent then toEnd
+  mutation sentVoice as shape VoiceSent then voiceQueued
   // what the player plays: a message's sound once it is downloaded, or the draft's recording.
   derive voiceSrc = voicePlaying == "draft" ? draftRecording : (voiceFile.message == voicePlaying and voiceRoom == openRoom ? voiceFile.path : "")
   // the draft once it is ready to go: its file, length and waveform.
@@ -229,6 +229,10 @@ members Multiplexer
     draftRecording = ""
     draftMilliseconds = 0
   // Send: the voice message goes as the chat's reply, if it has one, and shows in the chat at once.
+  action voiceQueued
+    if match sentVoice { case some(r) => r.ok, case none => false }
+      observe("message.voice.queued")
+    toEnd()
   action sendVoiceDraft
     // a draft that could not be made ready tries again.
     if not draftReady and failed(voicePrepared) and not pending(voicePrepared)
@@ -236,6 +240,7 @@ members Multiplexer
     match voicePrepared
       case some(d)
         if draftReady and not pending(sentVoice)
+          observe("message.voice.requested")
           send sentVoice = sendVoice(openRoom, d.path, d.duration, d.size, d.waveform, composer.replyTo)
           cancelReply()
           if voicePlaying == "draft"

@@ -23,8 +23,10 @@ members Multiplexer
   action toggleBookmarkHeld
     if heldEvent != ""
       if heldBookmarked
+        observe("bookmark.change.requested")
         send bookmarked = removeBookmark(openRoom, heldEvent)
       else
+        observe("bookmark.change.requested")
         send bookmarked = addBookmark(openRoom, held)
       haptic("success")
     letGo()
@@ -41,12 +43,14 @@ members Multiplexer
   action removeAimedBookmark
     match first(bookmarksShown.filter(b => b.event == aimedBookmark))
       case some(b)
+        observe("bookmark.change.requested")
         send bookmarked = removeBookmark(b.room, b.event)
         haptic("success")
       case none
         aimedBookmark = ""
   // a row's swipe.
   action removeBookmarkOf(room: string, event: string)
+    observe("bookmark.change.requested")
     send bookmarked = removeBookmark(room, event)
     haptic("success")
   // the list of all: the chat opens at the message.

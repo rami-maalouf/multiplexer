@@ -26,6 +26,7 @@ members Multiplexer
     if spaceName.trim() != "" and not pending(spaceCreated)
       spaceAsked = true
       spaceVisit = `${top(nav).id}`
+      observe("space.create.requested")
       send spaceCreated = createSpace(spaceName.trim(), spacePictures)
   action newSpaceDone
     if top(nav).name == "newSpace" and `${top(nav).id}` == spaceVisit
@@ -40,4 +41,5 @@ members Multiplexer
     nav = go(nav, path("addSpace"))
   action addChatToSpace(id: string)
     spaceAddAsked = true
+    observe("space.add_chat.requested")
     send spaceAdded = addToSpace(spaceRoom, id)

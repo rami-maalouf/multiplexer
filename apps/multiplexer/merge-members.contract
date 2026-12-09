@@ -47,6 +47,7 @@ members Multiplexer
   action closeMergeSheet
     nav = back(nav)
   action saveMerge
+    observe("conversation.merge_change.requested")
     send merged = mergeChats(mergeName.trim(), mergePicked, mergeDefault)
   action afterMerge
     match merged
@@ -63,4 +64,5 @@ members Multiplexer
       nav = replace(nav, path("room", id))
   // the info page's More: the merged chat's rooms show as their own chats again.
   action unmergeOpen
+    observe("conversation.merge_change.requested")
     send merged = unmergeChat(openChatId)

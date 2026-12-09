@@ -220,6 +220,8 @@ Later-lane evidence (2026-11-04): communities and Requests, finding 122; New Spa
 | 187 | An iOS build asks to rename the brand manifest when the launcher resolved the wrong framework revision. | About three minutes of diagnosis and a cold build | P3 | [framework revision mismatch](issues/20261207-a-build-error-asks-for-a.md) |
 | 188 | A simulator CLI launch can block the image workers opening capture assets, leaving remote thumbnails blank. | About seven minutes | P2 | [simulator capture asset path](issues/20261207-simulator-capture-asset-path.md) |
 | 189 | A windowed iOS list with a fixed header and scrolling pins needs an independently measured header and a synthetic first row. | About ten minutes | P3 | [windowed list header](issues/20261209-windowed-list-header.md) |
+| 190 | Observe includes full URLs and route parameters in navigation metrics. | Two exporter filters and a payload regression test | P1 | [private route values](issues/20261209-observe-private-route-values.md) |
+| 191 | A release compile invalidates the verifier’s development receipt through generated Rust files. | One repeated iOS verify run | P3 | [cross-profile staleness](issues/20261209-generated-release-inputs-invalidate-development-verify.md) |
 
 ## What worked well
 

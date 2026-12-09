@@ -33,6 +33,7 @@ members Multiplexer
   action chooseConversationContact(account: string, identifier: string)
     if session.userId != "" and not pending(conversationStarted)
       conversationVisit = `${top(nav).id}`
+      observe("conversation.start.requested")
       send conversationStarted = startConversation(session.userId, `${top(nav).id}`, account, identifier)
   action startMatrixConversation
     if fullMatrixContact

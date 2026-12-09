@@ -45,6 +45,7 @@ members Multiplexer
         transcribing = ""
     letGo()
   action beginRecognition
+    observe("voice.transcription.requested")
     send recognized = startSpeechRecognition(path=transcribeFile.path, processLocally=true, continuous=true)
   action recognitionBegun
     match recognized

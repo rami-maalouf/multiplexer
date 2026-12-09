@@ -63,3 +63,17 @@ test "appearance follows the system and keeps the chosen fill in both modes"
   expect state appearance.fill == "#af52de"
   prefer prefers-color-scheme light
   expect state appearance.fill == "#af52de"
+
+test "a tester can send a positive experience rating once per settings visit"
+  at "/settings"
+  clock data
+  tap "feedback-good"
+  expect text "feedback-thanks" == "Thanks for the feedback."
+  expect tree missing "feedback-poor"
+
+test "a tester can report that mux is giving them trouble"
+  at "/settings"
+  clock data
+  tap "feedback-poor"
+  expect text "feedback-thanks" == "Thanks for the feedback."
+  expect tree missing "feedback-good"

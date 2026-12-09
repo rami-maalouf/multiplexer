@@ -12,7 +12,7 @@ Simulator, Git, Rust through rustup, and Bun 1.4.2. The app targets iOS 17+ and
 macOS 14+. The standalone website needs only Bun. The CLI needs the macOS Swift
 toolchain and its own SDK setup, described in [cli/README.md](cli/README.md).
 
-The validated Exact integration is reproduced by a bundled source patch over
+The validated Exact integration is reproduced by bundled source patches over
 public upstream commit `94b8671f70fe2e25b307a40e7fce66dc27c9f802`. You do not need
 the maintainer's local framework commit. The setup command below creates a new
 checkout and checks its patched Git tree against the validated integration.
@@ -97,6 +97,8 @@ that link. Ordinary `exact share` skips the notification packager and can create
 drop. For TestFlight/App Store signing without upload, use
 `./scripts/testflight.sh <next-build-number> --export`. See the
 [distribution requirements](docs/install.md#notifications) before publishing.
+
+Mux release builds send operational diagnostics to the Expo project configured in `apps/multiplexer/app.json`. For your own release, set `moduleConfig.observe.projectId` to your EAS project ID. Development builds keep dispatch disabled. The Observe patch in the pinned integration filters private route values before storage.
 
 For the Mac app, run these from the repository root before `bun exact.mjs mac --run`
 in `apps/multiplexer/`:

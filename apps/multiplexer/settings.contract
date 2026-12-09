@@ -71,6 +71,11 @@ component SettingsScreen
     setMessageNotifications: action
     // opens this app's page in the iPhone's Settings (camera and mic use the same path).
     openNotificationSettings: action
+  state rated = false
+  action rate(value: number)
+    if not rated
+      observeFeedback("mux.experience", "", value, 0, 1)
+      rated = true
   derive side = largeText ? 72 : 60
   derive shown = profile.userId == userId
   // the switch mirrors delivery: preference on and the system has allowed alerts.
@@ -166,6 +171,23 @@ component SettingsScreen
                   text `${s}x`
           footer
             text "Every voice message plays at this speed. The speed button on a voice message changes it too."
+        section testId="feedback-section"
+          header
+            text "Feedback"
+          if rated
+            row
+              text "Thanks for the feedback." role="status" testId="feedback-thanks"
+          else
+            row
+              text "How is Mux working for you?"
+            row
+              button press=rate(1) testId="feedback-good"
+                text "Working well"
+            row
+              button press=rate(0) testId="feedback-poor"
+                text "Having trouble"
+          footer
+            text "A tap shares your rating with the Mux team through Expo Observe."
         // older encrypted messages: this iPhone reads them once it has the account's recovery key.
         if userId != "" and recovery.owner == userId and recovery.status != ""
           section testId="encryption"

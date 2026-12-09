@@ -30,6 +30,7 @@ members Multiplexer
   // a tap downloads the GIF into the tray; the sheet closes when it is ready. Send posts it.
   action pickGif(id: string)
     if not pending(stagedGif)
+      observe("gif.attach.requested")
       send stagedGif = stageGif(id)
   action gifAttached
     match stagedGif

@@ -1,0 +1,50 @@
+// report each transition into a failed state once, without copying the underlying error.
+members Multiplexer
+  task observeInboxFailure when session.userId != "" and failed(roomList)
+    after(1, reportInboxFailure)
+  action reportInboxFailure
+    observeError("Inbox failed", "MuxOperationError")
+  task observeThreadFailure when openRoom != "" and failed(thread)
+    after(1, reportThreadFailure)
+  action reportThreadFailure
+    observeError("Thread failed", "MuxOperationError")
+  task observePushRegistrationFailure when session.userId != "" and (push.retry or failed(push))
+    after(1, reportPushRegistrationFailure)
+  action reportPushRegistrationFailure
+    observeError("Push registration failed", "MuxOperationError")
+  task observeTextSendFailure when failed(sent) or (match sent { case some(r) => not r.ok, case none => false })
+    after(1, reportTextSendFailure)
+  action reportTextSendFailure
+    observeError("Text send failed", "MuxOperationError")
+  task observeMediaSendFailure when failed(sentMedia) or (match sentMedia { case some(r) => not r.ok, case none => false })
+    after(1, reportMediaSendFailure)
+  action reportMediaSendFailure
+    observeError("Media send failed", "MuxOperationError")
+  task observeVoiceSendFailure when failed(sentVoice) or (match sentVoice { case some(r) => not r.ok, case none => false })
+    after(1, reportVoiceSendFailure)
+  action reportVoiceSendFailure
+    observeError("Voice send failed", "MuxOperationError")
+  task observeConversationCreationFailure when failed(conversationStarted) or contactStartProblem != ""
+    after(1, reportConversationCreationFailure)
+  action reportConversationCreationFailure
+    observeError("Conversation creation failed", "MuxOperationError")
+  task observeScheduledMessageFailure when laterRefused != ""
+    after(1, reportScheduledMessageFailure)
+  action reportScheduledMessageFailure
+    observeError("Scheduled message failed", "MuxOperationError")
+  task observeKeyRecoveryFailure when failed(unlocked) or (match unlocked { case some(r) => not r.ok, case none => false })
+    after(1, reportKeyRecoveryFailure)
+  action reportKeyRecoveryFailure
+    observeError("Key recovery failed", "MuxOperationError")
+  task observeGifAttachmentFailure when failed(stagedGif)
+    after(1, reportGifAttachmentFailure)
+  action reportGifAttachmentFailure
+    observeError("GIF attachment failed", "MuxOperationError")
+  task observeSearchFailure when searching and failed(found)
+    after(1, reportSearchFailure)
+  action reportSearchFailure
+    observeError("Search failed", "MuxOperationError")
+  task observeSignInFailure when failed(signedIn)
+    after(1, reportSignInFailure)
+  action reportSignInFailure
+    observeError("Sign-in failed", "MuxOperationError")

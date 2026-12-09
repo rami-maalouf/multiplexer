@@ -461,7 +461,7 @@ component Multiplexer
   mutation signedOut as shape Reply refreshes session
   mutation sent as shape SentMessage then sentText
   resource sendOrigin = sendOrigin(flightId) as shape SendOrigin else empty()
-  mutation sentMedia as shape Reply then toEnd
+  mutation sentMedia as shape Reply then mediaQueued
   mutation staged as shape Reply queue
   mutation opened as shape OpenedFile then openDownloaded
   mutation retried as shape Reply
@@ -605,6 +605,7 @@ component Multiplexer
     after(600, keepDraftNow)
   task keepDraftHidden when unsaved != "" and page.visibilityState == "hidden"
     after(1, keepDraftNow)
+  members "./observe-members.contract"
   members "./appearance-members.contract"
   members "./desktop-members.contract"
   members "./new-conversation-members.contract"
@@ -705,17 +706,21 @@ component Multiplexer
   action toPassword
     focus("password")
   action openLoginHelp
+    observe("auth.help.opened")
     nav = push(nav, path("loginHelp"))
   action signIn
     if canSignIn
+      observe("auth.sign_in.requested")
       send signedIn = signIn(server.trim(), user.trim(), password)
   // an account starts at its inbox: the network chosen before was another session's, which may
   // have ended without Sign Out (a lost store).
   action afterSignIn
     if refusal != ""
+      observeError("Sign-in failed", "MuxOperationError")
       problem = refusal
       showModal("sign-in-failed")
     else
+      observe("auth.sign_in.completed")
       password = ""
       network = ""
       community = ""
@@ -728,6 +733,7 @@ component Multiplexer
   // Settings' switch: on asks for permission when needed, or opens the iPhone's Settings when
   // the system already refused; off keeps the system permission and only drops the pusher.
   action setMessageNotifications(on: bool)
+    observe("settings.notifications.changed")
     messageNotifications = on
     if on and notifications.state == "prompt"
       allowNotifications()
@@ -741,6 +747,7 @@ component Multiplexer
   // drafts stay with the account that wrote them.
   // Settings' Sign Out: the sign-in screen shows in the inbox's place.
   action signOut
+    observe("auth.sign_out.requested")
     send signedOut = signOut()
     nav = go(nav, path("home"))
     composers = []
@@ -796,6 +803,7 @@ component Multiplexer
     dropProblem = ""
     dropRoom = openRoom
     composers = withComposer(composers, composer)
+    observe("attachment.import.requested")
     send droppedFiles = importDroppedFiles(session.userId, openRoom, paths, uploadLimit.bytes)
   action didDropFiles
     match droppedFiles
@@ -814,12 +822,14 @@ component Multiplexer
       // an edit that changed nothing just ends.
       if editing != ""
         if editText.trim() != "" and editText.trim() != editOld
+          observe("message.edit.requested")
           send edited = editMessage(openRoom, editing, editText.trim())
         editing = ""
         editText = ""
       else if composer.attachments.length > 0
         if not pending(sentMedia)
           // the text is the caption: it goes with the last photo or file, the reply with the first.
+          observe("message.media.requested")
           send sentMedia = sendMedia(openRoom, composer.attachments, composer.text.trim(), composer.replyTo)
           composers = withComposer(composers, Composer(composer, text="", replyTo="", attachments=[]))
           unsaved = openRoom
@@ -827,6 +837,7 @@ component Multiplexer
       else if composer.text.trim() != "" and not pending(sent) and not holdingSentDraft
         let sendId = `send-${shown}-${flightSerial + 1}`
         beginSendFlight(sendId)
+        observe("message.text.requested")
         send sent = sendMessage(openRoom, composer.text.trim(), composer.replyTo, sendId, session.userId, shown)
         // from higher up, the chat scrolls once the sent row is in it, and the flight waits for the
         // end (send-members.contract's flightHold); at the end, it moves with the flight.
@@ -984,9 +995,11 @@ component Multiplexer
       letGo()
       preventDefault()
   action react(key: string)
+    observe("message.reaction.requested")
     send reacted = react(openRoom, held, key)
     letGo()
   action toggleReaction(id: string, key: string)
+    observe("message.reaction.requested")
     send reacted = react(openRoom, id, key)
   action copyHeld
     if heldKind == "photo"
@@ -1023,6 +1036,7 @@ component Multiplexer
     haptic("selection")
   action sendForward
     if forwardTo.length > 0
+      observe("message.forward.requested")
       send forwarded = forwardMessage(openRoom, sheetMessage, forwardTo)
       nav = back(nav)
       haptic("success")
@@ -1047,6 +1061,7 @@ component Multiplexer
     letGo()
     showModal("delete-message")
   action deleteNow
+    observe("message.delete.requested")
     send deletedMessage = deleteMessage(openRoom, deleting)
     deleting = ""
   // the reaction bar's "+": the sheet of every emoji rises over the held message.
@@ -1055,6 +1070,7 @@ component Multiplexer
     emojiGroup = "frequent"
     nav = push(nav, path("reactions", openRoom, held))
   action pickEmoji(key: string)
+    observe("message.reaction.requested")
     send reacted = react(openRoom, sheetMessage, key)
     nav = back(nav)
     composerFocus = false
@@ -1077,6 +1093,10 @@ component Multiplexer
     send resetEmojis = resetFrequentEmojis()
   // after a send, to the very end and smoothly (jumpToEnd's offset, clamped to the scroll range),
   // so the transcript then follows the end as the sent message arrives (scrollFollowEnd).
+  action mediaQueued
+    if match sentMedia { case some(r) => r.ok, case none => false }
+      observe("message.media.queued")
+    toEnd()
   action toEnd
     scrollIntoView("transcript", lastKey, offset=1000000, behavior="smooth")
   // a send with no flight (Reduce Motion): the chat goes to the sent row at once, when it is there.
@@ -1090,6 +1110,7 @@ component Multiplexer
   action showPhoto(id: string)
     nav = push(nav, path("photo", openRoom, id))
   action retry(id: string)
+    observe("message.retry.requested")
     send retried = retryMessage(openRoom, id)
   // not before or while the chat moves to its "New" line: the list's first render and that move can
   // reach the top of what is loaded, and older messages added above then move the line out of view.
@@ -1108,6 +1129,7 @@ component Multiplexer
   // the inbox: the filter menu, Inbox in the bar, and a chat's long-press menu.
   // another list starts at its top, as another mailbox does in Mail.
   action chooseFilter(f: string)
+    observe("inbox.filter.selected")
     filter = f
     toTop()
   // the up-down button opens the filter sheet; a row chooses a network ("": every network) and
@@ -1116,11 +1138,13 @@ component Multiplexer
   action showSettings
     nav = push(nav, path("settings"))
   action chooseSpeed(s: number)
+    observe("settings.playback_speed.changed")
     voiceSpeed = s
     haptic("selection")
   action openInboxes
     nav = push(nav, path("inboxes"))
   action chooseNetwork(n: string)
+    observe("inbox.network.selected")
     network = n
     community = ""
     if top(nav).name == "inboxes"
@@ -1169,15 +1193,18 @@ component Multiplexer
     let room = match first(roomList.rooms.filter(r => r.id == id)) { case some(r) => r.open, case none => id }
     nav = go(go(nav, path("home")), path("room", room))
   action togglePin
+    observe("inbox.pin_change.requested")
     send pinned = setPinned(aimed, not aimedPinned)
     haptic("success")
   // the held chat's other actions (app.ts's changeChat); each shows in the list at once.
   action changeAimed(change: string)
+    observe("inbox.chat_change.requested")
     send changedChat = changeChat(aimed, change)
     haptic("success")
   // a row's swipe action (its read, archive or mute state flipped); as the long-press menu's, each
   // shows in the list at once, and a merged chat's acts on each of its rooms (Matrix.swift).
   action swipeChat(id: string, change: string)
+    observe("inbox.chat_change.requested")
     send changedChat = changeChat(id, change)
     haptic("success")
   action markListShown
@@ -1186,14 +1213,17 @@ component Multiplexer
     showModal("delete-chat")
   // the chat bar's "..." pins, mutes or marks unread the open chat.
   action togglePinOpen
+    observe("inbox.pin_change.requested")
     send pinned = setPinned(openChatId, not openPinned)
     haptic("success")
   action toggleMuteOpen
+    observe("inbox.chat_change.requested")
     send changedChat = changeChat(openChatId, openMuted ? "unmute" : "mute")
     haptic("success")
   // the chat is marked unread and left: staying, it would read itself again a second later. Unlike
   // back, leaving does not mark it read.
   action markUnreadOpen
+    observe("inbox.chat_change.requested")
     send changedChat = changeChat(openChatId, "unread")
     keepDraftNow()
     nav = back(nav)
@@ -1379,7 +1409,7 @@ component Multiplexer
                       text "Try Again"
                 else
                   column flex=1 justify-content="center" align-items="center"
-                    progress aria-label="Loading chats" testId="rooms-loading"
+                    progress aria-busy=true aria-label="Loading chats" testId="rooms-loading"
               if searching
                 SearchResults(desktop=composerSurface.desktop, appearance=appearance, found=found, shown=foundShown, loading=pending(found), query=searchQuery, kind=searchKind,
                   recentSearches=recentSearches, now=shown, offset=time.utcOffset, largeText=viewport.accessibilityTextSize,
@@ -1434,7 +1464,7 @@ component Multiplexer
                             Balloon(appearance=appearance, body=m.body, outgoing=m.isOwn, tail=m.endsRun, dimmed=(m.state == "sending"), identifier=`peek-${m.id}`)
                   else
                     column flex=1 justify-content="center" align-items="center"
-                      progress aria-label="Loading messages"
+                      progress aria-busy=true aria-label="Loading messages"
                 // Beeper's order. Delete takes the chat out of this app only: the alert says so.
                 button press=selectAimed popovertarget="chat-menu" popovertargetaction="hide" testId="menu-select"
                   image "symbol:select"
@@ -1835,7 +1865,7 @@ component Multiplexer
                     text "Try Again"
               else
                 column flex=1 justify-content="center" align-items="center"
-                  progress aria-label="Loading messages" testId="thread-loading"
+                  progress aria-busy=true aria-label="Loading messages" testId="thread-loading"
             if flightPhase > 0 and flightRoom == openRoom
               match flightMessage
                 case some(m)

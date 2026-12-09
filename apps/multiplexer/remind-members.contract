@@ -34,9 +34,11 @@ members Multiplexer
   // a set time ("tomorrow", "monday"), or the picked one.
   action remindAt(choice: string)
     remindRefused = ""
+    observe("reminder.change.requested")
     send reminded = remindChat(remindFor, choice)
   action saveRemind
     remindRefused = ""
+    observe("reminder.change.requested")
     send reminded = remindChat(remindFor, laterWhen)
   // set: this iPhone notifies at its time (the first asks for the permission), and the sheet closes.
   action afterRemind

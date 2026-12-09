@@ -6,6 +6,57 @@
   "start_url": "/",
   "display": "standalone",
   "audio_session": "playback",
+  "launch": ["observe"],
+  "moduleConfig": {
+    "observe": {
+      "projectId": "034ab9f7-4aa3-43cd-989d-37e56676bf18",
+      "safeErrorMessages": [
+        "Conversation creation failed",
+        "GIF attachment failed",
+        "Inbox failed",
+        "Key recovery failed",
+        "Media send failed",
+        "Push registration failed",
+        "Scheduled message failed",
+        "Search failed",
+        "Sign-in failed",
+        "Text send failed",
+        "Thread failed",
+        "Voice send failed"
+      ],
+      "safeRoutePatterns": [
+        "/",
+        "/getting-started",
+        "/room/:id",
+        "/room/:id/photo/:message",
+        "/room/:id/video/:message",
+        "/room/:id/reactions/:message",
+        "/room/:id/gifs",
+        "/room/:id/camera",
+        "/room/:id/forward/:message",
+        "/room/:id/later",
+        "/room/:id/info",
+        "/room/:id/info/edit",
+        "/room/:id/info/name",
+        "/room/:id/info/add",
+        "/room/:id/info/bookmarks",
+        "/room/:id/member/:user",
+        "/conversations/new",
+        "/inboxes",
+        "/labels/edit",
+        "/labels/pick",
+        "/settings",
+        "/bookmarks",
+        "/scheduled",
+        "/scheduled/:delay/time",
+        "/requests",
+        "/spaces/new",
+        "/spaces/add",
+        "/remind/:id",
+        "/merge"
+      ]
+    }
+  },
   "commands": {
     "cloud": ["cloudsim"]
   },

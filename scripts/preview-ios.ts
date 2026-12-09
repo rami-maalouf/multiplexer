@@ -1,5 +1,7 @@
 import { loadIOSConfig, loadIOSDefaults, checkIOSManifest } from './ios-config.ts';
-import { existsSync, mkdtempSync, readdirSync, rmSync } from 'node:fs';
+import { isDeepStrictEqual } from 'node:util';
+import appManifest from '../apps/multiplexer/app.json';
+import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 
@@ -30,6 +32,13 @@ export function packagePreview(archive: string, expectedBuild?: string): string 
   const info = plist(join(app, 'Info.plist'));
   if (expectedBuild !== undefined && info.CFBundleVersion !== expectedBuild) {
     throw new Error('archived build number differs from the requested preview build');
+  }
+  const observe = info.ExactModuleConfig?.observe;
+  const service = join(app, 'Frameworks/ExactObserveService.framework/ExactObserveService');
+  if (!isDeepStrictEqual(observe, appManifest.moduleConfig.observe) || !observe.safeRoutePatterns?.includes('/room/:id')
+      || !existsSync(service) || !readFileSync(service).includes(Buffer.from('safeRoutePatterns'))
+      || !existsSync(join(app, 'PrivacyInfo.xcprivacy'))) {
+    throw new Error('preview is missing the privacy-filtered Observe service, configuration or privacy manifest');
   }
   const ext = plist(join(extension, 'Info.plist'));
   const config = loadIOSConfig();

@@ -18,10 +18,12 @@ members Multiplexer
     nav = go(nav, path("requests"))
   action acceptRequest(id: string)
     answeringRequest = id
+    observe("request.answer.requested")
     send requestAnswered = answerRequest(id, true)
     haptic("success")
   action declineRequest(id: string)
     answeringRequest = id
+    observe("request.answer.requested")
     send requestAnswered = answerRequest(id, false)
   action requestDone
     answeringRequest = ""

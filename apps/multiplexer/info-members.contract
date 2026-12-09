@@ -101,6 +101,7 @@ members Multiplexer
       chooseConversationContact("person", memberId)
   // a message expiry for everyone in the chat: the bridge sets the same on the network.
   action chooseExpiry(timer: number)
+    observe("conversation.expiry.requested")
     send expirySet = setExpiry(openRoom, timer)
     haptic("selection")
   action seeAllMembers
@@ -162,20 +163,25 @@ members Multiplexer
     infoAsked = true
     match first(infoPicked)
       case some(f)
+        observe("conversation.picture.requested")
         send pictured = setChatPicture(openRoom, f)
       case none
         infoAsked = true
     if infoDraft.trim() != "" and infoDraft.trim() != infoShown.roomName
+      observe("conversation.rename.requested")
       send renamed = renameChat(openRoom, infoDraft)
   action saveCustomName
     infoAsked = true
+    observe("conversation.nickname.requested")
     send customNamed = setCustomName(openRoom, customDraft)
   action resetCustomName
     customDraft = ""
     infoAsked = true
+    observe("conversation.nickname.requested")
     send customNamed = setCustomName(openRoom, "")
   action invite
     infoAsked = true
+    observe("member.invite.requested")
     send invited = inviteMember(openRoom, inviteDraft)
   // a sheet closes once all its changes are made; a refusal keeps it open, saying so.
   action infoSaved

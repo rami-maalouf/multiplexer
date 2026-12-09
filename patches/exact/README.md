@@ -6,9 +6,11 @@
 toolbar, navigation tint, recording levels, archive packaging and Mac toolbar
 behavior. It includes the existing focused framework tests.
 
+`mux-observe.patch` adds the upstream feedback command from `b5e3ba3b8` to the pinned compiler and Apple and web runtimes. It adds privacy filtering before storage and includes the native and web exporter tests.
+
 Prepare a fresh source checkout with `bun scripts/setup-exact.ts <new-directory>`.
 The command checks the patched Git tree against
-`bc7d0c19b7e492d6a198c3b7d0b044b5dff9a05d`, so it does not depend on the local
+`e2f5eeb136cf4998c305a68df1fa6ff89c4c495f`, so it does not depend on the local
 integration commit being published upstream. It refuses an existing destination.
 The integration remains an uncommitted patch for inspection; the shared maintainer
 checkout is not modified. Run Exact's setup in the resulting directory afterward.
