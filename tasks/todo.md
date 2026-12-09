@@ -25,6 +25,10 @@
 - [x] The 75 Bun app tests passed. The iOS native suite passed all 14 cases. The
   first full report also flagged six fixed-size icons in the desktop inbox toolbar.
   They now use a scalable platform text style capped at 24 points for the 34-point controls.
+  The final iOS verification was clean across light, dark and 16 largest-text screens.
+- [x] Build the matching Mac SDK. The Mac build exposed two references to
+  `CNAuthorizationStatus.limited`, which is unavailable on macOS. The permission
+  predicate now checks that case only on iOS 18 or later. All 14 Mac tests passed.
 - [ ] Confirm the feel on a physical iPhone.
 
 ## Paste a photo or file into the composer (2026-12-08)

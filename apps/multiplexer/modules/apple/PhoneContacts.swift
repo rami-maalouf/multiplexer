@@ -18,10 +18,15 @@ import Foundation
     }
     deinit { observers.forEach(NotificationCenter.default.removeObserver) }
     func invalidate() { revision += 1; dirty = true; changed?() }
+    private static func isLimited(_ status: CNAuthorizationStatus) -> Bool {
+        #if os(iOS)
+        if #available(iOS 18, *) { return status == .limited }
+        #endif
+        return false
+    }
     private var allowed: Bool {
         let status = CNContactStore.authorizationStatus(for: .contacts)
-        if #available(iOS 18, macOS 15, *), status == .limited { return true }
-        return status == .authorized
+        return status == .authorized || Self.isLimited(status)
     }
     func update(_ enabled: Bool?) async throws {
         if let enabled {
@@ -63,8 +68,6 @@ import Foundation
     var record: [String: Any] {
         let status = CNContactStore.authorizationStatus(for: .contacts)
         let denied = status == .denied || status == .restricted
-        var limited = false
-        if #available(iOS 18, macOS 15, *) { limited = status == .limited }
-        return ["on": book != nil, "denied": denied, "limited": limited, "count": book?.count ?? 0]
+        return ["on": book != nil, "denied": denied, "limited": Self.isLimited(status), "count": book?.count ?? 0]
     }
 }

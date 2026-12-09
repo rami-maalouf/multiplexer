@@ -9,6 +9,8 @@ a window of chat rows. On iOS 27.2 with 180 synthetic chats, the median time fro
 touch-down to the first moving conversation frame went from 279 to 181 ms over
 three slow edge swipes per build. The same gesture on a plain UIKit navigation
 stack took 147 ms. The pinned Exact integration is sufficient for the change.
+The Mac Contacts permission check now guards the iOS-only limited-access case.
+The iOS verification was clean and all 14 Mac tests passed.
 See the [per-run measurements](evidence/interactive-back-20261209.csv).
 
 **Paste into the composer (2026-12-08):** branch `fix/composer-paste` adds a `paste` listener to
