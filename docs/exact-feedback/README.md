@@ -318,6 +318,7 @@ Findings go to the team through Exact's private feedback tool. Run it from
 
 | Date | Receipt | What | Sent by |
 |---|---|---|---|
+| 2026-12-09 | `ca87e8d0-0ebe-4246-9707-5dcd5070e901` | Interactive back navigation. One diary, zero logged commands and zero attachments. | Codex, with Rami’s approval |
 | 2026-12-07 | `3bf1ff75-37ae-455a-85b5-ccbd037f8fe2` | Receipt symbol diary. One diary, zero command logs and zero attachments. | Codex, with Rami's approval |
 | 2026-12-07 | `2747df97-8191-4e3c-8cf7-c4177f3ea49e` | Shared iPhone updates diary. One diary, zero command logs and zero attachments. | Codex, with Rami's approval |
 | 2026-12-07 | `fdba864e-a642-45c0-8e77-6bf4da4ff881` | GIF build-setting diary, including the simulator launcher finding. One diary, zero command logs and zero attachments. | Codex, with Rami's approval |
