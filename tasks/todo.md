@@ -9,6 +9,7 @@
 - [x] Check the regular app on the pinned host. All 16 native tests passed, with clean light, dark and largest text checks on 18 screens. The release checkout passed 80 app and 37 script tests. The local build 15 archive passed 13 checks. The separate signed App Store export check does not apply to an AppDrop preview.
 - [x] Repeat 10 Home transitions on the final code. All 10 first drags moved rows and the same process resumed. A coordinate tap while the inbox was decelerating stopped it. Waited for settling and selected the visible row by accessibility reference for the chat test. The original fixture had seven cancelled drags in 24 returns. No cancelled drag reached the content observer in 30 returns with the change.
 - [x] Publish build 15 from `b487af06` and confirm revision 13 on the same [shared AppDrop](https://appdrop.app/d/nb2nfrv68c) with recipient signing. The published archive passed the 13 checks again and its debug symbols include the Home indicator code. Restored the verified development build and shut down the dedicated simulator.
+- [x] Send only the approved Home swipe diary and record the [receipt](../docs/exact-feedback/README.md#sent-to-the-exact-team).
 - [ ] R03 needs physical confirmation. Swipe up to Home, reopen directly and drag without navigating away. Repeat inside a conversation and Settings. No interaction with a signed-in phone was performed.
 
 ## iPhone build 14 (2026-12-12)
