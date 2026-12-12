@@ -4,6 +4,8 @@ Mux (formerly Multiplexer) combines many chat networks into one inbox on a serve
 
 ## Status
 
+**Photo copying on Exact 3 (2026-12-12).** A long press on a photo can copy the picture or its caption. A [second app](../apps/mux3/tests/PasteCheck.swift) on the test simulator decoded the pasted PNG. Text goes through the Exact package. The Swift view owns the image data until the package can accept bytes from this app.
+
 **[Exact 3 iPhone experiment](../docs/exact3.md) (2026-12-12).** The separate `apps/mux3` app uses the local Exact 3 branch `feat/ios-package-calls` based on `9a004608`. Contract owns navigation and clipboard commands. SwiftUI presents the screens and the existing MatrixCore handles the account. The simulator exchanged encrypted messages with another install, reopened a draft offline, copied text, reconnected and signed out. The [test record](todo.md#exact-3-iphone-experiment-2026-12-12) distinguishes the simulator evidence from device work. Keep build 16, its patched Exact 2 host, the Mac app and the published preview as the defaults until device and service checks pass.
 
 **iPhone media viewer and build 16 (2026-12-12).** Message photos, the chat media grid and profile pictures now open a zoomable iPhone viewer. Single tap toggles the controls. Double tap zooms at the tapped point or fits the image. Sharing uses the downloaded file. Photos and videos offer retry after a failed download. The [shared AppDrop](https://appdrop.app/d/nb2nfrv68c) serves build 16, revision 14. The direct install also reports build 16. See [verification and release checks](todo.md#iphone-media-viewer-2026-12-12).

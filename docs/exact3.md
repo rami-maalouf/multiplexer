@@ -50,6 +50,12 @@ Chat info can also copy the Matrix ID. Both use the Contract command
 access only. The thread reserves an empty event for Back. Every nonempty
 string, including `back`, is literal clipboard text.
 
+On a photo, **Copy Photo** puts a PNG on the clipboard. **Copy Caption**
+appears when the message has text. The [iOS code](../apps/mux3/modules/apple/ClipboardPhoto.swift)
+loads the full image, applies its orientation and strips metadata. The copy
+fits within 2,048 pixels per side and 2,000,000 bytes. Contract accepts
+strings here, so the image bytes stay in Swift. Backgrounding cancels a pending copy.
+
 The original 56 Contract files have a [separate migration check](#direct-import-of-the-shipping-app).
 That path still fails with 14 diagnostics on the upstream revision. These screens
 use iOS APIs for the missing capabilities. The experiment measures how much of
@@ -106,7 +112,7 @@ bun scripts/exact3/smoke.ts
 ```
 
 The model tests run locally. The [iOS test](../scripts/exact3/smoke.ts) uses a
-new simulator in its own device set, two app identifiers, and a disposable
+new simulator in its own device set, two Mux installs, a small [paste receiver](../apps/mux3/tests/PasteCheck.swift) and a disposable
 [Synapse homeserver](../scripts/exact3/fixture.ts) bound only to loopback.
 It requires a simulator build, an available iPhone 17 Pro runtime, Bun and uv.
 First use downloads the pinned driver and Python packages. For a larger scratch
@@ -119,6 +125,7 @@ stops the server and removes the test simulator. No existing account is needed.
 | Area | Result |
 | --- | --- |
 | Clipboard | Copied a multiline received message containing quotes, accented text and Arabic. Reopened offline, copied a sent message, checked the draft and reconnected. The test reads the simulator clipboard after each action. |
+| Photos | Sent a captioned photo through Synapse. Copied the caption as text and pasted the image into another app with the system Paste control. It decoded the 120 by 120 PNG. The model test covers metadata removal, size limits and unreadable data. |
 | Interruption and restoration | The clean simulator run switched away mid-drag, resumed the same process and moved the inbox on the first drag. It sent and received messages in a 52-message chat, stopped the server and the app, reopened the cached chat with its draft, then reconnected. A separate run also exercised a search sheet and reading older messages during an incoming event. |
 | Encryption | Two independent app installs exchanged and decrypted messages in a private Megolm room. The server had ciphertext events and neither test string in its timeline. Both app sessions were removed on sign-out. This does not test recovery of old keys from another device. |
 | Chat actions | Verified a swipe reply, edit, reaction from the searchable 1,906-entry catalog, text forwarding, a bookmark jump and a link opening in the in-app browser. Searched older indexed messages and a chat's photos. Read receipts default off. With them enabled the peer saw Read after the latest messages were visible. |

@@ -19,3 +19,4 @@ task: use standard device operations from a contract app
 - checked the five cases against two earlier revisions and a fresh checkout.
 - a local build linked the existing swift text writer and checked the grant at dispatch. a simulator button changed the system clipboard. an offline context menu copied literal message text and left the restored draft in place.
 - the compiler explains that writePng needs bytes from app.ts. that is a different call path.
+- a native view kept the png in swift. a second simulator app decoded it through the system paste control. a separate action copied the caption through writeText.

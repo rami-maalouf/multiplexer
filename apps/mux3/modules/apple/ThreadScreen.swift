@@ -1,5 +1,6 @@
 import SwiftUI
 import MatrixCore
+import UniformTypeIdentifiers
 
 private struct TranscriptPosition: Equatable {
     let atEnd: Bool
@@ -16,6 +17,7 @@ struct ThreadScreen: View {
     @AppStorage("receipts") private var receipts = false
     @FocusState private var typing: Bool
     @State private var deleting: ChatLine?
+    @State private var copyingPhoto: ChatLine?
     @State private var info = false
     @State private var voice = false
     @State private var searching = false
@@ -46,6 +48,14 @@ struct ThreadScreen: View {
                 }
             }
             transcript
+                .overlay(alignment: .top) {
+                    if copyingPhoto != nil {
+                        Label("Copying photo…", systemImage: "doc.on.doc")
+                            .font(.subheadline).padding(.horizontal, 14).padding(.vertical, 9)
+                            .background(.regularMaterial, in: Capsule()).padding(.top, 8)
+                            .allowsHitTesting(false)
+                    }
+                }
             if let date = thread.scheduledFor {
                 Label("Scheduled for " + date.formatted(), systemImage: "clock.badge.checkmark")
                     .font(.footnote.weight(.medium)).foregroundStyle(.secondary)
@@ -56,6 +66,12 @@ struct ThreadScreen: View {
         }
         .tint(accent.color)
         .onAppear { thread.start() }
+        .task(id: copyingPhoto?.id) {
+            if let photo = copyingPhoto { await copyPhoto(photo) }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: UIApplication.willResignActiveNotification)) { _ in
+            copyingPhoto = nil
+        }
         .task(id: model.scheduling) {
             guard model.scheduling, let account = model.account else { thread.canSchedule = false; return }
             thread.canSchedule = (try? await account.canSendLater(roomId: thread.room)) == true
@@ -267,8 +283,14 @@ struct ThreadScreen: View {
                 .background(item.own ? accent.bubble : Color(uiColor: .systemGray5), in: RoundedRectangle(cornerRadius: 20))
                 .contextMenu {
                     if item.deleted != true {
+                        if item.attachment == .photo && (item.localFile != nil || model.account != nil) {
+                            Button("Copy Photo", systemImage: "photo.on.rectangle") { copyingPhoto = item }
+                        }
                         if !item.text.isEmpty {
-                            Button("Copy", systemImage: "doc.on.doc") { copyText(item.text) }
+                            Button(item.attachment == nil ? "Copy" : "Copy Caption", systemImage: "doc.on.doc") {
+                                copyingPhoto = nil
+                                copyText(item.text)
+                            }
                         }
                         if model.phase != .offline { onlineActions(item) }
                     }
@@ -295,6 +317,23 @@ struct ThreadScreen: View {
                 }
             }
             if !item.own { Spacer(minLength: type.isAccessibilitySize ? 12 : 54) }
+        }
+    }
+
+    private func copyPhoto(_ item: ChatLine) async {
+        defer { if !Task.isCancelled && copyingPhoto?.id == item.id { copyingPhoto = nil } }
+        do {
+            let url: URL
+            if let local = item.localFile {
+                url = local
+            } else if let account = model.account {
+                url = try await account.imageFile(roomId: thread.room, messageId: item.id, full: true, directory: mediaFolder(account))
+            } else { return }
+            let png = try await ClipboardPhoto.png(from: url)
+            guard !Task.isCancelled, copyingPhoto?.id == item.id, UIApplication.shared.applicationState == .active else { return }
+            UIPasteboard.general.setData(png, forPasteboardType: UTType.png.identifier)
+        } catch {
+            if !Task.isCancelled { thread.notice = "Couldn’t copy the photo. Try again." }
         }
     }
 

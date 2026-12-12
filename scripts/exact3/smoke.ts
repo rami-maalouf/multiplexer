@@ -7,6 +7,7 @@ import { Fixture, waitFor } from './fixture';
 const app = resolve(import.meta.dir, '../../research/mux3/Mux.app');
 const bundle = 'org.exact.skeleton.mux3-core.development';
 const peer = 'org.exact.skeleton.mux3-peer.tests';
+const receiver = 'org.example.mux3.paste-test';
 if (!await Bun.file(join(app, 'Info.plist')).exists()) throw Error('run scripts/build-mux3.sh first');
 const scratch = mkdtempSync(join(process.env.MUX3_TEST_TMPDIR || tmpdir(), 'mux3-ios-'));
 const devices = join(scratch, 'devices');
@@ -94,14 +95,14 @@ async function openChat(name: string) {
   await find('Chat info, ' + name, 'button');
 }
 
-async function copyMessage(text: string, offline = false) {
-  const message = await find(text.split('\n')[0]!);
+async function copyFromMenu(label: string, action: string, offline = false) {
+  const message = await find(label);
   drive('longpress', '@' + message.ref, '650', '--settle');
   // the system menu can move from below the lifted bubble to above it.
   let last = '';
-  await waitFor('stable Copy button', async () => {
+  await waitFor('stable ' + action + ' button', async () => {
     const menu = nodes();
-    const copy = menu.find(n => n.kind === 'button' && n.label === 'Copy' && n.hittable);
+    const copy = menu.find(n => n.kind === 'button' && n.label === action && n.hittable);
     const frame = JSON.stringify(copy?.rect);
     if (!copy || !frame || frame !== last) {
       last = frame ?? '';
@@ -112,11 +113,49 @@ async function copyMessage(text: string, offline = false) {
     drive('press', '@' + copy.ref, '--settle');
     return true;
   });
-  await waitFor('literal clipboard text', async () => sim('pbpaste', phone) === text);
   await waitFor('copy menu to dismiss', async () => {
     const tree = nodes();
-    return tree.some(n => n.label === 'Chat info, Ferry plans') && !tree.some(n => n.kind === 'button' && n.label === 'Copy');
+    return tree.some(n => n.label === 'Chat info, Ferry plans') && !tree.some(n => n.kind === 'button' && n.label === action);
   });
+}
+
+async function copyMessage(text: string, offline = false) {
+  await copyFromMenu(text.split('\n')[0]!, 'Copy', offline);
+  await waitFor('literal clipboard text', async () => sim('pbpaste', phone) === text);
+}
+
+// simctl pbpaste reads text. use the system paste control in a separate process to check an image.
+async function installReceiver() {
+  const dir = join(scratch, 'PasteCheck.app');
+  const info = join(dir, 'Info.plist');
+  mkdirSync(dir);
+  await Bun.write(info, JSON.stringify({
+    CFBundleIdentifier: receiver, CFBundleDisplayName: 'Paste Test', CFBundleExecutable: 'PasteCheck',
+    CFBundlePackageType: 'APPL', CFBundleVersion: '1', CFBundleShortVersionString: '1',
+    MinimumOSVersion: '17.0', UILaunchScreen: {},
+    UIApplicationSceneManifest: { UIApplicationSupportsMultipleScenes: false, UISceneConfigurations: {} },
+  }));
+  run(['plutil', '-convert', 'xml1', info], 'test plist');
+  const sdk = run(['xcrun', '--sdk', 'iphonesimulator', '--show-sdk-path'], 'simulator sdk');
+  run(['xcrun', '--sdk', 'iphonesimulator', 'swiftc', '-parse-as-library', '-sdk', sdk,
+    '-target', 'arm64-apple-ios17.0-simulator', resolve(import.meta.dir, '../../apps/mux3/tests/PasteCheck.swift'),
+    '-o', join(dir, 'PasteCheck')], 'build paste receiver');
+  run(['codesign', '--force', '--sign', '-', dir], 'sign paste receiver');
+  sim('install', phone, dir);
+}
+
+async function copyPhoto() {
+  const caption = 'Meet at the terminal';
+  await fixture.sendPhoto(Bun.file(join(app, 'Mux120.png')), caption);
+  await copyFromMenu('View photo', 'Copy Caption');
+  await waitFor('photo caption', async () => sim('pbpaste', phone) === caption);
+  await copyFromMenu('View photo', 'Copy Photo');
+  await waitFor('photo copy', async () => !nodes().some(n => n.label?.includes('Copying photo')));
+  await open(receiver);
+  await press('Paste', 'button', true);
+  await find('PNG 120 by 120');
+  await open(bundle);
+  await find('Chat info, Ferry plans', 'button');
 }
 
 async function signOut() {
@@ -173,11 +212,14 @@ async function exercise() {
   run(['plutil', '-replace', 'CFBundleDisplayName', '-string', 'Test Peer', join(copy, 'Info.plist')], 'peer name');
   run(['codesign', '--force', '--sign', '-', copy], 'ad hoc sign');
   sim('install', phone, copy);
+  await installReceiver();
   await interruptedScroll(await open(bundle));
   console.log('The first drag after returning moved the inbox in the same process.');
   await signIn('test1');
   await openChat('Ferry plans');
   await find('Island trip note 52');
+  await copyPhoto();
+  console.log('A second app received the photo through the system Paste control.');
   const meeting = 'Meet me by the lighthouse\nCafé "du port" · الميناء';
   await fixture.send(meeting);
   await copyMessage(meeting);

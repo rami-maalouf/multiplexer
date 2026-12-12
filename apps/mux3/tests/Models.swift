@@ -18,7 +18,42 @@ enum ModelTests {
         return CGImageSourceCreateWithData(data, nil)!
     }
 
+    static func photoCopy() async throws {
+        let file = URL.temporaryDirectory.appending(path: UUID().uuidString + ".png")
+        defer { try? FileManager.default.removeItem(at: file) }
+        let output = CGImageDestinationCreateWithURL(file as CFURL, UTType.png.identifier as CFString, 1, nil)!
+        let context = CGContext(data: nil, width: 1280, height: 960, bitsPerComponent: 8, bytesPerRow: 5120,
+                                space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue)!
+        // uncompressible pixels exercise the byte limit even below the dimension limit.
+        let pixels = context.data!.assumingMemoryBound(to: UInt32.self)
+        var seed: UInt32 = 9281
+        for i in 0..<(context.width * context.height) {
+            seed = seed &* 1664525 &+ 1013904223
+            pixels[i] = seed >> 8
+        }
+        CGImageDestinationAddImage(output, context.makeImage()!, [
+            kCGImagePropertyPNGDictionary: [kCGImagePropertyPNGDescription: "private marker"]
+        ] as CFDictionary)
+        precondition(CGImageDestinationFinalize(output))
+        let original = try Data(contentsOf: file)
+        let marker = Data("private marker".utf8)
+        precondition(original.count > 2_000_000 && original.range(of: marker) != nil)
+        let copy = try await ClipboardPhoto.png(from: file)
+        precondition(copy.count <= 2_000_000 && copy.range(of: marker) == nil)
+        let source = CGImageSourceCreateWithData(copy as CFData, nil)!
+        precondition(CGImageSourceGetType(source) as String? == UTType.png.identifier)
+        let image = CGImageSourceCreateImageAtIndex(source, 0, nil)!
+        precondition(image.width < 1280 && abs(image.width * 3 - image.height * 4) <= 4)
+        try Data("invalid".utf8).write(to: file)
+        do {
+            _ = try await ClipboardPhoto.png(from: file)
+            preconditionFailure("invalid image data produced a clipboard entry")
+        } catch CocoaError.fileReadCorruptFile {}
+    }
+
     static func main() async throws {
+        try await photoCopy()
+        print("passed clipboard image size, metadata and invalid input checks")
         precondition(GIFCanvas(animation(frames: 1)) == nil)
         let canvas = GIFCanvas(animation(frames: 2))
         precondition(canvas?.width == 32 && canvas?.height == 16 && canvas?.autoplay == true)

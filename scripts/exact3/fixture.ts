@@ -74,6 +74,19 @@ export class Fixture {
       { msgtype: 'm.text', body }, 'PUT');
   }
 
+  async sendPhoto(png: Blob, caption: string) {
+    const upload = await fetch(this.base + '/_matrix/media/v3/upload?filename=sample.png', {
+      method: 'POST', redirect: 'error', signal: AbortSignal.timeout(10_000), body: png,
+      headers: { 'Content-Type': 'image/png', Authorization: 'Bearer ' + this.peer },
+    });
+    if (!upload.ok) throw Error('loopback image upload failed with HTTP ' + upload.status);
+    const { content_uri } = await upload.json();
+    await this.api(this.room + '/send/m.room.message/' + crypto.randomUUID(), this.peer, {
+      msgtype: 'm.image', filename: 'sample.png', body: caption, url: content_uri,
+      info: { mimetype: 'image/png', size: png.size, w: 120, h: 120 },
+    }, 'PUT');
+  }
+
   async messages(encrypted = false) {
     const events = await this.api((encrypted ? this.encryptedRoom : this.room) + '/messages?dir=b&limit=20', this.peer);
     return events.chunk as { type: string, content: { body?: string, ciphertext?: string, algorithm?: string } }[];
