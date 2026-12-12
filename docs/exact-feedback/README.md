@@ -283,7 +283,7 @@ it must keep `!/.exact/diary/`.
 |---|---|---|---|
 | data entry tests need native package mocks | about 2 min | P3 | [data tests](issues/20261113-native-package-data-tests.md) |
 | bottom-anchored flights need displayed geometry calibration | recording and iteration | P3 | [keyboard geometry](issues/20261113-frame-omits-keyboard-toolbar-lift.md) |
-| native build stages remain quiet in simulator and archive builds (2026-12-12) | several minutes | P3 | [build progress](issues/20261112-native-drive-build-progress.md) |
+| native build stages remain quiet in two simulator builds and an archive build (2026-12-12) | several minutes | P3 | [build progress](issues/20261112-native-drive-build-progress.md) |
 | members resource cannot name root shape | about 1 min | P3 | [shape ownership](issues/20261103-a-members-file-s-rules-leave.md) |
 
 ## Send field width findings (2026-11-13)

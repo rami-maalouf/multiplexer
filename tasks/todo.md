@@ -1,5 +1,11 @@
 # Mux: tasks
 
+## WhatsApp sent checkmark (2026-12-12)
+
+- [x] Measure the bare check on an iPhone simulator at 3x. Its bounds went from 33 to 27 pixels square in the [inbox](evidence/whatsapp-sent-size-20261212/inbox.png) and from 29 to 23 in the [thread](evidence/whatsapp-sent-size-20261212/thread.png). The adjacent text and the other receipt samples matched the previous screenshots.
+- [x] Run 16 native tests, 80 app tests and four publisher tests on the release source. The resulting archive passed 13 checks. The separate App Store export check was skipped.
+- [x] Update the existing AppDrop to build 13, revision 11. Export the same archive with device signing, update the original app in place, and read back build 13 from the connected phone.
+
 ## iPhone build 12 (2026-12-12)
 
 - [x] Push main at `8e4db52` and match application sources against the simulator run with 16 native passes. All 80 app tests and four publisher tests passed in the release checkout.

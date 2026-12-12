@@ -39,3 +39,5 @@ On 2026-12-12 a fresh simulator fixture took 103 seconds for the host build befo
 
 On 2026-12-12 an iOS archive also stayed quiet for over a minute after Swift
 package completion. Active native compiler processes confirmed work continued.
+
+A second simulator build on December 12 also paused after the package completion message. The native compiler was still active, and the final timing attributed 113 seconds to the arms stage.
