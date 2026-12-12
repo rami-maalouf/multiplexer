@@ -1,0 +1,179 @@
+diff --git a/host/apple/Sources/ExactKit/IOS/ExactViewIOS.swift b/host/apple/Sources/ExactKit/IOS/ExactViewIOS.swift
+index e978e4860..f8b900e97 100644
+--- a/host/apple/Sources/ExactKit/IOS/ExactViewIOS.swift
++++ b/host/apple/Sources/ExactKit/IOS/ExactViewIOS.swift
+@@ -46,7 +46,7 @@ public final class ExactView: UIView {
+     private var sceneObserver: NSObjectProtocol?
+     #if os(iOS)
+     /// Lists' scroll state at each return to the app, logged (ScrollReturnIOS.swift).
+-    private var scrollReturn: ScrollReturn?
++    private(set) var scrollReturn: ScrollReturn?
+     #endif
+     /// The adapter's hook for the first root's `viewport-fit` and its
+     /// canvas colour (the window's background under the safe areas is the
+diff --git a/host/apple/Sources/ExactKit/IOS/ModalIOS.swift b/host/apple/Sources/ExactKit/IOS/ModalIOS.swift
+index d8c6a662b..16de27b4f 100644
+--- a/host/apple/Sources/ExactKit/IOS/ModalIOS.swift
++++ b/host/apple/Sources/ExactKit/IOS/ModalIOS.swift
+@@ -682,7 +682,10 @@ final class ModalHost: NSObject, UIAdaptivePresentationControllerDelegate {
+         presenter.collections.watchContacts(in: controller.mount)
+         controller.mount.addSubview(navigation.view)
+         #if os(iOS)
+-        if controller.mount.relay == nil { controller.mount.relay = MountRelay(presenter, mount: controller.mount) }
++        if controller.mount.relay == nil {
++            controller.mount.relay = MountRelay(presenter, mount: controller.mount)
++            presenter.session?.view?.scrollReturn?.watchDrags(in: controller.mount)
++        }
+         #endif
+         navigation.view.setPaintForeground(aboveAuthored: false)
+         navigation.view.frame = controller.mount.bounds
+diff --git a/host/apple/Sources/ExactKit/IOS/ScrollReturnIOS.swift b/host/apple/Sources/ExactKit/IOS/ScrollReturnIOS.swift
+index 9b3637c26..1b2f7f345 100644
+--- a/host/apple/Sources/ExactKit/IOS/ScrollReturnIOS.swift
++++ b/host/apple/Sources/ExactKit/IOS/ScrollReturnIOS.swift
+@@ -48,7 +48,7 @@ final class ScrollReturn: NSObject {
+     private unowned let collections: CollectionHost
+     private weak var viewport: UIView?
+     private var observers: [NSObjectProtocol] = []
+-    private var probe: Probe?
++    private let probes = NSHashTable<Probe>.weakObjects()
+     private var returns = 0
+     private var returnedAt: CFTimeInterval = 0
+     /// Lists already logged as stuck since the last return: one line a list a return.
+@@ -58,9 +58,7 @@ final class ScrollReturn: NSObject {
+         self.collections = collections
+         self.viewport = viewport
+         super.init()
+-        let probe = Probe(); probe.owner = self
+-        viewport.addGestureRecognizer(probe)
+-        self.probe = probe
++        watchDrags(in: viewport)
+         // Once the app is active again: no touch can be down, and UIKit has laid the window out again.
+         observers.append(NotificationCenter.default.addObserver(forName: UIApplication.didBecomeActiveNotification, object: nil, queue: .main) { [weak self] _ in
+             self?.returned()
+@@ -79,8 +77,15 @@ final class ScrollReturn: NSObject {
+     func stop() {
+         observers.forEach(NotificationCenter.default.removeObserver)
+         observers = []
+-        if let probe { probe.view?.removeGestureRecognizer(probe) }
+-        probe = nil
++        for probe in probes.allObjects { probe.view?.removeGestureRecognizer(probe) }
++        probes.removeAllObjects()
++    }
++
++    func watchDrags(in mount: UIView) {
++        let probe = Probe()
++        probe.owner = self
++        mount.addGestureRecognizer(probe)
++        probes.add(probe)
+     }
+ 
+     private var lists: [(UInt32, NodeView, UIScrollView)] {
+@@ -149,39 +154,57 @@ final class ScrollReturn: NSObject {
+ 
+     // MARK: A drag that moves nothing
+ 
+-    private var start: (point: CGPoint, offsets: [UInt32: CGPoint])?
+-
+-    fileprivate func began(_ point: CGPoint) {
+-        guard returns > 0, CACurrentMediaTime() - returnedAt < Self.watch else { start = nil; return }
+-        start = (point, Dictionary(uniqueKeysWithValues: lists.map { ($0.0, $0.2.contentOffset) }))
++    // follow the scroller that received the touch, including a sheet's ordinary
++    // scroll view. an underlying list may share its bounds without seeing the drag.
++    private weak var target: ScrollView?
++    private var offset: CGPoint = .zero
++
++    fileprivate func began(_ touch: UITouch) {
++        target = nil
++        guard returns > 0, CACurrentMediaTime() - returnedAt < Self.watch else { return }
++        var view = touch.view
++        while let current = view {
++            if let scroll = current as? ScrollView, scroll.scrollingNode != nil,
++               scroll.contentSize.height + scroll.adjustedContentInset.top + scroll.adjustedContentInset.bottom > scroll.bounds.height {
++                target = scroll
++                offset = scroll.contentOffset
++                return
++            }
++            view = current.superview
++        }
+     }
+ 
+-    /// The first drags after a return, moved or not: where, how far, whether a list moved, and
+-    /// every recognizer that heard the finger, as it stands when the finger lifts.
+-    fileprivate func drag(_ touch: UITouch, from: CGPoint, to: CGPoint, how: StaticString) {
+-        guard returns > 0, CACurrentMediaTime() - returnedAt < Self.watch, drags < Self.dragsLogged,
+-              max(abs(to.x - from.x), abs(to.y - from.y)) >= Self.travel else { return }
++    fileprivate func drag(_ touch: UITouch, from: CGPoint, to: CGPoint, cancelled: Bool) {
++        defer { target = nil }
++        let dx = to.x - from.x, dy = to.y - from.y
++        guard returns > 0, CACurrentMediaTime() - returnedAt < Self.watch,
++              max(abs(dx), abs(dy)) >= Self.travel else { return }
++        let moved = target.map { abs($0.contentOffset.y - offset.y) >= Self.still } ?? false
+         drags += 1
+-        let moved = lists.contains { id, _, scroll in
+-            guard let before = start?.offsets[id] else { return false }
+-            return abs(scroll.contentOffset.x - before.x) >= Self.still || abs(scroll.contentOffset.y - before.y) >= Self.still
++        // keep the first real stall even after the normal samples run out.
++        var stalled = false
++        if !cancelled, !moved, abs(dy) > abs(dx), let scroll = target,
++           let node = scroll.scrollingNode, scroll.window?.windowScene?.activationState == .foregroundActive {
++            let top = -scroll.adjustedContentInset.top
++            let bottom = scroll.contentSize.height + scroll.adjustedContentInset.bottom - scroll.bounds.height
++            if (dy < 0 ? offset.y < bottom - Self.still : offset.y > top + Self.still),
++               stuckLogged.insert(node.id).inserted {
++                stalled = true
++                line("stuck", node.id, node, scroll)
++            }
+         }
++        guard stalled || drags <= Self.dragsLogged else { return }
+         let heard = (touch.gestureRecognizers ?? []).map(Self.describe).joined(separator: " ")
+-        note("drag \(how) return=\(returns) n=\(drags) from=\(Self.num(from.x)),\(Self.num(from.y)) by=\(Self.num(to.x - from.x)),\(Self.num(to.y - from.y)) moved=\(moved) since=\(Self.num(CGFloat(CACurrentMediaTime() - returnedAt))) heard=\(heard)")
++        let how = cancelled ? "cancelled" : "ended"
++        note("drag \(how) return=\(returns) n=\(drags) from=\(Self.num(from.x)),\(Self.num(from.y)) by=\(Self.num(dx)),\(Self.num(dy)) moved=\(moved) since=\(Self.num(CGFloat(CACurrentMediaTime() - returnedAt))) heard=\(heard)")
+         if !moved { active("drag") }
+-    }
+-
+-    fileprivate func ended(_ point: CGPoint) {
+-        guard let start, let viewport else { return }
+-        self.start = nil
+-        guard abs(point.y - start.point.y) >= Self.travel else { return }
+-        for (id, node, scroll) in lists where !stuckLogged.contains(id) && scroll.window != nil {
+-            // The list the drag began in.
+-            guard scroll.convert(scroll.bounds, to: viewport).contains(start.point), let before = start.offsets[id] else { continue }
+-            let now = scroll.contentOffset
+-            guard abs(now.x - before.x) < Self.still, abs(now.y - before.y) < Self.still else { continue }
+-            stuckLogged.insert(id)
+-            line("stuck", id, node, scroll)
++        if stalled {
++            // touchesEnded runs before UIKit finishes dispatch. check again when
++            // recognizers that ended with this touch have had a chance to reset.
++            DispatchQueue.main.async { [weak self, current = returns] in
++                guard let self, self.returns == current else { return }
++                self.active("settled")
++            }
+         }
+     }
+ 
+@@ -200,19 +223,18 @@ final class ScrollReturn: NSObject {
+             guard touch == nil, let first = touches.first, let view else { return }
+             touch = first
+             from = first.location(in: view)
+-            owner?.began(from)
++            owner?.began(first)
+         }
+         override func touchesEnded(_ touches: Set<UITouch>, with event: UIEvent) {
+             guard let touch, touches.contains(touch), let view else { return }
+-            owner?.drag(touch, from: from, to: touch.location(in: view), how: "ended")
+-            owner?.ended(touch.location(in: view))
++            owner?.drag(touch, from: from, to: touch.location(in: view), cancelled: false)
+             self.touch = nil
+             state = .failed
+         }
+         override func touchesCancelled(_ touches: Set<UITouch>, with event: UIEvent) {
+             // A touch the system took (an app switch) is no drag of the reader's.
+             if let touch, touches.contains(touch), let view {
+-                owner?.drag(touch, from: from, to: touch.location(in: view), how: "cancelled")
++                owner?.drag(touch, from: from, to: touch.location(in: view), cancelled: true)
+             }
+             touch = nil
+             state = .failed

@@ -147,9 +147,11 @@ component SearchBar
         button press=close width=32 height=32 pointer-events="auto" aria-label="Close Search" testId="close-search"
           image "symbol:close" color="-exact-label"
       else
-        button buttonStyle="glass" press=close width=48 height=48 pointer-events="auto" aria-label="Close Search" testId="close-search"
+        view backgroundMaterial="glass" width=48 height=48 border-radius=24 pointer-events="auto"
           animation=(reduced ? "none" : "appear 200ms ease 120ms both")
-          image "symbol:close" font-size="min(-exact-title3, 24px)"
+          button appearance="none" press=close width=48 height=48 border-radius=24 aria-label="Close Search" testId="close-search"
+            display="flex" align-items="center" justify-content="center"
+            image "symbol:close" font-size="min(-exact-title3, 24px)" color="-exact-label"
 
 // a kind above the results: a round button with its symbol and its name under it, filled with
 // the accent while it is chosen (a second press clears it).

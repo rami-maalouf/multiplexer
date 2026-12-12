@@ -46,6 +46,8 @@ component BottomBar
   props
     desktop: bool
     filter: string
+    tint: string
+    onTint: string
     choose: action
     top: action
     archive: action
@@ -110,9 +112,13 @@ component BottomBar
           background-image="linear-gradient(to top, chat.edge-bottom 0%, transparent 100%)"
         row position="relative" padding="0 16px" align-items="center" justify-content="space-between"
           glassGroup=12 pointer-events="none" testId="bottom-bar"
-          button popovertarget="filter-menu" buttonStyle=(filtered ? "prominent-glass" : "glass") width=48 height=48 pointer-events="auto"
-            aria-label=(filtered ? `Filter, ${filterName(filter)}` : "Filter") testId="filter"
-            image "symbol:filter" font-size=symbolSize
+          // keep the glass passive on all three surfaces. interactive glass installs a
+          // window-wide pan that can outlive an interrupted touch and block list drags.
+          view backgroundMaterial="glass" width=48 height=48 border-radius=24 pointer-events="auto"
+            button appearance="none" popovertarget="filter-menu" width=48 height=48 border-radius=24
+              display="flex" align-items="center" justify-content="center" background-color=(filtered ? tint : "transparent")
+              aria-label=(filtered ? `Filter, ${filterName(filter)}` : "Filter") testId="filter"
+              image "symbol:filter" font-size=symbolSize color=(filtered ? onTint : "-exact-label")
           row backgroundMaterial="glass" border-radius=24 padding=2 gap=2 pointer-events="auto" testId="bar-capsule"
             button appearance="none" press=top aria-label=(communityName != "" ? communityName : (network == "" ? "Inbox" : networkName(network))) aria-selected=inInbox
               testId="inbox" min-width=68 height=44 border-radius=22 background-color=(inInbox ? "-exact-tertiary-fill" : "transparent")
@@ -132,12 +138,11 @@ component BottomBar
             button appearance="none" press=sheet aria-label="Inboxes" testId="inboxes-button"
               width=44 height=44 border-radius=22 display="flex" align-items="center" justify-content="center"
               image "symbol:chooser" font-size=symbolSize color="-exact-label"
-          // its own glass face, as the capsule's: it flies into the search's field (a native button
-          // takes no layout transition).
-          button appearance="none" press=search backgroundMaterial="glass" width=48 height=48 border-radius=24 pointer-events="auto"
-            display="flex" align-items="center" justify-content="center" aria-label="Search" testId="search"
+          view backgroundMaterial="glass" width=48 height=48 border-radius=24 pointer-events="auto"
             sharedElement="search" -exact-layout-transition="340ms cubic-bezier(.32,.72,0,1)"
-            image "symbol:search" font-size=symbolSize color="-exact-label"
+            button appearance="none" press=search width=48 height=48 border-radius=24
+              display="flex" align-items="center" justify-content="center" aria-label="Search" testId="search"
+              image "symbol:search" font-size=symbolSize color="-exact-label"
     column id="filter-menu" popover="auto" role="menu" pointer-events="auto"
       for f in ["all", "unread", "unanswered", "people", "groups"] key=f
         button role="menuitemradio" aria-checked=(filter == f) press=choose(f)

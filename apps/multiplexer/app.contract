@@ -1449,7 +1449,7 @@ component Multiplexer
                   merge=mergeChosen, largeText=viewport.accessibilityTextSize, busy=pending(changedChats), desktop=composerSurface.desktop,
                   dark=viewport.prefersColorScheme == "dark")
               else if roomsShown
-                BottomBar(desktop=composerSurface.desktop, filter=filter, choose=chooseFilter, top=toInbox, archive=toArchive, list=(labelFilter == "" ? chatList : "label"), network=network,
+                BottomBar(desktop=composerSurface.desktop, filter=filter, tint=appearance.tint, onTint=appearance.onTint, choose=chooseFilter, top=toInbox, archive=toArchive, list=(labelFilter == "" ? chatList : "label"), network=network,
                   communityName=(community != "" ? scopeName : ""), communityPicture=(match shownCommunity { case some(c) => c.avatar, case none => "" }),
                   sheet=openInboxes, search=openSearch, largeText=viewport.accessibilityTextSize,
                   dark=viewport.prefersColorScheme == "dark")
