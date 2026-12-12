@@ -13,8 +13,8 @@ component App:
       for entry in stack(nav) key=entry.id:
         column navigationKey=`${entry.id}` position="absolute" inset=0 navigationBar="none":
           if entry.name == "inbox":
-            mux-inbox testId="inbox" role="group" change=open width="100%" height="100%"
+            mux-inbox testId="inbox" message=open width="100%" height="100%"
           if entry.name == "chat":
-            mux-thread testId="thread" room=entry.params.id role="group" change=close width="100%" height="100%"
+            mux-thread testId="thread" room=entry.params.id message=close width="100%" height="100%"
           if entry.name == "settings":
-            mux-settings testId="settings" role="group" change=close width="100%" height="100%"
+            mux-settings testId="settings" message=close width="100%" height="100%"

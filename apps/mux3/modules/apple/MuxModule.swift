@@ -34,7 +34,7 @@ final class MuxScreen: ExactNativeInstance {
     override var view: ExactNativeView { container }
 
     init(_ name: String, model: Messenger, props: [String: String], events: ExactNativeEvents) {
-        let back = { events.change("back") }
+        let back = { events.message("back") }
         detail = name == "mux-inbox" ? nil : model
         detail?.detailShown = true
         let root: AnyView
@@ -47,7 +47,7 @@ final class MuxScreen: ExactNativeInstance {
             root = AnyView(SettingsScreen(model: model, back: back))
         } else if name == "mux-inbox" {
             conversation = nil
-            root = AnyView(InboxScreen(model: model, open: events.change))
+            root = AnyView(InboxScreen(model: model, open: events.message))
         } else {
             conversation = nil
             root = AnyView(Button("Return to inbox", action: back))

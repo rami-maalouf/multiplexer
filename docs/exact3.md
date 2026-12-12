@@ -1,7 +1,7 @@
 # Mux on Exact 3 for iPhone
 
 The [experiment](../apps/mux3/app.contract) runs on Expo's
-[Exact 3 at 79621c62](https://github.com/expo/exact3/tree/79621c62a4540c0a089f229d4bcf62845575b1dc).
+[Exact 3 at 9a004608](https://github.com/expo/exact3/tree/9a004608ae2a61e578fcb46ac10baa7e4aeada9f).
 It has separate app identifiers, a separate Keychain entry and its own Matrix stores.
 Build 16 and the Mac app still use the [pinned Exact 2 host](../patches/exact/README.md).
 
@@ -39,7 +39,7 @@ set `MUX3_SIMULATOR_SET` to its existing directory. That mode is always headless
 [Contract](../apps/mux3/app.contract) owns the route stack for the inbox, chat
 and settings. [MuxModule](../apps/mux3/modules/apple/MuxModule.swift) mounts
 SwiftUI inside each native view, including back navigation and session teardown.
-The module passes opaque route tokens through Exact's change events. Matrix
+The module passes opaque route tokens through Exact's native message events. Matrix
 room IDs and message text stay out of route URLs. The screens call the existing
 [MatrixCore](../matrix-core/Sources/MatrixCore) API. The Matrix SDK handles sync,
 encryption and the actual send queue.
@@ -57,6 +57,7 @@ Tested with Apple silicon, Xcode 27.2, the iOS 27.2 simulator, Bun and Rust
 1.100.1. The deployment target is iOS 17. Reserve several GB for the simulator, build cache and tools. The build looks for an adjacent
 `../exact3` checkout by default. An explicit `EXACT3` takes precedence.
 Use a separate checkout at the revision above and its pinned toolchain.
+By default the script looks for `../exact3-ios` beside the Mux checkout.
 
 ```sh
 export EXACT3=/path/to/exact3
@@ -87,9 +88,8 @@ the target's link inputs to the final Swift invocation containing MuxModule.
 The target also uses the existing phone contacts helper, photo scroll view, network
 marks, app icon and reaction catalog. Temporary asset conversion leaves source
 assets intact. No Exact checkout or generated host source needs a patch.
-[Exact3Compatibility](../apps/mux3/modules/apple/Exact3Compatibility.swift)
-adapts three event spellings and a shadowed method on this revision. Recheck
-those adapters and the link arguments when changing the Exact revision.
+The [upstream iOS message fix](https://github.com/expo/exact3/pull/710)
+lets the native views expose their controls directly and pass route messages to Contract.
 
 ## Repeat the checks
 
@@ -139,7 +139,7 @@ badges use fixture data. No real bridge accounts were connected.
 
 ## Direct import of the shipping app
 
-The full check was repeated on `79621c62`. It produced the same six unavailable
+The full check was repeated on `79621c62` and `9a004608`. Both produced the same six unavailable
 imports and eight missing exports as the earlier experiment below.
 
 The shipping app still uses the [pinned Apple host](../patches/exact/README.md).

@@ -3,7 +3,7 @@
 set -euo pipefail
 root="$(cd "$(dirname "$0")/.." && pwd -P)"
 app="$root/apps/mux3"
-exact3="${EXACT3:-$root/../exact3}"
+exact3="${EXACT3:-$root/../exact3-ios}"
 if [[ ! -d "$exact3" ]]; then echo "set EXACT3 to the pinned Exact 3 checkout" >&2; exit 2; fi
 EXACT_ROOT="$(cd "$exact3" && pwd -P)"
 export EXACT_ROOT
