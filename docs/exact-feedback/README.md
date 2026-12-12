@@ -225,6 +225,7 @@ Later-lane evidence (2026-11-04): communities and Requests, finding 122; New Spa
 | 192 | A mismatched installed clipboard package produces an origin schema error (reproduced 2026-12-12). | About two minutes | P3 | [package mismatch](issues/20261211-native-package-schema-mismatch.md) |
 | 193 | Pressable padding around a focused field needs its own focus retention. | About a minute | P3 | [composer focus](issues/20261212-chat-recipe-omits-focus-retention-on.md) |
 | 194 | A migrated controls screen passes the iOS build and launches into a menu error. | About 12 min | P1 | [apple-migration-accepts-menu-controls-that](issues/20261212-apple-migration-accepts-menu-controls-that.md) |
+| 195 | A fullscreen transition does not make the image zoomable. A native pinch needs a separate test driver. | About two minutes of lookup and a native view | P3 | [fullscreen photo](issues/20261212-a-fullscreen-photo-needs-a-native.md) |
 
 2026-12-12 added interrupted-drag evidence to 151 and a copied build directory reproduction to 30.
 
@@ -304,6 +305,8 @@ it must keep `!/.exact/diary/`.
 | a temporary native trace rebuilds vendor bindings | several minutes | P2 | [native rebuild](issues/20261027-module-swift-recompiles-vendor-bindings.md) |
 
 ## Sent to the Exact team
+
+Media viewer, 2026-12-12. Receipt `8f99c803-2314-4229-8314-280b5f96322b` covers only the [approved diary](../../apps/multiplexer/.exact/diary/sent/2026-12-12-media-viewer.md), with no command logs or attachments.
 
 Resume dispatch, 2026-12-12. Receipt `29bdce5a-b998-42f4-929f-0c50ff56ceee` covers only the [approved diary](../../apps/multiplexer/.exact/diary/sent/2026-12-12-resume-dispatch.md), with no command logs or attachments.
 

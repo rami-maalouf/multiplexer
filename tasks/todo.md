@@ -1,5 +1,16 @@
 # Mux: tasks
 
+## iPhone media viewer (2026-12-12)
+
+- [x] Release build 16 from `ad51d6a6` on the existing [shared AppDrop](https://appdrop.app/d/nb2nfrv68c). Read back build 16, revision 14 and recipient signing. Export that same archive locally with the direct installation's profiles, verify app and extension identifiers, UUIDs, signature and app group, then update in place. iOS reported build 15 before and 16 after. Neither signed-in app was launched.
+- [x] Verify the production sources on the pinned Apple host. All 16 native tests passed. Light, dark and largest type checks passed across 18 screens. The local and published archives each passed 13 checks, including the notification extension. Both native viewer classes were in each archive's symbols. The App Store distribution export check is inapplicable to this preview. Pinch and pan were tested on the simulator with synthetic media, not on signed-in messages.
+
+- [x] Reproduce on an isolated iPhone simulator with synthetic message data. From the chat, the plain image kept the same visible crop under a two-finger pinch, a pan and a double tap.
+- [x] Let a native scroll view zoom and pan message and profile photos. Fit imagery on black with light status text, retain the caption, toggle controls with a tap, and share the downloaded file. Keep the existing thread, profile, media grid, downloads and system video playback.
+- [x] Exercise a delayed original, a failed photo and video followed by successful retries, a profile photo, the system share sheet, dark appearance and the largest text size. The first iteration left white safe-area strips. Setting the background on the route fixed them. Compare the crop before and after a Home swipe, check that a pan still moves it and return to the same scroll position. The automated UIKit test also checks portrait and landscape sizing and accessible adjustment.
+- [x] Run the matching checkout's 80 app tests and 41 script tests including the simulator zoom check. Seven checks required separate distribution artifacts. The root workspace has installed packages from a different Exact revision. Checked the app source in a separate matching checkout, excluding diary files.
+- [x] Send only the approved [media viewer diary](../docs/exact-feedback/README.md#sent-to-the-exact-team).
+
 ## Scroll return on the original installation (2026-12-12)
 
 - [x] Correct the build attribution. The original bundle was still build 13. The other Mux installation reported build 15. The shared drop was revision 13, build 15. The prior traces from the original bundle cannot establish that builds 14 or 15 failed. iOS could not retrieve the other installation’s log.

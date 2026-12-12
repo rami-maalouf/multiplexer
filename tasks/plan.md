@@ -4,6 +4,8 @@ Mux (formerly Multiplexer) combines many chat networks into one inbox on a serve
 
 ## Status
 
+**iPhone media viewer and build 16 (2026-12-12).** Message photos, the chat media grid and profile pictures now open a zoomable iPhone viewer. Single tap toggles the controls. Double tap zooms at the tapped point or fits the image. Sharing uses the downloaded file. Photos and videos offer retry after a failed download. The [shared AppDrop](https://appdrop.app/d/nb2nfrv68c) serves build 16, revision 14. The direct install also reports build 16. See [verification and release checks](todo.md#iphone-media-viewer-2026-12-12).
+
 **Scroll return verified on the affected iPhone (2026-12-12).** Two Mux installations had separate containers. The shared AppDrop updated one to build 15 while the installation with the reported freeze still ran build 13. After an approved in-place update of that installation to build 15, the user confirmed scrolling worked and the [new trace](todo.md#scroll-return-on-the-original-installation-2026-12-12) recorded movement on the first drag after four consecutive returns. The two gesture changes were delivered together on this installation. Use the [build-specific collector](../docs/install.md#iphone) for any future repro.
 
 **iPhone build 15 (2026-12-12).** The [shared AppDrop](https://appdrop.app/d/nb2nfrv68c) serves revision 13 with recipient signing. A Home swipe beginning inside the bottom indicator strip stays outside content gesture handling across screens. [Simulator and release verification](todo.md#home-swipe-and-build-15-2026-12-12) passed. Physical verification followed on the original installation, as recorded above. The framework team received the [Home swipe diary](../docs/exact-feedback/README.md#sent-to-the-exact-team).
