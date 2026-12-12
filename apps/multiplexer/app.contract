@@ -13,7 +13,7 @@ use LabelEditor, LabelPicker from "./labels.contract"
 use ChatBar, MergeTab, ComposerNetwork, replyPlaceholder, composerPlaceholder from "./chat.contract"
 use MessageActions, ForwardSheet, ForwardChat, deleteMessageText from "./menu.contract"
 use EmojiSheet, EmojiRow, emojiGroupOf from "./emoji.contract"
-use Run, DayHeader, NewLine, StatusLine, ReceiptMark, JumpButton, BigEmoji, RichBalloon, LinkBalloon, LinkPreview, Sticker, VideoPoster, VideoPlayer, SwipeReply, seenText, videoLabel, OlderLine from "./details.contract"
+use Run, DayHeader, NewLine, StatusLine, ReceiptMark, JumpButton, BigEmoji, RichBalloon, LinkBalloon, LinkPreview, Sticker, VideoPoster, VideoPlayer, PhotoViewer, MediaBar, SwipeReply, seenText, videoLabel, OlderLine from "./details.contract"
 use VoiceBar, VoiceBubble, VoiceStill, VoiceButton, VoiceCancel, VoiceStop, RecordingBar, DraftBar from "./voice.contract"
 use NewConversation from "./new-conversation.contract"
 use SearchBar, SearchResults, ChatSearchResults, JumpNote from "./search.contract"
@@ -1125,6 +1125,12 @@ component Multiplexer
     let key = match first(thread.messages.filter(m => m.id == revealing)) { case some(m) => m.presentationId, case none => revealing }
     scrollIntoView("transcript", key, block="nearest", behavior="smooth")
     revealing = ""
+  action retryPhoto
+    refresh photo
+  action retryPortrait
+    refresh portrait
+  action retryVideo
+    refresh video
   action showPhoto(id: string)
     nav = push(nav, path("photo", openRoom, id))
   action retry(id: string)
@@ -1631,43 +1637,26 @@ component Multiplexer
         if e.name == "portrait"
           column navigationKey=`${e.id}` navigationPresentation="fullscreen" navigationSource=(memberId != "" ? "member-picture" : "info-picture")
             position="absolute" inset=0 display="flex" flex-direction="column"
-            background-color="media.backdrop" color="media.ink" color-scheme="dark"
-            // the system header uses dark ink in light mode even on a dark viewer.
-            row flex-shrink=0 align-items="center" gap=12 padding="calc(8px + env(safe-area-inset-top)) 16px 8px"
-              button id="back" press=back buttonStyle="glass" aria-label="Close" testId="close-portrait" width=44 height=44
-                image "symbol:close" font-size="min(-exact-title3, 24px)"
-              text (memberId != "" ? memberShown.name : infoShown.name) role="heading" aria-level=2
-                font-size="min(-exact-headline, 24px)" font-weight=600 flex=1 min-width=0 text-align="center" line-clamp=1
-              view width=44 height=44 flex-shrink=0 aria-hidden=true
-            image (portrait.url == portraitUrl and portrait.path != "" ? portrait.path : portraitPreview)
-              flex=1 min-height=0 width="100%" object-fit="contain" aria-label="Profile picture" testId="portrait-full"
+            background-color="media.viewer" color="media.ink" color-scheme="dark" status-bar-style="light-content"
+            PhotoViewer(title=(memberId != "" ? memberShown.name : infoShown.name), stamp="", caption="", preview=portraitPreview,
+              original=(portrait.url == portraitUrl ? portrait.path : ""), kind="portrait", desktop=composerSurface.desktop,
+              problem=(failed(portrait) or (portraitUrl != "" and portrait.url == portraitUrl and portrait.path == "" and not pending(portrait))),
+              retry=retryPortrait, close=back)
         if e.name == "photo"
           column navigationKey=`${e.id}` navigationPresentation="fullscreen" navigationSource=`photo-${e.params.message}`
             position="absolute" inset=0 display="flex" flex-direction="column"
-            header display="flex" align-items="center"
-              button id="back" press=back aria-label="Close" testId="close-photo"
-                image "symbol:close"
-              text viewedPhoto.sender role="heading" aria-level=2
-              text (viewedPhoto.found ? formatDay(viewedPhoto.time, shown, time.utcOffset, "day-time") : "")
-            // the thumbnail shows at once; the full picture replaces it when it is here.
-            if viewedPhoto.found
-              image (photo.message == shownPhoto and photo.path != "" ? photo.path : viewedPhoto.image) flex=1 min-height=0 width="100%"
-                object-fit="contain" aria-label=viewedPhoto.label testId="photo-full"
-            else
-              column flex=1
-        // a video, full screen: the system's player, zoomed out of its poster.
+            background-color="media.viewer" color="media.ink" color-scheme="dark" status-bar-style="light-content"
+            PhotoViewer(title=viewedPhoto.sender, stamp=(viewedPhoto.found ? formatDay(viewedPhoto.time, shown, time.utcOffset, "day-time") : ""),
+              caption=viewedPhoto.caption, preview=viewedPhoto.image, original=(photo.message == shownPhoto ? photo.path : ""), kind="photo",
+              desktop=composerSurface.desktop, problem=failed(photo), retry=retryPhoto, close=back)
         if e.name == "video"
           column navigationKey=`${e.id}` navigationPresentation="fullscreen" navigationSource=`video-${e.params.message}`
             position="absolute" inset=0 display="flex" flex-direction="column"
-            header display="flex" align-items="center"
-              button id="back" press=back aria-label="Close" testId="close-video"
-                image "symbol:close"
-              text viewedVideo.sender role="heading" aria-level=2
-              text (viewedVideo.found ? formatDay(viewedVideo.time, shown, time.utcOffset, "day-time") : "")
-            if viewedVideo.found
-              VideoPlayer(path=(video.message == shownVideo ? video.path : ""), poster=viewedVideo.image, label=viewedVideo.label)
-            else
-              column flex=1
+            background-color="media.viewer" color="media.ink" color-scheme="dark" status-bar-style="light-content"
+            MediaBar(title=viewedVideo.sender, stamp=(viewedVideo.found ? formatDay(viewedVideo.time, shown, time.utcOffset, "day-time") : ""),
+              path=(video.message == shownVideo ? video.path : ""), kind="video", close=back)
+            VideoPlayer(path=(video.message == shownVideo ? video.path : ""), poster=viewedVideo.image, label=(viewedVideo.caption != "" ? viewedVideo.caption : "Video"),
+              problem=failed(video), retry=retryVideo)
         // the chat's info page (info.contract), full screen, zoomed out of the chat bar's picture and name.
         if e.name == "info"
           InfoPage(addToSpace=openAddToSpace(openRoom), route=`${e.id}`, info=infoShown, loaded=infoLoaded, members=chatMembers.members, total=chatMembers.total,

@@ -18,6 +18,9 @@ final class Matrix: ExactModule {
     override class var views: [String: ExactNativeFactory] {
         var views = ["accent-picker": ExactNativeFactory { _, props, events in AccentPickerInstance(props, events) }]
         #if os(iOS)
+        views["zoom-photo"] = ExactNativeFactory(for: Matrix.self, firstFrame: true) { module, props, events in
+            PhotoViewer(module, props, events)
+        }
         // the drifting logo-colored light behind a list pulled past its edges (OverscrollLights.swift)
         views["overscroll-lights"] = ExactNativeFactory(for: Matrix.self, firstFrame: true) { module, props, events in
             OverscrollLightsInstance(module, props, events)

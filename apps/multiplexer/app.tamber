@@ -13,6 +13,8 @@ theme
   media.scrim = rgba(0, 0, 0, 0.5)
   // a video's box before its poster is here: dark in both schemes, as a player is.
   media.backdrop = #1c1c1e scheme=fixed
+  // full-screen photos and videos use a fixed black canvas in both appearances.
+  media.viewer = #000000 scheme=fixed
   // the play mark and the length on a video's poster, over the scrim: white in both schemes.
   media.ink = #ffffff scheme=fixed
   // the field while a voice message records: the system's red, faint, with no border on the capsule.

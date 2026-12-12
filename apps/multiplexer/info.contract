@@ -92,7 +92,7 @@ shape Viewed
   sender: string
   time: number
   image: string
-  label: string
+  caption: string
 
 // under the name: "WhatsApp Group · 7 members", or the network for a chat with one person.
 // a message expiry's name, as WhatsApp names its timers.

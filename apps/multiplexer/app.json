@@ -97,7 +97,8 @@
   ],
   "modules": [
     "accent-picker",
-    "overscroll-lights"
+    "overscroll-lights",
+    "zoom-photo"
   ],
   "description": "All your chats from different networks, together in one app.",
   "icons": [

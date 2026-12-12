@@ -81,15 +81,15 @@ members Multiplexer
   derive shownPhotoItem = first(chatMedia.items.filter(x => x.id == shownPhoto))
   derive shownVideoItem = first(chatMedia.items.filter(x => x.id == shownVideo))
   derive viewedPhoto = match shownPhotoMessage {
-    case some(m) => Viewed(found=true, sender=(m.isOwn ? "You" : m.senderName), time=m.time, image=m.image, label=(m.body != "" ? m.body : "Photo")),
+    case some(m) => Viewed(found=true, sender=(m.isOwn ? "You" : m.senderName), time=m.time, image=m.image, caption=m.body),
     case none => match shownPhotoItem {
-      case some(x) => Viewed(found=true, sender=(x.isOwn ? "You" : x.senderName), time=x.time, image=x.image, label=(x.caption != "" ? x.caption : "Photo")),
-      case none => Viewed(found=false, sender="Photo", time=0, image="", label="Photo") } }
+      case some(x) => Viewed(found=true, sender=(x.isOwn ? "You" : x.senderName), time=x.time, image=x.image, caption=x.caption),
+      case none => Viewed(found=false, sender="Photo", time=0, image="", caption="") } }
   derive viewedVideo = match shownVideoMessage {
-    case some(m) => Viewed(found=true, sender=(m.isOwn ? "You" : m.senderName), time=m.time, image=m.image, label=(m.body != "" ? m.body : "Video")),
+    case some(m) => Viewed(found=true, sender=(m.isOwn ? "You" : m.senderName), time=m.time, image=m.image, caption=m.body),
     case none => match shownVideoItem {
-      case some(x) => Viewed(found=true, sender=(x.isOwn ? "You" : x.senderName), time=x.time, image=x.image, label=(x.caption != "" ? x.caption : "Video")),
-      case none => Viewed(found=false, sender="Video", time=0, image="", label="Video") } }
+      case some(x) => Viewed(found=true, sender=(x.isOwn ? "You" : x.senderName), time=x.time, image=x.image, caption=x.caption),
+      case none => Viewed(found=false, sender="Video", time=0, image="", caption="") } }
 
   // a tap on the chat bar's picture and name: the page zooms out of it.
   action openInfo
