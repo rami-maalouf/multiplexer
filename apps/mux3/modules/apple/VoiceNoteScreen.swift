@@ -6,6 +6,7 @@ import UniformTypeIdentifiers
 struct VoiceNoteScreen: View {
     @ObservedObject var thread: Conversation
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.dynamicTypeSize) private var type
     @State private var recorder: AVAudioRecorder?
     @State private var start: Date?
     @State private var folder = AttachmentDraft.staging.appending(path: UUID().uuidString, directoryHint: .isDirectory)
@@ -14,16 +15,19 @@ struct VoiceNoteScreen: View {
     @State private var picking = false
     @State private var busy = false
     @State private var problem: String?
+    @State private var microphoneDenied = AVAudioApplication.shared.recordPermission == .denied
     @State private var keep = false
     @State private var visible = false
 
     var body: some View {
         NavigationStack {
             ScrollView {
-                VStack(spacing: 24) {
-                    Image(systemName: "waveform").font(.system(size: 54))
-                        .foregroundStyle(recorder == nil ? Color.accentColor : .red)
-                        .accessibilityHidden(true)
+                VStack(spacing: type.isAccessibilitySize ? 16 : 24) {
+                    if !type.isAccessibilitySize {
+                        Image(systemName: "waveform").font(.system(size: 54))
+                            .foregroundStyle(recorder == nil ? Color.accentColor : .red)
+                            .accessibilityHidden(true)
+                    }
                     Text(thread.chat.destination).font(.title2.bold()).multilineTextAlignment(.center)
                     if let quote = thread.draft.quote {
                         Label(quote.text, systemImage: "arrowshape.turn.up.left").lineLimit(2).foregroundStyle(.secondary)
@@ -38,15 +42,22 @@ struct VoiceNoteScreen: View {
                         Button("Stop", systemImage: "stop.fill") { finish() }
                             .buttonStyle(.borderedProminent).controlSize(.large).tint(.red)
                     } else if !busy {
-                        Button("Record", systemImage: "mic.fill") { record() }
-                            .buttonStyle(.borderedProminent).controlSize(.large)
+                        if microphoneDenied {
+                            Text("Allow microphone access to record.").multilineTextAlignment(.center)
+                            Button("Open Settings", systemImage: "gear") { openMuxSettings() }
+                                .buttonStyle(.borderedProminent).controlSize(.large)
+                        } else {
+                            Button("Record", systemImage: "mic.fill") { record() }
+                                .buttonStyle(.borderedProminent).controlSize(.large)
+                        }
                         Button("Choose audio file", systemImage: "folder") { picking = true }
-                        Text("Review the recording before you send it.").font(.footnote).foregroundStyle(.secondary)
+                        Text("Review the audio before you send it.")
+                            .font(.footnote).foregroundStyle(.secondary).multilineTextAlignment(.center)
                     }
                     if busy || thread.sending { ProgressView() }
                     if let problem { Text(problem).foregroundStyle(.red).multilineTextAlignment(.center) }
                 }
-                .padding(.horizontal, 24).padding(.vertical, 36).frame(maxWidth: .infinity)
+                .padding(.horizontal, 24).padding(.vertical, type.isAccessibilitySize ? 16 : 36).frame(maxWidth: .infinity)
                 .disabled(busy || thread.sending)
             }
             .navigationTitle("Voice message").navigationBarTitleDisplayMode(.inline)
@@ -62,6 +73,9 @@ struct VoiceNoteScreen: View {
         }
         .interactiveDismissDisabled(busy || thread.sending || recorder != nil)
         .onAppear { visible = true }
+        .onReceive(NotificationCenter.default.publisher(for: UIApplication.didBecomeActiveNotification)) { _ in
+            microphoneDenied = AVAudioApplication.shared.recordPermission == .denied
+        }
         .onReceive(NotificationCenter.default.publisher(for: UIApplication.willResignActiveNotification)) { _ in
             if recorder != nil { finish() }
             player?.pause()
@@ -81,7 +95,7 @@ struct VoiceNoteScreen: View {
         Task {
             defer { busy = false }
             guard await AVAudioApplication.requestRecordPermission() else {
-                problem = "Allow microphone access in Settings to record a message."
+                microphoneDenied = true
                 return
             }
             guard visible, UIApplication.shared.applicationState != .background else { return }

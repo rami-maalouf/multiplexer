@@ -158,7 +158,11 @@ struct ReminderScreen: View {
         .disabled(busy)
         .navigationTitle("Remind me").navigationBarTitleDisplayMode(.inline)
         .alert("Reminder saved in Mux", isPresented: $noAlerts) {
-            Button("OK") { dismiss() }
+            Button("Open Settings") {
+                dismiss()
+                openMuxSettings(notifications: true)
+            }
+            Button("Not now", role: .cancel) { dismiss() }
         } message: {
             Text("Notifications are off. Allow them in Settings for alerts on this iPhone.")
         }

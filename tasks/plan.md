@@ -4,6 +4,8 @@ Mux (formerly Multiplexer) combines many chat networks into one inbox on a serve
 
 ## Status
 
+**Blocked permissions on Exact 3 (2026-12-12).** Voice messages, reminders and contact names offer a route to Settings when access was denied. A user can still choose audio from Files and keep a reminder without system alerts. Camera and speech use the same Settings action. The [simulator check](../docs/exact3.md) verifies the return to Mux for microphone, alerts and contacts.
+
 **Older encrypted messages on Exact 3 (2026-12-12).** A fresh Mux install opened an existing Matrix key backup and read the earlier message after its sender signed out. Settings distinguishes a wrong key from a connection failure. A locked row no longer treats its status as message text. The [recovery check](../docs/exact3.md) creates its own local account and backup.
 
 **Standalone iOS build on Exact 3 (2026-12-12).** The local framework branch at `55628e0d` follows the shared Apple archive path from `b2782ad0`. Both Mux builds get iOS 17.0, a visible status bar and four permission explanations from the manifest. The [experiment](../docs/exact3.md) still supplies MatrixCore link inputs locally. The direct migration still reports 14 missing imports or exports.

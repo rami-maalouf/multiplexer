@@ -1,3 +1,4 @@
+import AVFoundation
 import MatrixCore
 import PhotosUI
 import SwiftUI
@@ -8,6 +9,7 @@ struct AttachmentPicker: View {
     @State private var scheduling = false
     @State private var browsing = false
     @State private var camera = false
+    @State private var cameraDenied = false
     @State private var selection: PhotosPickerItem?
     @State private var preparing = false
     @State private var preview: AttachmentDraft?
@@ -17,7 +19,7 @@ struct AttachmentPicker: View {
         Menu {
             Button("Photo library", systemImage: "photo.on.rectangle") { picking = true }
             if UIImagePickerController.isSourceTypeAvailable(.camera) {
-                Button("Take photo", systemImage: "camera") { camera = true }
+                Button("Take photo", systemImage: "camera") { openCamera() }
             }
             Button("Choose file", systemImage: "folder") { browsing = true }
             if thread.canSchedule && thread.draft.canSend {
@@ -41,6 +43,12 @@ struct AttachmentPicker: View {
         .fileImporter(isPresented: $browsing, allowedContentTypes: [.data]) { result in
             prepare { try AttachmentDraft.document(result.get()) }
         }
+        .alert("Camera access is off", isPresented: $cameraDenied) {
+            Button("Open Settings") { openMuxSettings() }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text("Allow camera access to take a photo. You can still choose one from your photo library.")
+        }
         .fullScreenCover(isPresented: $camera) {
             PhotoCamera { data in
                 camera = false
@@ -58,6 +66,20 @@ struct AttachmentPicker: View {
                     if thread.messenger.isSample { preview = nil }
                     reviewing = false
                 }
+            }
+        }
+    }
+
+    private func openCamera() {
+        Task {
+            let granted = await AVCaptureDevice.requestAccess(for: .video)
+            guard thread.messenger.active === thread, UIApplication.shared.applicationState != .background else { return }
+            if granted {
+                camera = true
+            } else if AVCaptureDevice.authorizationStatus(for: .video) == .denied {
+                cameraDenied = true
+            } else {
+                thread.notice = "Camera access is restricted on this iPhone."
             }
         }
     }

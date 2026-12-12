@@ -2,6 +2,9 @@
 
 ## Exact 3 iPhone experiment (2026-12-12)
 
+- [x] Reproduce a disabled microphone, notification denial and blocked contact access. Check Open Settings, preservation of the chat and reminder, and sign-out on iPhone SE and 17 Pro simulators. On the SE, iOS can open the Settings home screen. The guide includes the manual path to Mux 3.
+- [ ] Verify camera, speech recognition and changed permission states after a trip to Settings on a signed physical iPhone.
+
 - [x] Terminate Mux with a chat in the foreground and no saved scene. Verify it reopens offline on the iPhone SE and 17 Pro. Copy the recovered message, press Back, restart offline again and check the inbox. Ignore stale tab dismissals and keep older snapshots dependent on iOS restoration.
 - [x] Restore an older encrypted message on a fresh iPhone simulator after the original device has signed out. Verify a long press cannot copy the locked status, reject blank and wrong keys, submit the saved key with Done, copy the original message and sign out. Check the error in both appearances and with the largest text setting.
 - [x] Check the shared Apple archive changes on `b2782ad0`. Drop the Swift target rewrite and the post-build edits for iOS version, status bar and device purposes. Verify both raw and packaged binaries and all seven plist settings for simulator and device. Recheck all 56 Contract files against the branch.

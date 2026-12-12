@@ -7,6 +7,7 @@ final class VoiceTranscript: ObservableObject {
     @Published var text = ""
     @Published var notice: String?
     @Published var working = false
+    @Published private(set) var denied = false
     private var job: SFSpeechRecognitionTask?
     private var token: UUID?
     private let recognizer = SFSpeechRecognizer()
@@ -25,7 +26,9 @@ final class VoiceTranscript: ObservableObject {
             Task { @MainActor in
                 guard let self, self.token == id else { return }
                 guard permission == .authorized else {
-                    self.notice = "Allow Speech Recognition in Settings to transcribe on this device."
+                    self.denied = permission == .denied
+                    self.notice = self.denied ? "Allow Speech Recognition in Settings to transcribe on this device."
+                        : "Speech recognition is restricted on this iPhone."
                     self.cancel()
                     return
                 }
@@ -49,6 +52,13 @@ final class VoiceTranscript: ObservableObject {
         }
     }
 
+    func refreshPermission() {
+        if denied && SFSpeechRecognizer.authorizationStatus() != .denied {
+            denied = false
+            notice = nil
+        }
+    }
+
     func cancel() {
         token = nil
         job?.cancel()
@@ -66,14 +76,21 @@ struct TranscriptControls: View {
                 ProgressView("Transcribing on this device…")
                 Button("Cancel") { transcript.cancel() }
             } else if transcript.text.isEmpty {
-                Button("Transcribe on this device", systemImage: "text.bubble") { transcript.begin(file) }
-                    .buttonStyle(.bordered)
+                if transcript.denied {
+                    Button("Open Settings") { openMuxSettings() }.buttonStyle(.bordered)
+                } else {
+                    Button("Transcribe on this device", systemImage: "text.bubble") { transcript.begin(file) }
+                        .buttonStyle(.bordered)
+                }
                 if let notice = transcript.notice {
                     Text(notice).font(.footnote).foregroundStyle(.secondary).multilineTextAlignment(.center)
                 }
             } else {
                 Text(transcript.text).textSelection(.enabled).frame(maxWidth: .infinity, alignment: .leading)
             }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: UIApplication.didBecomeActiveNotification)) { _ in
+            transcript.refreshPermission()
         }
         .onDisappear { transcript.cancel() }
     }

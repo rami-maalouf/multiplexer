@@ -36,6 +36,13 @@ key and tap **Restore** or press **Done** on the keyboard. The key field
 clears on submission. The app uses MatrixCore to open the existing backup.
 Locked messages have a lock icon. Their actions appear once the message is readable.
 
+If you previously denied access, choose **Open Settings** from the blocked
+action. If iOS opens the Settings home screen, find **Mux 3** under **Apps**
+or in the main list on iOS 17. Return to Mux to try the action again. For
+contacts, also enable **Use names from Contacts** in Mux. You can still
+attach an audio file with the microphone off. Reminders stay in the inbox
+when alerts are off.
+
 `./scripts/run-mux3.sh --build` rebuilds first. An explicit simulator UDID selects
 that phone. `--headless` suppresses the window. For a separate CoreSimulator set,
 set `MUX3_SIMULATOR_SET` to its existing directory. That mode is always headless.
@@ -145,6 +152,7 @@ lets the native views expose their controls directly and pass route messages to 
 bun scripts/exact3/smoke.ts
 bun scripts/exact3/smoke.ts --reminders
 bun scripts/exact3/smoke.ts --recovery
+bun scripts/exact3/smoke.ts --permissions
 ```
 
 The model tests run locally. The [iOS test](../scripts/exact3/smoke.ts) uses a
@@ -175,6 +183,11 @@ with the server offline. It goes Back, relaunches again and checks the inbox
 before reconnecting. The test passes credentials and the temporary key
 through pipes, with driver recording disabled.
 
+The permissions test revokes microphone and contact access in a disposable
+simulator and declines the system notification prompt. Each **Open Settings**
+action must launch the system app. It then returns to the same Mux process,
+checks the saved reminder and signs out.
+
 ## Verification on 2026-12-12
 
 | Area | Result |
@@ -185,6 +198,7 @@ through pipes, with driver recording disabled.
 | Interruption and restoration | The clean simulator run switched away mid-drag, resumed the same process and moved the inbox on the first drag. It sent and received messages in a 52-message chat, stopped the server and the app, reopened the cached chat with its draft, then reconnected. A separate run also exercised a search sheet and reading older messages during an incoming event. |
 | Encryption | Two independent app installs exchanged and decrypted messages in a private Megolm room. The server had ciphertext events and neither test string in its timeline. Both app sessions were removed on sign-out. |
 | Key recovery | On a fresh install, the locked message had no copy or forward actions. Blank input kept Restore disabled. A wrong key showed a specific error. Submitting the saved key with Done unlocked the message. Copy returned the original text. The test used a disposable local backup. |
+| Permission denials | On iPhone SE and 17 Pro simulators, voice messages, reminders and contact names opened Settings and returned to Mux. The SE sometimes showed the Settings home screen. The test checks the app launch only. Camera and on-device speech still require hardware checks. |
 | Chat actions | Verified a swipe reply, edit, reaction from the searchable 1,906-entry catalog, text forwarding, a bookmark jump and a link opening in the in-app browser. Searched older indexed messages and a chat's photos. Read receipts default off. With them enabled the peer saw Read after the latest messages were visible. |
 | Organization | Exercised labels, pin and mute, merging and unmerging chats, separate drafts and destinations, accepting an invitation, creating a space and adding a chat. Created an encrypted group, invited a test user, changed a local nickname and updated the shared group name and picture. |
 | Reminders and scheduling | A local reply reminder uses a generic notification and a session-specific hashed identifier. Tapping opened the right chat from suspension and after termination. The device schedules the next 60 reminders. Delayed messages are separate. A test server with delayed events enabled accepted cancellation and delivered a scheduled message while Mux was stopped. The disabled server hid scheduling. |

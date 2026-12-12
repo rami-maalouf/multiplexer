@@ -217,10 +217,59 @@ async function interruptedScroll(pid: string) {
   await find('Sign in with Matrix');
 }
 
-function processId() {
+function processId(id = bundle) {
   const launch = sim('spawn', phone, 'launchctl', 'list').split('\n')
-    .find(line => line.includes('UIKitApplication:' + bundle + '[') && /^\d+\s/.test(line));
+    .find(line => line.includes('UIKitApplication:' + id + '[') && /^\d+\s/.test(line));
   return launch?.split(/\s+/)[0];
+}
+
+async function visitSettings() {
+  const settings = 'com.apple.Preferences';
+  const original = processId();
+  // only the button can launch settings in this disposable simulator.
+  if (processId(settings)) sim('terminate', phone, settings);
+  await press('Open Settings', 'button', true);
+  await waitFor('iOS Settings opened', async () => !!processId(settings));
+  if (await open(bundle) !== original) throw Error('Mux restarted while opening Settings');
+}
+
+async function permissions() {
+  sim('privacy', phone, 'revoke', 'microphone', bundle);
+  sim('privacy', phone, 'revoke', 'contacts', bundle);
+  await open(bundle);
+  await signIn('test1');
+  await openChat('Ferry plans');
+  await press('Voice message', 'button', true);
+  await find('Allow microphone access');
+  await find('Choose audio file', 'button');
+  if (nodes().some(n => n.label === 'Record' && n.enabled !== false)) throw Error('microphone denial still offered Record');
+  await visitSettings();
+  await find('Allow microphone access');
+  await press('Cancel', 'button', true);
+  await press('Chat info, Ferry plans');
+  await press('Remind me');
+  await press('Set reminder');
+  await waitFor('notification permission prompt', async () => {
+    const deny = nodes().find(n => n.kind === 'button' && /^Don.t Allow$/.test(n.label ?? ''));
+    if (!deny) return false;
+    drive('press', '@' + deny.ref);
+    return true;
+  });
+  await find('Reminder saved in Mux');
+  await visitSettings();
+  await press('Done', 'button', true);
+  await press('Back', 'button', true);
+  await find('Ferry plans, Reminder', 'button');
+  await press('Inbox menu', 'popupbutton');
+  await press('Settings');
+  await find('Allow contact access');
+  await visitSettings();
+  await find('Allow contact access');
+  await press('Back', 'button', true);
+  await openChat('Ferry plans');
+  await signOut();
+  await waitFor('session revoked', async () => await fixture.sessionCount() === 2);
+  console.log('Denied microphone, notification and contact access opened Settings. The chat and reminder survived each return.');
 }
 
 async function reminderTap(mode: 'cold' | 'warm' | 'draft') {
@@ -388,6 +437,7 @@ async function exercise() {
   sim('bootstatus', phone, '-b');
   sim('install', phone, app);
   if (Bun.argv.includes('--reminders')) return reminders();
+  if (Bun.argv.includes('--permissions')) return permissions();
   if (Bun.argv.includes('--recovery')) return recover();
   const copy = join(scratch, 'Peer.app');
   cpSync(app, copy, { recursive: true });

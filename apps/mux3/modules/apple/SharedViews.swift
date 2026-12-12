@@ -2,6 +2,13 @@ import CryptoKit
 import SwiftUI
 import MatrixCore
 
+@MainActor
+func openMuxSettings(notifications: Bool = false) {
+    let address = notifications ? UIApplication.openNotificationSettingsURLString : UIApplication.openSettingsURLString
+    guard let url = URL(string: address) else { return }
+    UIApplication.shared.open(url)
+}
+
 enum Accent: String, CaseIterable {
     case blue, indigo, teal, pink, orange, green
     var color: Color {

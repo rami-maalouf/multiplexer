@@ -1,3 +1,4 @@
+import Contacts
 import Foundation
 import UIKit
 import Combine
@@ -34,6 +35,8 @@ final class Messenger: ObservableObject {
     let alerts = ReminderAlerts()
     private let contacts = PhoneContacts()
     @Published private(set) var contactNames = false
+    @Published private(set) var contactAccess: CNAuthorizationStatus = .notDetermined
+    var contactsBlocked: Bool { contactAccess == .denied || contactAccess == .restricted }
     @Published private(set) var contactsNote: String?
     @Published private(set) var updatingContacts = false
     private var contactsTask: Task<Void, Never>?
@@ -207,7 +210,9 @@ final class Messenger: ObservableObject {
     }
 
     func refreshPermissions() {
-        if contactNames || contactsNote != nil { contacts.invalidate() }
+        if contactNames || contactsNote != nil || contactAccess != CNContactStore.authorizationStatus(for: .contacts) {
+            contacts.invalidate()
+        }
     }
 
     func updateContacts(_ enabled: Bool? = nil) {
@@ -224,8 +229,11 @@ final class Messenger: ObservableObject {
             contacts.apply(account)
             let state = contacts.record
             contactNames = state["on"] as? Bool == true
-            if state["denied"] as? Bool == true && enabled != false {
-                contactsNote = "Allow contact access for Mux 3 in Settings to show names."
+            contactAccess = CNContactStore.authorizationStatus(for: .contacts)
+            if contactsBlocked && enabled != false {
+                contactsNote = contactAccess == .restricted
+                    ? "Contact access is restricted on this iPhone."
+                    : "Allow contact access in Settings, then turn on Use names from Contacts."
             } else if contactNames && state["limited"] as? Bool == true {
                 contactsNote = "Using only the contacts you selected."
             }
@@ -440,6 +448,7 @@ final class Messenger: ObservableObject {
         contactsTask = nil
         try? await contacts.update(false)
         contactNames = false
+        contactAccess = .notDetermined
         updatingContacts = false
         contactsNote = nil
         openedReminder = nil

@@ -208,7 +208,8 @@ struct SettingsScreen: View {
                         Toggle("Use names from Contacts", isOn: Binding(
                             get: { model.contactNames },
                             set: { model.updateContacts($0) }
-                        )).disabled(model.updatingContacts || model.signingOut)
+                        )).disabled(model.contactsBlocked || model.updatingContacts || model.signingOut)
+                        if model.contactAccess == .denied { Button("Open Settings") { openMuxSettings() } }
                     } header: {
                         Text("Privacy")
                     } footer: {
