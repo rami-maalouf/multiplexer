@@ -2,6 +2,8 @@
 
 ## Returning to a chat (2026-12-11)
 
+- [x] Send only the approved warm-launch diary. The [feedback log](../docs/exact-feedback/README.md#sent-to-the-exact-team) records the receipt.
+
 - [x] Reproduce sign-in followed by a spinning inbox on an isolated iPhone 17 simulator. With 180 synthetic rooms and a three-second pause before live answers, a cold chat showed progress and a previously saved chat could already reopen without waiting.
 - [x] Distinguish unresolved, signed-out and signed-in sessions. Restore a matching inbox and individual recent timelines from protected, backup-excluded files. Keep live refreshes, notification reconciliation and read receipts separate from the saved presentation. The initial visit after upgrading needs live data to populate the new format.
 - [x] Inspect relaunch frames and light/dark inbox and conversation screenshots. In dark mode, backdate the two files by six hours and show both before the delayed answers. The fixture substitutes session discovery, the session directory and live Matrix replies. The draft request has no connected account and reports an error in this fixture.
