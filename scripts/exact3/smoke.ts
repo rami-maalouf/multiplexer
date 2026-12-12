@@ -1,0 +1,213 @@
+import { cpSync, mkdirSync, mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
+import { Fixture, waitFor } from './fixture';
+
+// run only on a new simulator in an isolated device set. never target a booted personal device.
+const app = resolve(import.meta.dir, '../../research/mux3/Mux.app');
+const bundle = 'org.exact.skeleton.mux3-core.development';
+const peer = 'org.exact.skeleton.mux3-peer.tests';
+if (!await Bun.file(join(app, 'Info.plist')).exists()) throw Error('run scripts/build-mux3.sh first');
+const scratch = mkdtempSync(join(process.env.MUX3_TEST_TMPDIR || tmpdir(), 'mux3-ios-'));
+const devices = join(scratch, 'devices');
+const state = mkdtempSync(join(tmpdir(), 'mux3-driver-'));
+mkdirSync(devices);
+const fixture = new Fixture(scratch);
+let phone = '';
+const env = { ...process.env, AGENT_DEVICE_STATE_DIR: state, AGENT_DEVICE_IOS_SIMULATOR_DEVICE_SET: devices };
+const driver = ['bunx', 'agent-device@0.21.46'];
+const args = (...words: string[]) => [...driver, ...words, '--session', 'mux-parity', '--udid', phone,
+  '--platform', 'ios', '--ios-simulator-device-set', devices];
+
+function run(command: string[], label: string, optional = false) {
+  const result = Bun.spawnSync(command, { env, timeout: 240_000 });
+  if (!optional && result.exitCode !== 0) {
+    const detail = label === 'open' || label.startsWith('simctl') ? result.stderr.toString().slice(0, 360) : '';
+    throw Error(label + ' failed (' + result.exitCode + ') ' + detail);
+  }
+  return result.stdout.toString().trim();
+}
+const sim = (...words: string[]) => run(['xcrun', 'simctl', '--set', devices, ...words], 'simctl ' + words[0]);
+const drive = (...words: string[]) => run(args(...words), 'agent-device ' + words[0]);
+
+type Node = { ref: string, kind: string, label?: string, placeholder?: string, value?: string, enabled?: boolean, pid?: number };
+function nodes(): Node[] {
+  const json = run(args('snapshot', '--force-full', '--json'), 'snapshot', true);
+  if (!json.startsWith('{')) return [];
+  return JSON.parse(json).data?.nodes ?? [];
+}
+
+async function find(label: string, kind?: string, exact = false) {
+  let match: Node | undefined;
+  await waitFor(label, async () => {
+    match = nodes().find(n => (!kind || n.kind === kind) && n.enabled !== false &&
+      [n.label, n.placeholder].some(value => exact ? value === label : value?.includes(label)));
+    return !!match;
+  });
+  return match!;
+}
+
+async function press(label: string, kind = 'button', exact = false) {
+  const node = await find(label, kind, exact);
+  drive('press', '@' + node.ref);
+  await Bun.sleep(300);
+}
+
+async function type(field: string, text: string, kind = field === 'Message' ? 'text-view' : 'text-field') {
+  await press(field, kind);
+  drive('type', text);
+}
+
+async function open(id: string) {
+  sim('launch', phone, id);
+  run(args('open', id, '--foreground'), 'open');
+}
+
+async function signIn(name: 'test1' | 'test2') {
+  const { server, user, password } = fixture.login(name);
+  await press('Sign in with Matrix');
+  await type('Homeserver', server);
+  await type('Username', user);
+  await type('Password', password, 'securetextfield');
+  await press('Sign in', 'button', true);
+  await find('Ferry plans', 'button');
+}
+
+async function openChat(name: string) {
+  await waitFor('live inbox', async () => {
+    const tree = nodes();
+    return tree.some(n => n.kind === 'button' && n.label?.startsWith(name)) &&
+      !tree.some(n => n.kind === 'button' && n.label === 'Retry');
+  });
+  await press(name);
+  await find('Chat info, ' + name, 'button');
+}
+
+async function signOut() {
+  await press('Back', 'button', true);
+  await press('Inbox menu', 'popupbutton');
+  await press('Settings');
+  await press('Sign out');
+  await find('Sign out of Mux?');
+  // the underlying settings row can stay hittable under a popover.
+  const buttons = nodes().filter(n => n.kind === 'button' && n.label === 'Sign out');
+  if (!buttons.length) throw Error('missing sign-out confirmation');
+  drive('press', '@' + buttons.at(-1)!.ref);
+  await find('Sign in with Matrix');
+}
+
+async function interruptedScroll() {
+  await press('Explore sample inbox');
+  await find('Maya Chen');
+  const pid = nodes().find(n => n.kind === 'application')?.pid;
+  const dragging = Bun.spawn(args('gesture', 'pan', '196', '723', '0', '-360', '2700', '--hold-ms', '120'),
+    { env, stdout: 'ignore', stderr: 'ignore' });
+  await Bun.sleep(1500);
+  if (dragging.exitCode !== null) throw Error('drag ended before the interruption');
+  sim('launch', phone, 'com.apple.Preferences');
+  if (await dragging.exited !== 0) throw Error('drag failed during interruption');
+  sim('launch', phone, bundle);
+  await find('Inbox menu');
+  const before = nodes();
+  if (!pid || before.find(n => n.kind === 'application')?.pid !== pid) throw Error('app restarted during drag');
+  drive('gesture', 'pan', '195', '721', '0', '-460', '550');
+  const items = (list: Node[]) => list.filter(n => n.kind === 'button').map(n => n.label);
+  const initial = items(before);
+  if (initial.length < 3) throw Error('inbox was still loading after the interruption');
+  await waitFor('scroll after interruption', async () => items(nodes()).some(item => !initial.includes(item)));
+  sim('terminate', phone, bundle);
+  await open(bundle);
+  await find('Sign in with Matrix');
+}
+
+async function exercise() {
+  if (run(['plutil', '-extract', 'CFBundleIdentifier', 'raw', join(app, 'Info.plist')], 'bundle id') !== bundle)
+    throw Error('expected the dedicated development bundle');
+  await fixture.boot();
+  console.log('Loopback homeserver ready with 52 messages.');
+  phone = sim('create', 'Mux QA', 'com.apple.CoreSimulator.SimDeviceType.iPhone-17-Pro');
+  if (!/^[0-9A-F-]{36}$/i.test(phone)) throw Error('invalid simulator id');
+  sim('bootstatus', phone, '-b');
+  sim('install', phone, app);
+  const copy = join(scratch, 'Peer.app');
+  cpSync(app, copy, { recursive: true });
+  run(['plutil', '-replace', 'CFBundleIdentifier', '-string', peer, join(copy, 'Info.plist')], 'peer id');
+  run(['plutil', '-replace', 'CFBundleDisplayName', '-string', 'Test Peer', join(copy, 'Info.plist')], 'peer name');
+  run(['codesign', '--force', '--sign', '-', copy], 'ad hoc sign');
+  sim('install', phone, copy);
+  await open(bundle);
+  await interruptedScroll();
+  console.log('The first drag after returning moved the inbox in the same process.');
+  await signIn('test1');
+  await openChat('Ferry plans');
+  await find('Island trip note 52');
+  await type('Message', 'See you at the pier');
+  await press('Send', 'button', true);
+  await waitFor('peer delivery', async () => (await fixture.messages()).some(e => e.content.body === 'See you at the pier'));
+  await fixture.send('Meet me by the lighthouse');
+  await find('Meet me by the lighthouse');
+  await type('Message', 'A draft to keep');
+  await Bun.sleep(1100);
+  sim('terminate', phone, bundle);
+  await open(bundle);
+  await openChat('Ferry plans');
+  await waitFor('restored draft', async () => nodes().some(n => n.value === 'A draft to keep'));
+  await press('Back', 'button', true);
+  console.log('Two-way delivery and draft restoration passed.');
+
+  await fixture.encryptedChat();
+  await open(peer);
+  await signIn('test2');
+  await openChat('Private ferry notes');
+  await find('Message', 'text-view');
+  await open(bundle);
+  await openChat('Private ferry notes');
+  await waitFor('encryption ready', async () => nodes().some(n => n.label === 'No messages yet'));
+  await type('Message', 'The lighthouse is in view');
+  await press('Send', 'button', true);
+  await waitFor('encrypted payload', async () => (await fixture.messages(true)).some(e =>
+    e.type === 'm.room.encrypted' && e.content.algorithm === 'm.megolm.v1.aes-sha2' &&
+    !!e.content.ciphertext && !e.content.body));
+  await open(peer);
+  await find('The lighthouse is in view');
+  await type('Message', 'I see the ferry too');
+  await press('Send', 'button', true);
+  await waitFor('encrypted answer', async () => {
+    const stored = (await fixture.messages(true)).filter(e => e.type === 'm.room.encrypted');
+    return stored.length >= 2 && stored.every(e => e.content.algorithm === 'm.megolm.v1.aes-sha2' &&
+      !!e.content.ciphertext && !e.content.body);
+  });
+  await open(bundle);
+  await find('I see the ferry too');
+  console.log('Two Mux installs exchanged encrypted messages. The server stored only ciphertext.');
+  await signOut();
+  await open(peer);
+  await signOut();
+  await waitFor('both sessions revoked', async () => await fixture.sessionCount() === 2);
+  console.log('Both clients signed out. Only the two seed sessions remain.');
+}
+
+let stopping = false;
+async function cleanup() {
+  if (stopping) return;
+  stopping = true;
+  try {
+    if (/^[0-9A-F-]{36}$/i.test(phone)) {
+      run(args('close'), 'close', true);
+      run([...driver, 'daemon', 'stop', '--clean', '--state-dir', state], 'stop driver', true);
+      run(['xcrun', 'simctl', '--set', devices, 'shutdown', phone], 'shutdown', true);
+      sim('delete', phone);
+    }
+  } finally {
+    await fixture.stop();
+  }
+  rmSync(state, { recursive: true, force: true });
+  rmSync(scratch, { recursive: true, force: true });
+}
+
+for (const signal of ['SIGINT', 'SIGTERM'] as const) process.once(signal, async () => {
+  await cleanup();
+  process.exit(130);
+});
+try { await exercise(); }
+finally { await cleanup(); }
