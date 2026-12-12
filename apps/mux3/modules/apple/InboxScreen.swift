@@ -46,6 +46,7 @@ struct InboxScreen: View {
             else { pending = path; sheet = nil }
         }
         .onReceive(NotificationCenter.default.publisher(for: UIApplication.didBecomeActiveNotification)) { _ in
+            model.refreshPermissions()
             model.syncReminders(force: true)
             model.requestRefresh()
             model.active?.requestRefresh()

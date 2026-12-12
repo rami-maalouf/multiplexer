@@ -41,6 +41,16 @@ enum ModelTests {
         precondition(ReminderPlan.id(scope: "first", chat: "a") != ReminderPlan.id(scope: "next", chat: "a"))
         precondition(ReminderPlan(scope: "session", chats: sample.chats).dates.isEmpty)
         let maya = sample.chats[0]
+        var alias = maya
+        alias.name = "Local contact name"
+        alias.destinations = [Destination(id: "tab", name: "Contact from phone", network: "signal")]
+        var privateBook = RecentChats()
+        privateBook.remember(inbox: [alias], originalNames: [alias.id: maya.name, "tab": "Room name"])
+        precondition(privateBook.inbox.first?.name == maya.name)
+        precondition(privateBook.inbox.first?.destinations?.first?.name == "Room name")
+        let safeInbox = try JSONEncoder().encode(privateBook)
+        precondition(safeInbox.range(of: Data("Local contact name".utf8)) == nil)
+        precondition(safeInbox.range(of: Data("Contact from phone".utf8)) == nil)
         precondition(maya.matches(.people, box: .inbox, network: "signal", query: "  fErrY  "))
         precondition(!maya.matches(.groups, box: .inbox, network: "", query: ""))
         precondition(!maya.matches(.unread, box: .archive, network: "", query: ""))
@@ -93,6 +103,6 @@ enum ModelTests {
         await cache.erase()
         try await cache.save(recent, revision: 3)
         precondition(!FileManager.default.fileExists(atPath: sealed.path))
-        print("passed reminder scheduling, animated gif detection, inbox filters, draft validation, history limits, pruning, out-of-order writes, encrypted restore, tamper rejection and logout")
+        print("passed contact privacy, reminder scheduling, animated gif detection, inbox filters, draft validation, history limits, pruning, out-of-order writes, encrypted restore, tamper rejection and logout")
     }
 }

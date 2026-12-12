@@ -9,8 +9,15 @@ struct RecentChats: Codable, Equatable {
     var drafts: [String: ComposerDraft] = [:]
     private var recency: [String] = []
 
-    mutating func remember(inbox chats: [Chat]) {
-        inbox = Array(chats.prefix(300))
+    mutating func remember(inbox chats: [Chat], originalNames: [String: String] = [:]) {
+        inbox = chats.prefix(300).map { chat in
+            var stored = chat
+            stored.name = originalNames[chat.id] ?? chat.name
+            stored.destinations = chat.destinations?.map { tab in
+                Destination(id: tab.id, name: originalNames[tab.id] ?? tab.name, network: tab.network)
+            }
+            return stored
+        }
         let valid = Set(inbox.flatMap(\.rooms))
         history = history.filter { valid.contains($0.key) }
         drafts = drafts.filter { valid.contains($0.key) }

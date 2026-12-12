@@ -30,6 +30,11 @@ final class Messenger: ObservableObject {
     @Published var target: String?
     let session = MatrixSession()
     let alerts = ReminderAlerts.shared
+    private let contacts = PhoneContacts()
+    @Published private(set) var contactNames = false
+    @Published private(set) var contactsNote: String?
+    @Published private(set) var updatingContacts = false
+    private var contactsTask: Task<Void, Never>?
     private var reminderScope: String?
     @Published var openedReminder: String?
     @Published var detailShown = false
@@ -171,6 +176,8 @@ final class Messenger: ObservableObject {
     private func connect(_ account: MatrixAccount) {
         self.account = account
         phase = .connected
+        contacts.changed = { [weak self] in self?.updateContacts() }
+        updateContacts()
         Task {
             guard let address = try? account.savedSession().homeserverUrl else { return }
             let supported = await ServerFeatures.supportsScheduling(address)
@@ -192,6 +199,33 @@ final class Messenger: ObservableObject {
             }
         }
         requestRefresh()
+    }
+
+    func refreshPermissions() {
+        if contactNames || contactsNote != nil { contacts.invalidate() }
+    }
+
+    func updateContacts(_ enabled: Bool? = nil) {
+        guard let account else { return }
+        let previous = contactsTask
+        updatingContacts = true
+        contactsTask = Task {
+            await previous?.value
+            guard self.account === account, !Task.isCancelled else { return }
+            contactsNote = nil
+            do { try await contacts.update(enabled) }
+            catch { contactsNote = "Couldn’t load contacts. Check access in Settings." }
+            guard self.account === account, !Task.isCancelled else { return }
+            contacts.apply(account)
+            let state = contacts.record
+            contactNames = state["on"] as? Bool == true
+            if state["denied"] as? Bool == true && enabled != false {
+                contactsNote = "Allow contact access for Mux 3 in Settings to show names."
+            } else if contactNames && state["limited"] as? Bool == true {
+                contactsNote = "Using only the contacts you selected."
+            }
+            updatingContacts = false
+        }
     }
 
     func requestRefresh() {
@@ -242,7 +276,11 @@ final class Messenger: ObservableObject {
             notice = nil
             let present = Set(chats.flatMap(\.rooms))
             drafts = drafts.filter { present.contains($0.key) }
-            remember { $0.remember(inbox: chats) }
+            // the local phone book must never become part of the offline snapshot.
+            let originalNames = Dictionary((inbox.chats + pinned).compactMap { room in
+                room.nameBeforeContacts.map { (room.id, $0) }
+            }, uniquingKeysWith: { first, _ in first })
+            remember { $0.remember(inbox: chats, originalNames: originalNames) }
             syncReminders()
         } catch {
             guard account === self.account, !Task.isCancelled else { return }
@@ -357,6 +395,12 @@ final class Messenger: ObservableObject {
         try? FileManager.default.removeItem(at: URL.cachesDirectory.appending(path: "mux3-media"))
         try? FileManager.default.removeItem(at: AttachmentDraft.staging)
         stop()
+        await contactsTask?.value
+        contactsTask = nil
+        try? await contacts.update(false)
+        contactNames = false
+        updatingContacts = false
+        contactsNote = nil
         openedReminder = nil
         reminderScope = nil
         await alerts.clear()
@@ -378,6 +422,8 @@ final class Messenger: ObservableObject {
     }
 
     func stop() {
+        contacts.changed = nil
+        contactsTask?.cancel()
         startup?.cancel()
         update?.cancel()
         active?.close()

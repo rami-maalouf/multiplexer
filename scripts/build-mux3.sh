@@ -33,6 +33,8 @@ export MUX3_LIB="$root/research/mux3/$platform"
 export CARGO_PROFILE_DEV_DEBUG="${CARGO_PROFILE_DEV_DEBUG:-0}" CARGO_INCREMENTAL="${CARGO_INCREMENTAL:-0}"
 if [[ ! -f "$MUX3_FFI/libmatrix_sdk_ffi.a" ]]; then "$root/scripts/setup-matrix-sdk.sh"; fi
 mkdir -p "$MUX3_LIB"
+# the shipping host compiles these types together. the experiment uses a module boundary.
+{ printf 'import MatrixCore\n'; cat "$sdk/PhoneContacts.swift"; } > "$MUX3_LIB/PhoneContacts.swift"
 cd "$app"
 "$bin/contract" build app.contract --target ios --json --errors-only
 "$bin/exact" build ios --plan --sdk "$platform" --json > "$MUX3_LIB/plan.json"
@@ -94,6 +96,7 @@ plutil -replace CFBundleIconFiles -json '["Mux120.png","Mux180.png"]' Info.plist
 plutil -replace MinimumOSVersion -string 17.0 Info.plist
 plutil -replace NSMicrophoneUsageDescription -string "Record voice messages for your chats." Info.plist
 plutil -replace NSSpeechRecognitionUsageDescription -string "Transcribe a voice message on this device when you choose to." Info.plist
+plutil -replace NSContactsUsageDescription -string "Match your contacts to chats on this iPhone. Your address book stays on this device." Info.plist
 plutil -replace NSCameraUsageDescription -string "Take a photo for a conversation." Info.plist
 if [[ "$platform" == simulator ]]; then
   codesign --force --sign - --preserve-metadata=entitlements . >&2

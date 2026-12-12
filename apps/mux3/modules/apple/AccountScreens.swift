@@ -164,6 +164,14 @@ struct SettingsScreen: View {
                     }
                 }
                 if let account = model.account {
+                    Section {
+                        Toggle("Use names from Contacts", isOn: Binding(
+                            get: { model.contactNames },
+                            set: { model.updateContacts($0) }
+                        )).disabled(model.updatingContacts || model.signingOut)
+                    } footer: {
+                        Text(model.contactsNote ?? "Match phone numbers to chats on this iPhone. Your address book stays on this device.")
+                    }
                     Section("Privacy") {
                         Toggle("Send read receipts", isOn: $receipts)
                         if let security { LabeledContent("Key backup", value: security.rawValue.capitalized) }
@@ -193,7 +201,7 @@ struct SettingsScreen: View {
                 Section {
                     Button(model.isSample ? "Leave sample inbox" : "Sign out", role: .destructive) {
                         confirm = true
-                    }.disabled(model.signingOut)
+                    }.disabled(model.signingOut || model.updatingContacts || restoring)
                     if let notice = model.notice { Text(notice).foregroundStyle(.secondary) }
                 }
             }
