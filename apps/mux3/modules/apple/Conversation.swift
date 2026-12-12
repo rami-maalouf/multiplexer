@@ -16,6 +16,7 @@ final class Conversation: ObservableObject {
     @Published var notice: String?
     @Published var firstUnread: String?
     @Published var jump: String?
+    @Published var highlight: String?
     private var limit = 40
     private var active = false
     private var changes: Task<Void, Never>?
@@ -41,11 +42,27 @@ final class Conversation: ObservableObject {
         messenger.target = nil
         if messenger.isSample {
             lines = messenger.sample?.messages[room] ?? []
-            jump = event
+            if let event { reveal(event) }
             Task { await messenger.change(chat, .read) }
             return
         }
+        if account == nil, let event { reveal(event) }
         resume(event: event)
+    }
+
+    func seek(_ event: String) {
+        if lines.contains(where: { $0.id == event || $0.event == event }) || account == nil {
+            reveal(event)
+        } else { resume(event: event) }
+    }
+
+    private func reveal(_ event: String) {
+        guard let id = lines.first(where: { $0.id == event || $0.event == event })?.id else {
+            notice = "This message is outside the available history."
+            return
+        }
+        highlight = id
+        jump = id
     }
 
     func resume(event: String? = nil) {
@@ -55,15 +72,14 @@ final class Conversation: ObservableObject {
             defer { loading = false; if dirty { requestRefresh() } }
             do {
                 if let event {
-                    _ = try await account.showMessage(roomId: room, eventId: event, limit: 500)
-                    limit = 500
+                    _ = try await account.showMessage(roomId: room, eventId: event, limit: 1000)
                 }
                 let page = try await account.opening(roomId: room, limit: limit, early: false)
                 guard active, !Task.isCancelled else { return }
                 lines = page.messages.map(ChatLine.init)
                 firstUnread = page.firstUnread
                 hasOlder = !page.atStart
-                jump = lines.first { $0.event == event }?.id
+                if let event { reveal(event) }
                 if let saved = try? await account.draft(roomId: room), active, draft == ComposerDraft(),
                    messenger.drafts[room] == nil {
                     draft = ComposerDraft(text: saved.text, quote: saved.reply.map {

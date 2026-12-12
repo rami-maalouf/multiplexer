@@ -7,7 +7,6 @@ struct InboxScreen: View {
     @AppStorage("accent") private var accent = Accent.blue
     @Environment(\.dynamicTypeSize) private var type
     @Environment(\.scenePhase) private var scene
-    @State private var searching = false
     @State private var sheet: InboxSheet?
     @State private var pending: String?
     @State private var deleting: Chat?
@@ -16,7 +15,7 @@ struct InboxScreen: View {
     @State private var batch = false
 
     enum InboxSheet: String, Identifiable {
-        case compose, saved, filters
+        case compose, saved, filters, search
         var id: String { rawValue }
     }
 
@@ -44,18 +43,12 @@ struct InboxScreen: View {
 
     private var inbox: some View {
         let visible = model.visible
-        let showPins = model.box == .inbox && model.filter == .all && model.search.isEmpty && !selecting
+        let showPins = model.box == .inbox && model.filter == .all && !selecting
         let pinned = showPins ? visible.filter(\.pinned) : []
         let rows = showPins ? visible.filter { !$0.pinned } : visible
         return VStack(spacing: 0) {
             header
             if model.phase == .offline { OfflineNotice(model: model) }
-            if searching {
-                HStack {
-                    SearchField(text: $model.search, placeholder: "Search chats")
-                    Button("Cancel") { model.search = ""; searching = false }
-                }.padding(.horizontal, 16).padding(.bottom, 6)
-            }
             if let notice = model.notice { InlineWarning(text: notice, retry: model.requestRefresh) }
             if visible.isEmpty {
                 if model.refreshing && model.chats.isEmpty {
@@ -95,7 +88,7 @@ struct InboxScreen: View {
                 .scrollDismissesKeyboard(.interactively)
                 .refreshable { await model.refresh() }
             }
-            if selecting { selectionBar } else if !searching { bottomBar }
+            if selecting { selectionBar } else { bottomBar }
         }
         .sheet(item: $sheet, onDismiss: {
             if let pending { self.pending = nil; open(pending) }
@@ -103,6 +96,10 @@ struct InboxScreen: View {
             switch item {
             case .filters: FilterSheet(model: model).presentationDetents([.medium, .large])
             case .saved: SavedScreen(model: model) { chat, event in
+                pending = model.path(for: chat, event: event)
+                sheet = nil
+            }
+            case .search: SearchScreen(model: model) { chat, event in
                 pending = model.path(for: chat, event: event)
                 sheet = nil
             }
@@ -175,7 +172,7 @@ struct InboxScreen: View {
                 .padding(.horizontal, 16).background(.thinMaterial, in: Capsule())
             }.buttonStyle(.plain).accessibilityLabel("Choose inbox")
             Spacer(minLength: 0)
-            CircleAction(icon: "magnifyingglass", label: "Search chats") { searching = true }
+            CircleAction(icon: "magnifyingglass", label: "Search chats") { sheet = .search }
         }
         .padding(.horizontal, 20).padding(.vertical, 8)
     }
@@ -204,13 +201,13 @@ struct InboxScreen: View {
 
     private var empty: some View {
         ContentUnavailableView {
-            Label(searching ? "No matching chats" : "No chats here", systemImage: searching ? "magnifyingglass" : "tray")
+            Label("No chats here", systemImage: "tray")
         } description: {
-            Text(searching ? "Try a different name or network." : "New conversations will appear here.")
+            Text("New conversations will appear here.")
         } actions: {
             if model.filter != .all || !model.network.isEmpty || model.box != .inbox {
                 Button("Show all chats") { model.select(.inbox) }
-            } else if !searching && model.phase != .offline {
+            } else if model.phase != .offline {
                 Button("Start a chat") { sheet = .compose }
             }
         }

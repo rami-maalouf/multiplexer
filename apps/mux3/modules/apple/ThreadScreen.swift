@@ -12,7 +12,7 @@ struct ThreadScreen: View {
     @State private var info = false
     @State private var voice = false
     @State private var searching = false
-    @State private var query = ""
+    @State private var match: String?
     @State private var atBottom = true
     @Environment(\.scenePhase) private var scenePhase
     @State private var forward: ChatLine?
@@ -30,14 +30,8 @@ struct ThreadScreen: View {
                     thread.requestRefresh()
                 }
             }
-            if searching {
-                HStack {
-                    SearchField(text: $query, placeholder: "Search loaded messages")
-                    Button("Done") { query = ""; searching = false }
-                }.padding(.horizontal).padding(.vertical, 6)
-            }
             transcript
-            if !searching { composer }
+            composer
         }
         .tint(accent.color)
         .onAppear { thread.start() }
@@ -47,6 +41,19 @@ struct ThreadScreen: View {
         .task(id: thread.draft) {
             do { try await Task.sleep(for: .milliseconds(350)) } catch { return }
             if !thread.loading { thread.persist() }
+        }
+        .sheet(isPresented: $searching, onDismiss: {
+            if let match { self.match = nil; thread.seek(match) }
+        }) {
+            SearchScreen(model: model, thread: thread) { _, event in
+                match = event
+                searching = false
+            }
+        }
+        .task(id: thread.highlight) {
+            guard thread.highlight != nil else { return }
+            do { try await Task.sleep(for: .seconds(2)) } catch { return }
+            withAnimation { thread.highlight = nil }
         }
         .sheet(isPresented: $voice) { VoiceNoteScreen(thread: thread) }
         .sheet(isPresented: $info) { ChatDetailsSheet(thread: thread, model: model) }
@@ -82,7 +89,7 @@ struct ThreadScreen: View {
                     Spacer(minLength: 0)
                 }.contentShape(Rectangle())
             }.buttonStyle(.plain).accessibilityLabel("Chat info, " + thread.chat.name)
-            CircleAction(icon: "magnifyingglass", label: "Search messages") { searching.toggle() }
+            CircleAction(icon: "magnifyingglass", label: "Search messages") { typing = false; searching = true }
         }
         .padding(.horizontal, 14).padding(.vertical, 7)
         .background(.bar)
@@ -90,11 +97,11 @@ struct ThreadScreen: View {
 
     private var transcript: some View {
         let lastOwn = thread.lines.last(where: \.own)?.id
-        let shown = query.isEmpty ? thread.lines : thread.lines.filter { $0.summary.localizedStandardContains(query) }
+        let shown = thread.lines
         return ScrollViewReader { proxy in
             ScrollView {
                 VStack(spacing: 7) {
-                    if thread.hasOlder && query.isEmpty {
+                    if thread.hasOlder {
                         Button(thread.paging ? "Loading…" : "Load earlier messages") { Task { await thread.older() } }
                             .disabled(thread.paging).font(.subheadline).padding(6)
                     }
@@ -110,8 +117,9 @@ struct ThreadScreen: View {
                                 Text("New messages").font(.caption.weight(.medium)).foregroundStyle(accent.color)
                             }
                             bubble(item, showSender: !thread.chat.direct && !item.own && (previous?.sender != item.sender || dateBreak),
-                                   last: item.id == lastOwn, proxy: proxy)
+                                   last: item.id == lastOwn)
                         }
+                        .background(thread.highlight == item.id ? accent.color.opacity(0.19) : .clear, in: RoundedRectangle(cornerRadius: 12))
                         .id(item.id)
                     }
                     Color.clear.frame(height: 1).id("latest")
@@ -131,8 +139,8 @@ struct ThreadScreen: View {
                 if shown.isEmpty {
                     if thread.loading { ProgressView() }
                     else {
-                        ContentUnavailableView(model.phase == .offline ? "No saved messages here" : query.isEmpty ? "No messages yet" : "No matching messages",
-                                               systemImage: query.isEmpty ? "bubble.left" : "magnifyingglass")
+                        ContentUnavailableView(model.phase == .offline ? "No saved messages here" : "No messages yet",
+                                               systemImage: "bubble.left")
                     }
                 }
             }
@@ -145,7 +153,7 @@ struct ThreadScreen: View {
             }
             .onChange(of: thread.jump, initial: true) { _, value in
                 if let value {
-                    DispatchQueue.main.async { proxy.scrollTo(value, anchor: .top); thread.jump = nil }
+                    DispatchQueue.main.async { proxy.scrollTo(value, anchor: thread.highlight == value ? .center : .top); thread.jump = nil }
                 }
             }
             .onChange(of: thread.lines.last?.id) { old, _ in
@@ -162,7 +170,7 @@ struct ThreadScreen: View {
         Task { try? await account.markRead(roomId: thread.room) }
     }
 
-    private func bubble(_ item: ChatLine, showSender: Bool, last: Bool, proxy: ScrollViewProxy) -> some View {
+    private func bubble(_ item: ChatLine, showSender: Bool, last: Bool) -> some View {
         HStack {
             if item.own { Spacer(minLength: type.isAccessibilitySize ? 12 : 54) }
             VStack(alignment: item.own ? .trailing : .leading, spacing: 4) {
@@ -170,9 +178,7 @@ struct ThreadScreen: View {
                 VStack(alignment: .leading, spacing: 6) {
                     if let quote = item.quote {
                         Button {
-                            if let found = thread.lines.first(where: { $0.id == quote.id || $0.event == quote.id }) {
-                                withAnimation { proxy.scrollTo(found.id, anchor: .center) }
-                            } else { thread.notice = "Load earlier messages to see this reply." }
+                            thread.seek(quote.id)
                         } label: {
                             VStack(alignment: .leading, spacing: 2) {
                                 Text(quote.author).bold()

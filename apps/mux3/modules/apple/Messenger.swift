@@ -17,7 +17,6 @@ final class Messenger: ObservableObject {
     @Published var filter = ChatFilter.all
     @Published var box = Mailbox.inbox
     @Published var network = ""
-    @Published var search = ""
     @Published var refreshing = false
     @Published var signingOut = false
     @Published var target: String?
@@ -32,7 +31,7 @@ final class Messenger: ObservableObject {
     weak var active: Conversation?
     var isSample: Bool { phase == .sample }
     var visible: [Chat] {
-        chats.filter { $0.matches(filter, box: box, network: network, query: search) }
+        chats.filter { $0.matches(filter, box: box, network: network, query: "") }
     }
 
     func start() {
@@ -162,7 +161,6 @@ final class Messenger: ObservableObject {
         box = list
         filter = .all
         network = ""
-        search = ""
     }
 
     // keep server identifiers and private room names out of the route and host logs.
