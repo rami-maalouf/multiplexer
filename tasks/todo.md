@@ -2,6 +2,8 @@
 
 ## iPhone build 11 (2026-12-11)
 
+- [x] Send only the approved conversation position diary and [record the receipt](../docs/exact-feedback/README.md#sent-to-the-exact-team).
+
 - [x] Reproduce the delayed scroll with synthetic messages in the iPhone simulator. Three seconds after cached message 39 appeared, the live unread marker centered message 21.
 - [x] Keep message 39 pinned on refresh. Verify a manual scroll against a no-divider control, a short unread range, and a dark-mode cold open at 21 followed by a cached reopen at 39. No real account was used.
 - [x] Pass 78 app tests, 36 script checks and 16 native tests. Light and dark mode checks found no issues and 18 screens fit at the largest text size.

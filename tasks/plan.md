@@ -8,7 +8,7 @@ Mux (formerly Multiplexer) combines many chat networks into one inbox on a serve
 position a chat at its unread divider. A delayed live answer can still add the
 divider without moving a cached conversation, including during manual reading.
 Explicit search navigation takes priority. [Build 11](todo.md#iphone-build-11-2026-12-11)
-shipped from `61c8e7e` on the [main AppDrop](https://appdrop.app/d/nb2nfrv68c) as revision 9.
+shipped from `61c8e7e` on the [main AppDrop](https://appdrop.app/d/nb2nfrv68c) as revision 9. The [feedback log](../docs/exact-feedback/README.md#sent-to-the-exact-team) records the approved scroll diary submission.
 
 **iPhone build 10 (2026-12-11).** The [main AppDrop](https://appdrop.app/d/nb2nfrv68c)
 served revision 8 with recipient signing. The returning-session and chat cache
