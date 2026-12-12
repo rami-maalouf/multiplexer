@@ -64,7 +64,7 @@ struct FilterSheet: View {
                     }
                 }
                 Section("Networks") {
-                    ForEach(Set(model.chats.map(\.network)).sorted(), id: \.self) { name in
+                    ForEach(Set(model.chats.flatMap(\.networks)).sorted(), id: \.self) { name in
                         Button {
                             model.select(.inbox)
                             model.network = name
@@ -75,7 +75,7 @@ struct FilterSheet: View {
                                 Text(name.capitalized)
                                 Spacer()
                                 if model.network == name { Image(systemName: "checkmark") }
-                                Text(String(model.chats.filter { $0.box == .inbox && $0.network == name }.count))
+                                Text(String(model.chats.filter { $0.box == .inbox && $0.networks.contains(name) }.count))
                                     .foregroundStyle(.secondary)
                             }
                         }
@@ -101,7 +101,7 @@ struct SavedScreen: View {
     var body: some View {
         NavigationStack {
             List(model.saved) { item in
-                let chat = model.chats.first { $0.room == item.room }
+                let chat = model.chat(for: item.room)
                 Button { if let chat { open(chat, item.line.event) } } label: {
                     VStack(alignment: .leading, spacing: 6) {
                         Text(chat?.name ?? item.line.sender).font(.headline)
@@ -131,6 +131,7 @@ struct SavedScreen: View {
 
 struct NewChat: View {
     @ObservedObject var model: Messenger
+    var forwarding = false
     var open: (Chat) -> Void
     @Environment(\.dismiss) private var dismiss
     @State private var query = ""
@@ -142,7 +143,7 @@ struct NewChat: View {
     var body: some View {
         NavigationStack {
             List {
-                if !model.isSample {
+                if !model.isSample && !forwarding {
                     Section("New conversation") {
                         if accounts.contains(where: { $0.id != "matrix" }) {
                             Picker("Account", selection: $network) {
@@ -158,23 +159,23 @@ struct NewChat: View {
                     }
                 }
                 Section("Recent") {
-                    ForEach(model.chats.filter { query.isEmpty || $0.name.localizedStandardContains(query) }) { chat in
+                    ForEach(model.chats.flatMap(\.expanded).filter { query.isEmpty || $0.name.localizedStandardContains(query) || $0.destination.localizedStandardContains(query) }, id: \.room) { chat in
                         Button { open(chat) } label: {
                             HStack(spacing: 12) {
                                 Avatar(chat: chat, size: 42, account: model.account)
-                                Text(chat.name)
+                                Text(chat.destinations == nil ? chat.name : chat.name + " · " + chat.destination)
                             }
                         }.buttonStyle(.plain)
                     }
                 }
             }
-            .navigationTitle("New chat").navigationBarTitleDisplayMode(.inline)
+            .navigationTitle(forwarding ? "Forward to" : "New chat").navigationBarTitleDisplayMode(.inline)
             .toolbar { Button("Cancel") { dismiss() }.disabled(busy) }
             .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always),
-                        prompt: model.isSample ? "Search contacts" : "Name or full user ID")
+                        prompt: model.isSample || forwarding ? "Search chats" : "Name or full user ID")
             .textInputAutocapitalization(.never).autocorrectionDisabled()
             .interactiveDismissDisabled(busy)
-            .task { accounts = (try? await model.account?.conversationAccounts().items) ?? [] }
+            .task { if !forwarding { accounts = (try? await model.account?.conversationAccounts().items) ?? [] } }
             .confirmationDialog("Start a chat with \(query)?", isPresented: $confirm, titleVisibility: .visible) {
                 Button("Start chat") { Task { await start() } }
             }

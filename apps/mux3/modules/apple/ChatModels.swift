@@ -10,6 +10,12 @@ enum Mailbox: String, CaseIterable, Identifiable, Codable {
     var id: String { rawValue }
 }
 
+struct Destination: Identifiable, Equatable, Codable {
+    var id: String
+    var name: String
+    var network: String
+}
+
 struct Chat: Identifiable, Equatable, Codable {
     let id: String
     var name: String
@@ -26,7 +32,21 @@ struct Chat: Identifiable, Equatable, Codable {
     var avatarKey = ""
     var opens: String? = nil
     var reminder: Date?
-    var mergedRooms: [String]?
+    var destinations: [Destination]?
+    var mergedRooms: [String]? { destinations?.map(\.id) }
+    var rooms: [String] { mergedRooms ?? [room] }
+    var networks: [String] { destinations?.map(\.network) ?? [network] }
+    var destination: String { destinations?.first(where: { $0.id == room })?.name ?? name }
+
+    func opening(_ id: String) -> Chat {
+        guard let selected = destinations?.first(where: { $0.id == id }) else { return self }
+        var copy = self
+        copy.opens = selected.id
+        copy.network = selected.network
+        return copy
+    }
+
+    var expanded: [Chat] { rooms.map(opening) }
     var unread: Bool { count > 0 || marked }
     var room: String { opens ?? id }
     var initials: String {
@@ -34,7 +54,7 @@ struct Chat: Identifiable, Equatable, Codable {
     }
 
     func matches(_ filter: ChatFilter, box: Mailbox, network: String, query: String) -> Bool {
-        guard self.box == box, network.isEmpty || self.network == network else { return false }
+        guard self.box == box, network.isEmpty || networks.contains(network) else { return false }
         let text = query.trimmingCharacters(in: .whitespacesAndNewlines)
         guard text.isEmpty || [name, preview, self.network].contains(where: { $0.localizedStandardContains(text) }) else { return false }
         switch filter {

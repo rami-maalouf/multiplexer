@@ -25,7 +25,7 @@ struct VoiceNoteScreen: View {
                     Image(systemName: "waveform").font(.system(size: 54))
                         .foregroundStyle(recorder == nil ? Color.accentColor : .red)
                         .accessibilityHidden(true)
-                    Text(thread.chat.name).font(.title2.bold()).multilineTextAlignment(.center)
+                    Text(thread.chat.destination).font(.title2.bold()).multilineTextAlignment(.center)
                     if let quote = thread.draft.quote {
                         Label(quote.text, systemImage: "arrowshape.turn.up.left").lineLimit(2).foregroundStyle(.secondary)
                     }

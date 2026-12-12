@@ -10,7 +10,7 @@ struct SendLaterScreen: View {
     var body: some View {
         NavigationStack {
             Form {
-                Section(thread.chat.name) {
+                Section(thread.chat.destination) {
                     if let quote = thread.draft.quote {
                         Label(quote.text, systemImage: "arrowshape.turn.up.left").lineLimit(2).foregroundStyle(.secondary)
                     }
@@ -78,7 +78,7 @@ struct ScheduledScreen: View {
                 ForEach(pending, id: \.id) { message in
                     let date = Date(timeIntervalSince1970: Double(message.sendAt) / 1000)
                     VStack(alignment: .leading, spacing: 6) {
-                        Text(model.chats.first { $0.room == message.roomId }?.name ?? "Conversation").font(.headline)
+                        Text(model.chat(for: message.roomId)?.destination ?? "Conversation").font(.headline)
                         Text(message.body)
                         Text(date.formatted()).font(.footnote).foregroundStyle(.secondary)
                         HStack {

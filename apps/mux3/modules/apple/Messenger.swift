@@ -27,6 +27,7 @@ final class Messenger: ObservableObject {
     let session = MatrixSession()
     private(set) var account: MatrixAccount?
     var sample: SampleInbox?
+    var sampleMerges: [String: [Chat]] = [:]
     @Published var drafts: [String: ComposerDraft] = [:]
     private var routes: [String: Chat] = [:]
     private var startup: Task<Void, Never>?
@@ -174,7 +175,15 @@ final class Messenger: ObservableObject {
             let visible = inbox.chats.filter { $0.list != nil }
             let pinned = inbox.pinned.filter { $0.isInInbox }
             let ids = Set(pinned.map(\.id))
-            chats = (pinned + visible.filter { !ids.contains($0.id) }).map(Chat.init)
+            let names = Dictionary(inbox.chats.map { ($0.id, $0.name) }, uniquingKeysWith: { first, _ in first })
+            chats = (pinned + visible.filter { !ids.contains($0.id) }).map { summary in
+                var chat = Chat(summary)
+                if let destinations = chat.destinations {
+                    chat.destinations = destinations.map { Destination(id: $0.id, name: names[$0.id] ?? $0.name, network: $0.network) }
+                    chat = chat.opening(chat.room)
+                }
+                return chat
+            }
             if case .label = customList { try? await loadLabels() }
             notice = nil
             do { try await cache?.save(inbox: chats) }
@@ -195,9 +204,19 @@ final class Messenger: ObservableObject {
     // keep server identifiers and private room names out of the route and host logs.
     func path(for chat: Chat, event: String? = nil) -> String {
         let token = UUID().uuidString
-        routes = [token: chat]
+        var destination = chat
+        if let merged = self.chat(for: chat.room), chat.destinations == nil { destination = merged }
+        if !network.isEmpty, event == nil, destination.network != network,
+           let tab = destination.destinations?.first(where: { $0.network == network }) {
+            destination = destination.opening(tab.id)
+        }
+        routes = [token: destination]
         target = event
         return "/chat/" + token
+    }
+
+    func chat(for room: String) -> Chat? {
+        chats.first { $0.rooms.contains(room) }?.opening(room)
     }
 
     func resolve(_ token: String) -> Chat? { routes[token] }
@@ -206,7 +225,9 @@ final class Messenger: ObservableObject {
         guard phase != .offline else { return }
         if let account {
             do {
-                try await account.change(roomId: chat.id, action)
+                let rooms = await account.roomsOf(chat.id)
+                if rooms.count == 1 { try await account.change(roomId: rooms[0], action) }
+                else { try await account.change(roomIds: rooms, action) }
                 requestRefresh()
             } catch {
                 notice = "Couldn’t update the chat. Try again."
@@ -270,6 +291,7 @@ final class Messenger: ObservableObject {
         labels = []
         drafts = [:]
         sample = nil
+        sampleMerges = [:]
         saved = []
         chats = []
         target = nil

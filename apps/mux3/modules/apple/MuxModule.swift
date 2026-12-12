@@ -21,16 +21,16 @@ final class MuxModule: ExactModule {
 
 final class MuxScreen: ExactNativeInstance {
     private let container: ScreenContainer
-    private let conversation: Conversation?
+    private let conversation: ThreadRoute?
     override var view: ExactNativeView { container }
 
     init(_ name: String, model: Messenger, props: [String: String], events: ExactNativeEvents) {
         let back = { events.change("back") }
         let root: AnyView
         if name == "mux-thread", let chat = model.resolve(props["room"] ?? "") {
-            let thread = Conversation(model, chat)
-            conversation = thread
-            root = AnyView(ThreadScreen(thread: thread, model: model, back: back))
+            let route = ThreadRoute(model: model, chat: chat)
+            conversation = route
+            root = AnyView(RoutedThread(route: route, back: back))
         } else if name == "mux-settings" {
             conversation = nil
             root = AnyView(SettingsScreen(model: model, back: back))
@@ -47,7 +47,7 @@ final class MuxScreen: ExactNativeInstance {
     }
 
     override func destroy() {
-        conversation?.close()
+        conversation?.thread.close()
         container.detach()
     }
 }

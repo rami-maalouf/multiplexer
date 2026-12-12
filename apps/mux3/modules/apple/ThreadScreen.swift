@@ -10,6 +10,7 @@ struct ThreadScreen: View {
     @ObservedObject var thread: Conversation
     @ObservedObject var model: Messenger
     var back: () -> Void
+    var switchRoom: (String) -> Void
     @AppStorage("accent") private var accent = Accent.blue
     @AppStorage("receipts") private var receipts = false
     @FocusState private var typing: Bool
@@ -29,6 +30,10 @@ struct ThreadScreen: View {
     var body: some View {
         VStack(spacing: 0) {
             header
+            if let choices = thread.chat.destinations {
+                DestinationTabs(choices: choices, room: thread.room, switchRoom: switchRoom)
+                    .disabled(thread.sending || thread.editing != nil)
+            }
             if model.phase == .offline { OfflineNotice(model: model) }
             if let notice = thread.notice {
                 InlineWarning(text: notice) {
@@ -79,9 +84,9 @@ struct ThreadScreen: View {
         .sheet(isPresented: $voice) { VoiceNoteScreen(thread: thread) }
         .sheet(isPresented: $info) { ChatDetailsSheet(thread: thread, model: model) }
         .sheet(item: $forward) { line in
-            NewChat(model: model) { chat in selected = line; pendingForward = chat; forward = nil }
+            NewChat(model: model, forwarding: true) { chat in selected = line; pendingForward = chat; forward = nil }
         }
-        .confirmationDialog("Forward to \(pendingForward?.name ?? "chat")?", isPresented: Binding(
+        .confirmationDialog("Forward to \(pendingForward?.destination ?? "chat")?", isPresented: Binding(
             get: { pendingForward != nil }, set: { if !$0 { pendingForward = nil } }), titleVisibility: .visible,
             presenting: pendingForward) { chat in
                 Button("Forward") {
@@ -335,7 +340,7 @@ struct ChatDetailsSheet: View {
     @State private var members: [ChatMember] = []
     @State private var details: ChatInfo?
     var body: some View {
-        let chat = model.chats.first { $0.id == thread.chat.id } ?? thread.chat
+        let chat = model.chat(for: thread.room) ?? thread.chat
         NavigationStack {
             List {
                 VStack(spacing: 12) {

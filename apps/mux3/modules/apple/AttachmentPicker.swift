@@ -109,7 +109,7 @@ struct AttachmentPreview: View {
                     if failed { Text("Couldn’t send. Check your connection and try again.").foregroundStyle(.red) }
                 }.padding()
             }
-            .navigationTitle("Send to " + thread.chat.name).navigationBarTitleDisplayMode(.inline)
+            .navigationTitle("Send to " + thread.chat.destination).navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() }.disabled(thread.sending) }
                 ToolbarItem(placement: .confirmationAction) {

@@ -91,7 +91,7 @@ struct SearchScreen: View {
                     if !matches.isEmpty {
                         Section("Messages") {
                             ForEach(matches) { result in
-                                Button { open(result.chat, result.event) } label: {
+                                Button { open(model.chat(for: result.chat.room) ?? result.chat, result.event) } label: {
                                     VStack(alignment: .leading, spacing: 5) {
                                         HStack {
                                             Text(thread == nil ? result.chat.name : result.author).font(.headline).lineLimit(1)
@@ -143,8 +143,8 @@ struct SearchScreen: View {
 
     private func run(_ request: SearchQuery) async {
         failed = false
-        let rooms = thread.map { [$0.chat] } ?? model.chats
-        chats = thread == nil && request.kind == nil ? Array(rooms.filter { chat in
+        let rooms = thread.map { [$0.chat] } ?? model.chats.flatMap(\.expanded)
+        chats = thread == nil && request.kind == nil ? Array(model.chats.filter { chat in
             request.words.isEmpty || [chat.name, chat.network, chat.preview].contains { $0.localizedStandardContains(request.words) }
         }.prefix(40)) : []
         matches = []

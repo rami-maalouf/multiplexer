@@ -15,7 +15,7 @@ struct InboxScreen: View {
     @State private var batch = false
 
     enum InboxSheet: String, Identifiable {
-        case compose, saved, filters, search, labels, scheduled
+        case compose, saved, filters, search, labels, scheduled, merge
         var id: String { rawValue }
     }
 
@@ -94,6 +94,12 @@ struct InboxScreen: View {
             if let pending { self.pending = nil; open(pending) }
         }) { item in
             switch item {
+            case .merge:
+                MergeScreen(model: model, chats: chosen) {
+                    selecting = false
+                    selection = []
+                    sheet = nil
+                }
             case .scheduled: ScheduledScreen(model: model)
             case .labels:
                 NavigationStack {
@@ -127,6 +133,9 @@ struct InboxScreen: View {
                 Button("Done") { selecting = false; selection = [] }
                 Spacer()
                 Text("\(selection.count) selected").font(.headline)
+                Spacer()
+                Button("Merge") { sheet = .merge }
+                    .disabled(selection.count < 2 || chosen.contains { $0.destinations != nil })
             } else {
                 Menu {
                     Button("Choose inbox", systemImage: "tray.2") { sheet = .filters }
@@ -186,6 +195,8 @@ struct InboxScreen: View {
         .padding(.horizontal, 20).padding(.vertical, 8)
     }
 
+    private var chosen: [Chat] { model.chats.filter { selection.contains($0.id) } }
+
     private var selectionBar: some View {
         HStack {
             Button("Labels", systemImage: "tag") { sheet = .labels }.labelStyle(.iconOnly)
@@ -200,7 +211,7 @@ struct InboxScreen: View {
     }
 
     private func apply(_ action: MatrixAccount.ChatChange) {
-        let chosen = model.chats.filter { selection.contains($0.id) }
+        let chosen = self.chosen
         batch = true
         Task {
             for chat in chosen { await model.change(chat, action) }
@@ -238,6 +249,10 @@ struct InboxScreen: View {
                 VStack(alignment: .leading, spacing: 4) {
                     HStack(spacing: 5) {
                         Text(chat.name).font(.headline).lineLimit(1)
+                        if chat.destinations != nil {
+                            Image(systemName: "square.stack.fill").font(.caption2).foregroundStyle(.secondary)
+                                .accessibilityLabel("Merged chats")
+                        }
                         if let date = chat.reminder {
                             Image(systemName: "clock.fill").font(.caption).foregroundStyle(date <= .now ? Color.orange : .secondary)
                                 .accessibilityLabel("Reminder " + date.formatted())
@@ -254,7 +269,7 @@ struct InboxScreen: View {
                         Text(reminder.formatted()).font(.caption).foregroundStyle(reminder <= .now ? Color.orange : .secondary)
                     }
                     HStack(alignment: .top) {
-                        if let draft = model.drafts[chat.room], draft.canSend {
+                        if let draft = chat.rooms.compactMap({ model.drafts[$0] }).first(where: \.canSend) {
                             (Text("Draft: ").foregroundColor(.red) + Text(draft.text)).lineLimit(2)
                         } else {
                             Text((chat.own ? "You: " : "") + chat.preview).lineLimit(2)
@@ -278,6 +293,9 @@ struct InboxScreen: View {
     @ViewBuilder private func actions(_ chat: Chat) -> some View {
         Button(chat.pinned ? "Unpin" : "Pin", systemImage: chat.pinned ? "pin.slash" : "pin") {
             Task { await model.change(chat, chat.pinned ? .unpin : .pin) }
+        }
+        if chat.destinations != nil {
+            Button("Separate chats", systemImage: "rectangle.split.2x1") { Task { await model.unmerge(chat) } }
         }
         mark(chat)
         mute(chat)

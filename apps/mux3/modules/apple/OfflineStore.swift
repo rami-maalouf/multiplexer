@@ -11,14 +11,14 @@ struct RecentChats: Codable, Equatable {
 
     mutating func remember(inbox chats: [Chat]) {
         inbox = Array(chats.prefix(300))
-        let valid = Set(inbox.map(\.room))
+        let valid = Set(inbox.flatMap(\.rooms))
         history = history.filter { valid.contains($0.key) }
         drafts = drafts.filter { valid.contains($0.key) }
         recency.removeAll { !valid.contains($0) }
     }
 
     mutating func remember(room: String, lines: [ChatLine], draft: ComposerDraft) {
-        guard inbox.contains(where: { $0.room == room }) else { return }
+        guard inbox.contains(where: { $0.rooms.contains(room) }) else { return }
         history[room] = Array(lines.suffix(60))
         drafts[room] = draft == ComposerDraft() ? nil : draft
         recency.removeAll { $0 == room }

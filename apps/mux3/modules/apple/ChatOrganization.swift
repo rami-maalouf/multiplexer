@@ -45,7 +45,7 @@ extension Messenger {
     func remind(_ chat: Chat, at date: Date?) async throws {
         if let account {
             if let date { try await account.setReminder(roomId: chat.room, at: date) }
-            else { try await account.clearReminder(roomId: chat.room) }
+            else { for room in chat.rooms { try await account.clearReminder(roomId: room) } }
             requestRefresh()
         }
         if let i = chats.firstIndex(where: { $0.id == chat.id }) { chats[i].reminder = date }
@@ -61,7 +61,6 @@ struct ManageLabels: View {
     @State private var naming = false
     @State private var busy = false
     @State private var issue: String?
-    @Environment(\.dismiss) private var dismiss
 
     var body: some View {
         List {

@@ -62,7 +62,7 @@ extension Chat {
                   box: room.isArchived ? .archive : room.isLowPriority ? .low : .inbox,
                   avatarKey: room.avatarName, opens: room.opens,
                   reminder: room.reminderAt.map { Date(timeIntervalSince1970: Double($0) / 1000) },
-                  mergedRooms: room.mergeRooms.isEmpty ? nil : room.mergeRooms.map(\.id))
+                  destinations: room.mergeRooms.isEmpty ? nil : room.mergeRooms.map { Destination(id: $0.id, name: $0.network.capitalized, network: $0.network) })
     }
 }
 
