@@ -305,6 +305,8 @@ it must keep `!/.exact/diary/`.
 
 ## Sent to the Exact team
 
+Build 14 packaging, 2026-12-12. Receipt `12447116-947b-4a9d-931b-14a705e3dc8d` covers only the [approved diary](../../apps/multiplexer/.exact/diary/sent/2026-12-12-scroll-preview.md), with no command logs or attachments.
+
 Scroll return and Exact 3 migration, 2026-12-12. Receipt `c27fe9e3-01af-4a50-83ca-c3895b044494` covers only the [approved diary](../../apps/multiplexer/.exact/diary/sent/2026-12-12-scroll-return-and-exact3.md), with no command logs or attachments.
 
 Sent symbol size, 2026-12-12. Receipt `52205d5c-6016-49b4-9237-b682dc6c7132` covers one [approved diary](../../apps/multiplexer/.exact/diary/sent/2026-12-12-sent-symbol-size.md), zero command logs and zero attachments.

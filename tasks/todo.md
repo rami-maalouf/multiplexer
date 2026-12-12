@@ -5,6 +5,7 @@
 - [x] Publish main at `d9fdd44` with the validated Apple host tree. All 162 tracked app inputs outside the feedback directory matched the simulator verification checkout. The release checkout passed 80 app tests and 36 script tests.
 - [x] Run the archive suite on build 14. All 13 applicable tests passed. The separate distribution export check does not apply to the recipient-signed preview.
 - [x] Confirm the original [shared AppDrop](https://appdrop.app/d/nb2nfrv68c) updated from build 13, revision 11 to build 14, revision 12 with recipient signing. The phone was untouched. R03 still needs physical confirmation.
+- [x] Send only the approved build 14 packaging diary and verify the [receipt](../docs/exact-feedback/README.md#sent-to-the-exact-team).
 
 ## Scroll return and Exact 3 (2026-12-12)
 
