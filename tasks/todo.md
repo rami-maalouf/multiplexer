@@ -2,6 +2,7 @@
 
 ## Scroll return and Exact 3 (2026-12-12)
 
+- [x] Send only the approved diary and record the [receipt](../docs/exact-feedback/README.md#sent-to-the-exact-team). All other pending feedback stayed local.
 - [x] Read only the approved scroll log on the paired iPhone. A stationary drag at an interior offset had scrolling enabled and no correction, animation or pin. The eight detailed samples were already exhausted. This does not identify the recognizer or establish that every reported freeze shares a cause.
 - [x] Compare the same 180 synthetic rooms, 40 messages and 12 networks on iOS 27.2. Interrupt Search, list scrolling, sideways swipes and holds with Settings at three timings. All 12 baseline returns and all 12 modified returns could scroll. The changed Search control avoided the active window flex pan seen on interruption. Filter's native menu still owns gestures while open. It dismissed, filtered and allowed the next scroll. Checked search, close, selected filter and chat navigation visually.
 - [x] Interrupt five sheet drags, then repeat twice with the modal observer. The network rows moved on the next swipe. Also drove chat, back, inbox and sheet through six further switches in one process. The observer now records sheet drags separately. A temporary window recognizer deliberately blocked a ninth swipe after eight successful drags. The first row stayed at 7, the log named the recognizer and found none active after dispatch. The next unblocked swipe reached 13. No injected recognizer or synthetic account is in the app.
