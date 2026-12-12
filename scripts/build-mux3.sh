@@ -61,6 +61,18 @@ trap 'rm -rf "$stage"' EXIT
 cp -R "$source_app" "$stage/Mux.app"
 cd "$stage/Mux.app"
 assets="$root/apps/multiplexer/assets"
+bun -e '
+  const { emojiGroups } = await import(process.argv[1])
+  const groups = emojiGroups.map(([id, name, list]) => ({
+    id, name,
+    entries: list.trim().split("\n").map(row => {
+      const [id, name, words = ""] = row.split("\t")
+      if (!id || !name) throw Error("invalid reaction data")
+      return { id, name, keywords: (name + " " + words).toLowerCase() }
+    })
+  }))
+  await Bun.write("Reactions.json", JSON.stringify(groups))
+' "$root/apps/multiplexer/emoji.ts"
 for file in "$assets"/networks/*.svg; do
   name="$(basename "$file" .svg)"
   if [[ "$name" == discord ]]; then

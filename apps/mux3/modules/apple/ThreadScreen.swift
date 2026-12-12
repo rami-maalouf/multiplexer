@@ -18,6 +18,8 @@ struct ThreadScreen: View {
     @State private var info = false
     @State private var voice = false
     @State private var searching = false
+    @State private var scheduling = false
+    @State private var reacting: ChatLine?
     @State private var match: String?
     @State private var atBottom = true
     @State private var viewportHeight: CGFloat = 0
@@ -88,6 +90,10 @@ struct ThreadScreen: View {
             do { try await Task.sleep(for: .seconds(2)) } catch { return }
             withAnimation { thread.highlight = nil }
         }
+        .sheet(item: $reacting) { item in
+            ReactionPicker { key in Task { await thread.react(item, key: key) } }
+        }
+        .sheet(isPresented: $scheduling) { SendLaterScreen(thread: thread) }
         .sheet(isPresented: $voice) { VoiceNoteScreen(thread: thread) }
         .sheet(isPresented: $info) { ChatDetailsSheet(thread: thread, model: model) }
         .sheet(item: $forward) { line in
@@ -207,7 +213,7 @@ struct ThreadScreen: View {
     private func markRead() {
         guard receipts, atBottom, UIApplication.shared.applicationState == .active,
               let account = model.account, model.active === thread, !thread.loading, !thread.paging,
-              !info, !searching, !voice, forward == nil, thread.highlight == nil,
+              !info, !searching, !voice, !scheduling, reacting == nil, forward == nil, thread.highlight == nil,
               let last = thread.lines.last, reported != last.id else { return }
         reported = last.id
         Task {
@@ -240,14 +246,14 @@ struct ThreadScreen: View {
                             ProgressView(value: progress).tint(item.own ? Color.white : accent.color).frame(maxWidth: 185)
                         }
                     }
-                    if !item.text.isEmpty { Text(item.text).fixedSize(horizontal: false, vertical: true) }
+                    if !item.text.isEmpty { MessageText(text: item.text, own: item.own) }
                     if item.text.isEmpty && item.attachment == nil { Text(item.deleted == true ? "Message deleted" : "Message unavailable").italic() }
                 }
                 .foregroundStyle(item.own ? Color.white : .primary)
                 .padding(.horizontal, 14).padding(.vertical, 9)
                 .background(item.own ? accent.bubble : Color(uiColor: .secondarySystemFill), in: RoundedRectangle(cornerRadius: 20))
                 .contextMenu { if model.phase != .offline && item.deleted != true { menu(item) } }
-                .accessibilityAction(named: "Reply") { quote(item) }
+                .modifier(ReplyGesture(enabled: model.phase != .offline && item.deleted != true && !thread.sending) { quote(item) })
                 if !item.reactions.isEmpty {
                     HStack(spacing: 4) {
                         ForEach(item.reactions) { reaction in
@@ -285,6 +291,7 @@ struct ThreadScreen: View {
                      ("Laugh", "face.smiling", "\u{1F602}"), ("Celebrate", "party.popper", "\u{1F389}")], id: \.0) { name, icon, key in
                 Button(name, systemImage: icon) { Task { await thread.react(item, key: key) } }
             }
+            Button("More reactions", systemImage: "plus.circle") { reacting = item }
         }
         let bookmark = SavedLine(room: thread.room, line: item)
         let saved = model.saved.contains { $0.id == bookmark.id }
@@ -342,6 +349,11 @@ struct ThreadScreen: View {
                         Button { Task { await thread.send() } } label: {
                             Image(systemName: thread.editing == nil ? "arrow.up.circle.fill" : "checkmark.circle.fill")
                                 .font(.system(size: 34, weight: .medium)).frame(width: 44, height: 44)
+                        }
+                        .contextMenu {
+                            if thread.canSchedule && thread.editing == nil && thread.draft.canSend {
+                                Button("Send later", systemImage: "clock") { typing = false; scheduling = true }
+                            }
                         }
                         .disabled(!thread.draft.canSend || thread.sending || model.phase == .offline).accessibilityLabel("Send")
                     }

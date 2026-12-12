@@ -97,7 +97,7 @@ struct ScheduledScreen: View {
                 if busy { ProgressView() }
                 else if pending.isEmpty && !failed {
                     ContentUnavailableView("No scheduled messages", systemImage: "clock",
-                        description: Text("In a supported chat, write a message and use Attach to send it later."))
+                        description: Text("In a supported chat, write a message and hold Send to pick a time."))
                 }
             }
             .disabled(busy)
