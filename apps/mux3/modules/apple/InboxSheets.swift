@@ -4,6 +4,7 @@ import MatrixCore
 struct FilterSheet: View {
     @ObservedObject var model: Messenger
     @Environment(\.dismiss) private var dismiss
+    @State private var labelsFailed = false
 
     var body: some View {
         NavigationStack {
@@ -17,9 +18,48 @@ struct FilterSheet: View {
                             HStack {
                                 Label(box.rawValue, systemImage: box == .inbox ? "tray" : box == .low ? "arrow.down.circle" : "archivebox")
                                 Spacer()
-                                if model.network.isEmpty && model.box == box { Image(systemName: "checkmark") }
+                                if model.network.isEmpty && model.customList == nil && model.box == box { Image(systemName: "checkmark") }
                                 Text(String(model.chats.filter { $0.box == box }.count)).foregroundStyle(.secondary)
                             }
+                        }
+                    }
+                }
+                Section {
+                    Button {
+                        model.select(.inbox, custom: .reminders)
+                        dismiss()
+                    } label: {
+                        HStack {
+                            Label("Reminders", systemImage: "clock")
+                            Spacer()
+                            if model.customList == .reminders { Image(systemName: "checkmark") }
+                            Text(String(model.chats.filter { $0.reminder != nil }.count)).foregroundStyle(.secondary)
+                        }
+                    }
+                    if model.account != nil {
+                        NavigationLink { RequestList(model: model) } label: {
+                            Label("Requests", systemImage: "envelope.open")
+                        }
+                    }
+                }
+                if model.phase != .offline {
+                    Section("Labels") {
+                        ForEach(model.labels) { label in
+                            Button {
+                                model.select(.inbox, custom: .label(label.id))
+                                dismiss()
+                            } label: {
+                                HStack {
+                                    Label(label.name, systemImage: "tag")
+                                    Spacer()
+                                    if model.customList == .label(label.id) { Image(systemName: "checkmark") }
+                                    Text(String(model.chats.filter(label.includes).count)).foregroundStyle(.secondary)
+                                }
+                            }
+                        }
+                        if labelsFailed { Text("Couldn’t load labels.").foregroundStyle(.secondary) }
+                        NavigationLink { ManageLabels(model: model) } label: {
+                            Label("Manage labels", systemImage: "tag.circle")
                         }
                     }
                 }
@@ -43,6 +83,10 @@ struct FilterSheet: View {
                 }
             }
             .buttonStyle(.plain)
+            .task {
+                do { try await model.loadLabels(); labelsFailed = false }
+                catch { labelsFailed = true }
+            }
             .navigationTitle("Inboxes").navigationBarTitleDisplayMode(.inline)
             .toolbar { Button("Done") { dismiss() } }
         }

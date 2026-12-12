@@ -25,6 +25,8 @@ struct Chat: Identifiable, Equatable, Codable {
     var box: Mailbox = .inbox
     var avatarKey = ""
     var opens: String? = nil
+    var reminder: Date?
+    var mergedRooms: [String]?
     var unread: Bool { count > 0 || marked }
     var room: String { opens ?? id }
     var initials: String {
@@ -43,6 +45,21 @@ struct Chat: Identifiable, Equatable, Codable {
         case .groups: return !direct
         }
     }
+}
+
+struct InboxLabel: Identifiable, Equatable {
+    let id: String
+    var name: String
+    var members: Set<String>
+
+    func includes(_ chat: Chat) -> Bool {
+        members.contains(chat.id) || !members.isDisjoint(with: chat.mergedRooms ?? [])
+    }
+}
+
+enum CustomList: Equatable {
+    case label(String)
+    case reminders
 }
 
 struct Quote: Equatable, Codable {

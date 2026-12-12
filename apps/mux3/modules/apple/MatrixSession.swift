@@ -60,7 +60,9 @@ extension Chat {
                   own: room.lastIsOwn, count: room.unreadCount, marked: room.isMarkedUnread,
                   muted: room.isMuted, pinned: room.isPinned, direct: room.isOneToOne,
                   box: room.isArchived ? .archive : room.isLowPriority ? .low : .inbox,
-                  avatarKey: room.avatarName, opens: room.opens)
+                  avatarKey: room.avatarName, opens: room.opens,
+                  reminder: room.reminderAt.map { Date(timeIntervalSince1970: Double($0) / 1000) },
+                  mergedRooms: room.mergeRooms.isEmpty ? nil : room.mergeRooms.map(\.id))
     }
 }
 

@@ -81,7 +81,7 @@ struct ThreadScreen: View {
                 HStack(spacing: 10) {
                     Avatar(chat: thread.chat, size: 40, account: model.account)
                     VStack(alignment: .leading, spacing: 2) {
-                        Text(thread.chat.name).font(.headline).lineLimit(1)
+                        Text(model.chats.first { $0.id == thread.chat.id }?.name ?? thread.chat.name).font(.headline).lineLimit(1)
                         if !type.isAccessibilitySize {
                             Text(thread.chat.network.capitalized).foregroundStyle(.secondary).font(.caption)
                         }
@@ -323,6 +323,16 @@ struct ChatDetailsSheet: View {
                     }
                     Button(chat.pinned ? "Unpin" : "Pin", systemImage: "pin") {
                         Task { await model.change(chat, chat.pinned ? .unpin : .pin) }
+                    }
+                }
+                if model.phase != .offline {
+                    Section {
+                        NavigationLink { ManageLabels(model: model, targets: [chat]) } label: {
+                            Label("Labels", systemImage: "tag")
+                        }
+                        NavigationLink { ReminderScreen(model: model, chat: chat) } label: {
+                            Label(chat.reminder?.formatted() ?? "Remind me", systemImage: "clock")
+                        }
                     }
                 }
                 if !members.isEmpty {

@@ -15,7 +15,7 @@ struct InboxScreen: View {
     @State private var batch = false
 
     enum InboxSheet: String, Identifiable {
-        case compose, saved, filters, search
+        case compose, saved, filters, search, labels
         var id: String { rawValue }
     }
 
@@ -43,7 +43,7 @@ struct InboxScreen: View {
 
     private var inbox: some View {
         let visible = model.visible
-        let showPins = model.box == .inbox && model.filter == .all && !selecting
+        let showPins = model.customList == nil && model.box == .inbox && model.filter == .all && !selecting
         let pinned = showPins ? visible.filter(\.pinned) : []
         let rows = showPins ? visible.filter { !$0.pinned } : visible
         return VStack(spacing: 0) {
@@ -94,6 +94,11 @@ struct InboxScreen: View {
             if let pending { self.pending = nil; open(pending) }
         }) { item in
             switch item {
+            case .labels:
+                NavigationStack {
+                    ManageLabels(model: model, targets: model.chats.filter { selection.contains($0.id) })
+                        .toolbar { Button("Done") { sheet = nil } }
+                }
             case .filters: FilterSheet(model: model).presentationDetents([.medium, .large])
             case .saved: SavedScreen(model: model) { chat, event in
                 pending = model.path(for: chat, event: event)
@@ -131,7 +136,7 @@ struct InboxScreen: View {
                     }
                 } label: {
                     HStack(spacing: 6) {
-                        Text(model.box == .inbox && !model.network.isEmpty ? model.network.capitalized : model.box.rawValue)
+                        Text(model.listTitle)
                             .font(.largeTitle.bold()).lineLimit(1).minimumScaleFactor(0.62)
                         Image(systemName: "chevron.down.circle.fill")
                             .symbolRenderingMode(.hierarchical).font(.title3).foregroundStyle(.secondary)
@@ -165,7 +170,7 @@ struct InboxScreen: View {
             Button { sheet = .filters } label: {
                 HStack(spacing: 8) {
                     Image(systemName: model.box == .archive ? "archivebox.fill" : "tray.fill")
-                    Text(model.filter == .all ? model.box.rawValue : model.filter.rawValue)
+                    Text(model.filter == .all ? model.listTitle : model.filter.rawValue)
                         .lineLimit(1).minimumScaleFactor(0.75)
                 }
                 .font(.headline).frame(minWidth: 110, minHeight: 48)
@@ -179,6 +184,8 @@ struct InboxScreen: View {
 
     private var selectionBar: some View {
         HStack {
+            Button("Labels", systemImage: "tag") { sheet = .labels }.labelStyle(.iconOnly)
+            Spacer()
             Button("Mark read") { apply(.read) }
             Spacer()
             Button("Mute") { apply(.mute) }
@@ -205,7 +212,7 @@ struct InboxScreen: View {
         } description: {
             Text("New conversations will appear here.")
         } actions: {
-            if model.filter != .all || !model.network.isEmpty || model.box != .inbox {
+            if model.filter != .all || !model.network.isEmpty || model.box != .inbox || model.customList != nil {
                 Button("Show all chats") { model.select(.inbox) }
             } else if model.phase != .offline {
                 Button("Start a chat") { sheet = .compose }
@@ -227,6 +234,10 @@ struct InboxScreen: View {
                 VStack(alignment: .leading, spacing: 4) {
                     HStack(spacing: 5) {
                         Text(chat.name).font(.headline).lineLimit(1)
+                        if let date = chat.reminder {
+                            Image(systemName: "clock.fill").font(.caption).foregroundStyle(date <= .now ? Color.orange : .secondary)
+                                .accessibilityLabel("Reminder " + date.formatted())
+                        }
                         if chat.muted { Image(systemName: "bell.slash.fill").font(.caption2).foregroundStyle(.secondary) }
                         Spacer(minLength: 0)
                         if !type.isAccessibilitySize, chat.date.timeIntervalSince1970 > 0 {
@@ -234,6 +245,9 @@ struct InboxScreen: View {
                                 .font(.caption).foregroundStyle(.secondary)
                         }
                         Image(systemName: "chevron.right").font(.caption2.weight(.bold)).foregroundStyle(.tertiary)
+                    }
+                    if model.customList == .reminders, let reminder = chat.reminder {
+                        Text(reminder.formatted()).font(.caption).foregroundStyle(reminder <= .now ? Color.orange : .secondary)
                     }
                     HStack(alignment: .top) {
                         if let draft = model.drafts[chat.room], draft.canSend {

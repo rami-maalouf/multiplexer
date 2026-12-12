@@ -14,6 +14,8 @@ final class Messenger: ObservableObject {
     private(set) var cache: OfflineStore?
     var cachedLines: [String: [ChatLine]] = [:]
     @Published var notice: String?
+    @Published var labels: [InboxLabel] = []
+    @Published var customList: CustomList?
     @Published var filter = ChatFilter.all
     @Published var box = Mailbox.inbox
     @Published var network = ""
@@ -30,8 +32,25 @@ final class Messenger: ObservableObject {
     private var refreshAgain = false
     weak var active: Conversation?
     var isSample: Bool { phase == .sample }
+    var listTitle: String {
+        switch customList {
+        case .reminders: return "Reminders"
+        case .label(let id): return labels.first { $0.id == id }?.name ?? "Label"
+        case nil: return network.isEmpty ? box.rawValue : network.capitalized
+        }
+    }
+
     var visible: [Chat] {
-        chats.filter { $0.matches(filter, box: box, network: network, query: "") }
+        let filtered = chats.filter { $0.matches(filter, box: customList == nil ? box : $0.box, network: network, query: "") }
+        switch customList {
+        case .reminders:
+            return filtered.filter { $0.reminder != nil }.sorted { ($0.reminder ?? .distantFuture) < ($1.reminder ?? .distantFuture) }
+        case .label(let id):
+            guard let label = labels.first(where: { $0.id == id }) else { return [] }
+            return filtered.filter(label.includes)
+        case nil:
+            return filtered
+        }
     }
 
     func start() {
@@ -148,6 +167,7 @@ final class Messenger: ObservableObject {
             let pinned = inbox.pinned.filter { $0.isInInbox }
             let ids = Set(pinned.map(\.id))
             chats = (pinned + visible.filter { !ids.contains($0.id) }).map(Chat.init)
+            if case .label = customList { try? await loadLabels() }
             notice = nil
             do { try await cache?.save(inbox: chats) }
             catch { notice = "Couldn’t save the offline inbox." }
@@ -157,8 +177,9 @@ final class Messenger: ObservableObject {
         }
     }
 
-    func select(_ list: Mailbox) {
+    func select(_ list: Mailbox, custom: CustomList? = nil) {
         box = list
+        customList = custom
         filter = .all
         network = ""
     }
@@ -238,6 +259,7 @@ final class Messenger: ObservableObject {
         cache = nil
         cachedLines = [:]
         routes = [:]
+        labels = []
         drafts = [:]
         sample = nil
         saved = []

@@ -12,6 +12,10 @@ enum ModelTests {
         precondition(!maya.matches(.all, box: .inbox, network: "matrix", query: ""))
         precondition(!ComposerDraft(text: "  \n ").canSend)
         precondition(sample.chats.allSatisfy { sample.messages[$0.id]?.last?.date == $0.date })
+        var merged = maya
+        merged.mergedRooms = ["a", "b"]
+        let label = InboxLabel(id: "l", name: "Weekend", members: ["b"])
+        precondition(label.includes(merged) && !label.includes(maya))
         let lines = (1...80).map { ChatLine(id: String($0), sender: "test", text: "synthetic payload", date: date, own: false) }
         let draft = ComposerDraft(text: "keep this", quote: lines.last!.quoteValue)
         var recent = RecentChats()
