@@ -11,6 +11,7 @@ struct ThreadScreen: View {
     @ObservedObject var model: Messenger
     var back: () -> Void
     var switchRoom: (String) -> Void
+    let copyText: (String) -> Void
     @AppStorage("accent") private var accent = Accent.blue
     @AppStorage("receipts") private var receipts = false
     @FocusState private var typing: Bool
@@ -105,7 +106,7 @@ struct ThreadScreen: View {
         }
         .sheet(isPresented: $scheduling) { SendLaterScreen(thread: thread) }
         .sheet(isPresented: $voice) { VoiceNoteScreen(thread: thread) }
-        .sheet(isPresented: $info) { ChatDetailsSheet(thread: thread, model: model) }
+        .sheet(isPresented: $info) { ChatDetailsSheet(thread: thread, model: model, copyText: copyText) }
         .sheet(item: $forward) { line in
             NewChat(model: model, forwarding: true) { chat in selected = line; pendingForward = chat; forward = nil }
         }
@@ -263,8 +264,15 @@ struct ThreadScreen: View {
                 }
                 .foregroundStyle(item.own ? Color.white : .primary)
                 .padding(.horizontal, 14).padding(.vertical, 9)
-                .background(item.own ? accent.bubble : Color(uiColor: .secondarySystemFill), in: RoundedRectangle(cornerRadius: 20))
-                .contextMenu { if model.phase != .offline && item.deleted != true { menu(item) } }
+                .background(item.own ? accent.bubble : Color(uiColor: .systemGray5), in: RoundedRectangle(cornerRadius: 20))
+                .contextMenu {
+                    if item.deleted != true {
+                        if !item.text.isEmpty {
+                            Button("Copy", systemImage: "doc.on.doc") { copyText(item.text) }
+                        }
+                        if model.phase != .offline { onlineActions(item) }
+                    }
+                }
                 .modifier(ReplyGesture(enabled: model.phase != .offline && item.deleted != true && !thread.sending) { quote(item) })
                 if !item.reactions.isEmpty {
                     HStack(spacing: 4) {
@@ -296,7 +304,7 @@ struct ThreadScreen: View {
         typing = true
     }
 
-    @ViewBuilder private func menu(_ item: ChatLine) -> some View {
+    @ViewBuilder private func onlineActions(_ item: ChatLine) -> some View {
         Button("Reply", systemImage: "arrowshape.turn.up.left") { quote(item) }
         Menu("React", systemImage: "face.smiling") {
             ForEach([("Love", "heart", "\u{2764}\u{FE0F}"), ("Like", "hand.thumbsup", "\u{1F44D}"),
@@ -313,7 +321,6 @@ struct ThreadScreen: View {
                 catch { thread.notice = "Couldn’t update saved messages." }
             }
         }
-        Button("Copy", systemImage: "doc.on.doc") { UIPasteboard.general.string = item.summary }
         Button("Forward", systemImage: "arrowshape.turn.up.right") { forward = item }
         if item.editable {
             Button("Edit", systemImage: "pencil") { thread.beginEdit(item); typing = true }
@@ -380,6 +387,7 @@ struct ThreadScreen: View {
 struct ChatDetailsSheet: View {
     @ObservedObject var thread: Conversation
     @ObservedObject var model: Messenger
+    let copyText: (String) -> Void
     @Environment(\.dismiss) private var dismiss
     @State private var members: [ChatMember] = []
     @State private var details: ChatInfo?
@@ -437,7 +445,7 @@ struct ChatDetailsSheet: View {
                                     Text(member.name).font(.title2.bold())
                                     Text(member.userId).textSelection(.enabled).foregroundStyle(.secondary)
                                     Button("Copy Matrix ID", systemImage: "doc.on.doc") {
-                                        UIPasteboard.general.string = member.userId
+                                        copyText(member.userId)
                                     }.buttonStyle(.bordered)
                                 }
                                 .multilineTextAlignment(.center).padding()

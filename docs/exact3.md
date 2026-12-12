@@ -1,7 +1,7 @@
 # Mux on Exact 3 for iPhone
 
-The [experiment](../apps/mux3/app.contract) runs on Expo's
-[Exact 3 at 9a004608](https://github.com/expo/exact3/tree/9a004608ae2a61e578fcb46ac10baa7e4aeada9f).
+The [experiment](../apps/mux3/app.contract) runs on the local Exact 3 branch
+`feat/ios-package-calls`, based on [Expo's 9a004608](https://github.com/expo/exact3/tree/9a004608ae2a61e578fcb46ac10baa7e4aeada9f).
 It has separate app identifiers, a separate Keychain entry and its own Matrix stores.
 Build 16 and the Mac app still use the [pinned Exact 2 host](../patches/exact/README.md).
 
@@ -21,7 +21,7 @@ The launcher reuses a built app. The [build steps](#build-from-source) are neede
 This selects or creates an iPhone 17 Pro named **Mux Exact 3 Parity**. Device Hub
 or Simulator opens the phone. Choose **Explore sample inbox** to try it without
 an account. Open Maya Chen, swipe a message right to reply, hold a bubble to
-react, or tap the name for chat info. Tap the inbox title to find Settings and
+react or copy text, or tap the name for chat info. Tap the inbox title to find Settings and
 leave the preview. Sample messages disappear on relaunch.
 
 Use **Sign in with Matrix** for a designated test account. The homeserver and
@@ -44,8 +44,14 @@ room IDs and message text stay out of route URLs. The screens call the existing
 [MatrixCore](../matrix-core/Sources/MatrixCore) API. The Matrix SDK handles sync,
 encryption and the actual send queue.
 
+Long-press a message to copy its text, including after an offline restart.
+Chat info can also copy the Matrix ID. Both use the Contract command
+`writeText` through the iOS clipboard package. The manifest grants write
+access only. The thread reserves an empty event for Back. Every nonempty
+string, including `back`, is literal clipboard text.
+
 The original 56 Contract files have a [separate migration check](#direct-import-of-the-shipping-app).
-That path still fails with 14 diagnostics on the revision above. These screens
+That path still fails with 14 diagnostics on the upstream revision. These screens
 use iOS APIs for the missing capabilities. The experiment measures how much of
 the iPhone workflow can run on the new host. It cannot establish that Exact 3's
 own list recognizers fix the production scroll issue, or that the TypeScript
@@ -54,10 +60,10 @@ and Contract app can move across unchanged.
 ## Build from source
 
 Tested with Apple silicon, Xcode 27.2, the iOS 27.2 simulator, Bun and Rust
-1.100.1. The deployment target is iOS 17. Reserve several GB for the simulator, build cache and tools. The build looks for an adjacent
-`../exact3` checkout by default. An explicit `EXACT3` takes precedence.
-Use a separate checkout at the revision above and its pinned toolchain.
-By default the script looks for `../exact3-ios` beside the Mux checkout.
+1.100.1. The deployment target is iOS 17. Reserve several GB for the simulator,
+build cache and tools. Use a separate checkout at the revision above and its
+pinned toolchain. The build looks for `../exact3-ios` beside the Mux checkout.
+An explicit `EXACT3` takes precedence.
 
 ```sh
 export EXACT3=/path/to/exact3
@@ -87,7 +93,8 @@ and MatrixCore separately. A [scoped xcrun wrapper](../scripts/exact3/xcrun) pas
 the target's link inputs to the final Swift invocation containing MuxModule.
 The target also uses the existing phone contacts helper, photo scroll view, network
 marks, app icon and reaction catalog. Temporary asset conversion leaves source
-assets intact. No Exact checkout or generated host source needs a patch.
+assets intact. The local Exact 3 changes add standalone iOS package dispatch.
+Build scripts leave generated host sources alone.
 The [upstream iOS message fix](https://github.com/expo/exact3/pull/710)
 lets the native views expose their controls directly and pass route messages to Contract.
 
@@ -111,6 +118,7 @@ stops the server and removes the test simulator. No existing account is needed.
 
 | Area | Result |
 | --- | --- |
+| Clipboard | Copied a multiline received message containing quotes, accented text and Arabic. Reopened offline, copied a sent message, checked the draft and reconnected. The test reads the simulator clipboard after each action. |
 | Interruption and restoration | The clean simulator run switched away mid-drag, resumed the same process and moved the inbox on the first drag. It sent and received messages in a 52-message chat, stopped the server and the app, reopened the cached chat with its draft, then reconnected. A separate run also exercised a search sheet and reading older messages during an incoming event. |
 | Encryption | Two independent app installs exchanged and decrypted messages in a private Megolm room. The server had ciphertext events and neither test string in its timeline. Both app sessions were removed on sign-out. This does not test recovery of old keys from another device. |
 | Chat actions | Verified a swipe reply, edit, reaction from the searchable 1,906-entry catalog, text forwarding, a bookmark jump and a link opening in the in-app browser. Searched older indexed messages and a chat's photos. Read receipts default off. With them enabled the peer saw Read after the latest messages were visible. |

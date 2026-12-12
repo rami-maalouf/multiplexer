@@ -1,3 +1,5 @@
+use writeText from "@exact/clipboard"
+
 routes nav:
   inbox "/"
   chat "/chat/:id"
@@ -8,6 +10,11 @@ component App:
     nav = push(nav, url)
   action close(value: string):
     nav = back(nav)
+  action threadMessage(value: string):
+    if value == "":
+      nav = back(nav)
+    else:
+      writeText(text=value)
   view:
     main navigationKey=`${top(nav).id}` navigationBack="back" viewport-fit="cover" width="100%" height="100%":
       for entry in stack(nav) key=entry.id:
@@ -15,6 +22,6 @@ component App:
           if entry.name == "inbox":
             mux-inbox testId="inbox" message=open width="100%" height="100%"
           if entry.name == "chat":
-            mux-thread testId="thread" room=entry.params.id message=close width="100%" height="100%"
+            mux-thread testId="thread" room=entry.params.id message=threadMessage width="100%" height="100%"
           if entry.name == "settings":
             mux-settings testId="settings" message=close width="100%" height="100%"

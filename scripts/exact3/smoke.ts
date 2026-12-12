@@ -30,7 +30,10 @@ function run(command: string[], label: string, optional = false) {
 const sim = (...words: string[]) => run(['xcrun', 'simctl', '--set', devices, ...words], 'simctl ' + words[0]);
 const drive = (...words: string[]) => run(args(...words), 'agent-device ' + words[0]);
 
-type Node = { ref: string, kind: string, label?: string, placeholder?: string, value?: string, enabled?: boolean, pid?: number };
+type Node = {
+  ref: string, kind: string, label?: string, placeholder?: string, value?: string,
+  enabled?: boolean, hittable?: boolean, rect?: { x: number, y: number, width: number, height: number }
+};
 function nodes(): Node[] {
   const json = run(args('snapshot', '--force-full', '--json'), 'snapshot', true);
   if (!json.startsWith('{')) return [];
@@ -58,9 +61,17 @@ async function type(field: string, text: string, kind = field === 'Message' ? 't
   drive('type', text);
 }
 
+function launch(id: string) {
+  const receipt = sim('launch', phone, id);
+  const pid = receipt.match(/: (\d+)$/)?.[1];
+  if (!pid || !receipt.startsWith(id + ':')) throw Error('missing simulator launch receipt');
+  return pid;
+}
+
 async function open(id: string) {
-  sim('launch', phone, id);
+  const pid = launch(id);
   run(args('open', id, '--foreground'), 'open');
+  return pid;
 }
 
 async function signIn(name: 'test1' | 'test2') {
@@ -83,6 +94,31 @@ async function openChat(name: string) {
   await find('Chat info, ' + name, 'button');
 }
 
+async function copyMessage(text: string, offline = false) {
+  const message = await find(text.split('\n')[0]!);
+  drive('longpress', '@' + message.ref, '650', '--settle');
+  // the system menu can move from below the lifted bubble to above it.
+  let last = '';
+  await waitFor('stable Copy button', async () => {
+    const menu = nodes();
+    const copy = menu.find(n => n.kind === 'button' && n.label === 'Copy' && n.hittable);
+    const frame = JSON.stringify(copy?.rect);
+    if (!copy || !frame || frame !== last) {
+      last = frame ?? '';
+      return false;
+    }
+    if (offline && menu.some(n => n.kind === 'button' && ['Reply', 'Forward', 'Edit', 'Delete'].includes(n.label ?? '')))
+      throw Error('online actions were available on a cached message');
+    drive('press', '@' + copy.ref, '--settle');
+    return true;
+  });
+  await waitFor('literal clipboard text', async () => sim('pbpaste', phone) === text);
+  await waitFor('copy menu to dismiss', async () => {
+    const tree = nodes();
+    return tree.some(n => n.label === 'Chat info, Ferry plans') && !tree.some(n => n.kind === 'button' && n.label === 'Copy');
+  });
+}
+
 async function signOut() {
   await press('Back', 'button', true);
   await press('Inbox menu', 'popupbutton');
@@ -96,20 +132,22 @@ async function signOut() {
   await find('Sign in with Matrix');
 }
 
-async function interruptedScroll() {
+async function interruptedScroll(pid: string) {
   await press('Explore sample inbox');
   await find('Maya Chen');
-  const pid = nodes().find(n => n.kind === 'application')?.pid;
   const dragging = Bun.spawn(args('gesture', 'pan', '196', '723', '0', '-360', '2700', '--hold-ms', '120'),
     { env, stdout: 'ignore', stderr: 'ignore' });
   await Bun.sleep(1500);
   if (dragging.exitCode !== null) throw Error('drag ended before the interruption');
   sim('launch', phone, 'com.apple.Preferences');
   if (await dragging.exited !== 0) throw Error('drag failed during interruption');
-  sim('launch', phone, bundle);
-  await find('Inbox menu');
-  const before = nodes();
-  if (!pid || before.find(n => n.kind === 'application')?.pid !== pid) throw Error('app restarted during drag');
+  const resumed = launch(bundle);
+  if (resumed !== pid) throw Error(`app restarted during drag (${pid} to ${resumed})`);
+  let before: Node[] = [];
+  await waitFor('resumed inbox', async () => {
+    before = nodes();
+    return before.some(n => n.label === 'Inbox menu') && before.filter(n => n.kind === 'button').length > 3;
+  });
   drive('gesture', 'pan', '195', '721', '0', '-460', '550');
   const items = (list: Node[]) => list.filter(n => n.kind === 'button').map(n => n.label);
   const initial = items(before);
@@ -135,18 +173,21 @@ async function exercise() {
   run(['plutil', '-replace', 'CFBundleDisplayName', '-string', 'Test Peer', join(copy, 'Info.plist')], 'peer name');
   run(['codesign', '--force', '--sign', '-', copy], 'ad hoc sign');
   sim('install', phone, copy);
-  await open(bundle);
-  await interruptedScroll();
+  await interruptedScroll(await open(bundle));
   console.log('The first drag after returning moved the inbox in the same process.');
   await signIn('test1');
   await openChat('Ferry plans');
   await find('Island trip note 52');
+  const meeting = 'Meet me by the lighthouse\nCafé "du port" · الميناء';
+  await fixture.send(meeting);
+  await copyMessage(meeting);
+  console.log('Exact clipboard copied the complete multilingual message without leaving the thread.');
   await type('Message', 'See you at the pier');
   await press('Send', 'button', true);
   await waitFor('peer delivery', async () => (await fixture.messages()).some(e => e.content.body === 'See you at the pier'));
-  await fixture.send('Meet me by the lighthouse');
-  await find('Meet me by the lighthouse');
-  await type('Message', 'A draft to keep');
+  await find('Voice message', 'button');
+  drive('type', 'A draft to keep');
+  await waitFor('saved draft text', async () => nodes().some(n => n.value === 'A draft to keep'));
   await Bun.sleep(1100);
   sim('terminate', phone, bundle);
   await fixture.stop();
@@ -156,6 +197,8 @@ async function exercise() {
   await find('Chat info, Ferry plans', 'button');
   await find('Meet me by the lighthouse');
   await waitFor('offline draft', async () => nodes().some(n => n.value === 'A draft to keep'));
+  await copyMessage('See you at the pier', true);
+  console.log('Offline copy worked with network actions hidden.');
   if (nodes().some(n => n.kind === 'button' && n.label === 'Send' && n.enabled !== false))
     throw Error('send was available in a cached conversation');
   await fixture.start();

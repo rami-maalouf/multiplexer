@@ -34,14 +34,17 @@ final class MuxScreen: ExactNativeInstance {
     override var view: ExactNativeView { container }
 
     init(_ name: String, model: Messenger, props: [String: String], events: ExactNativeEvents) {
-        let back = { events.message("back") }
+        // the thread reserves an empty message for back. every nonempty string is literal copy text.
+        let back = { events.message("") }
         detail = name == "mux-inbox" ? nil : model
         detail?.detailShown = true
         let root: AnyView
         if name == "mux-thread", let chat = model.resolve(props["room"] ?? "") {
             let route = ThreadRoute(model: model, chat: chat)
             conversation = route
-            root = AnyView(RoutedThread(route: route, back: back))
+            root = AnyView(RoutedThread(route: route, back: back, copyText: { text in
+                if !text.isEmpty { events.message(text) }
+            }))
         } else if name == "mux-settings" {
             conversation = nil
             root = AnyView(SettingsScreen(model: model, back: back))

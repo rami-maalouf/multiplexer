@@ -18,8 +18,9 @@ final class ThreadRoute: ObservableObject {
 struct RoutedThread: View {
     @ObservedObject var route: ThreadRoute
     let back: () -> Void
+    let copyText: (String) -> Void
     var body: some View {
-        ThreadScreen(thread: route.thread, model: route.thread.messenger, back: back, switchRoom: route.select)
+        ThreadScreen(thread: route.thread, model: route.thread.messenger, back: back, switchRoom: route.select, copyText: copyText)
             .id(route.thread.room)
     }
 }

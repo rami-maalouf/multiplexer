@@ -6,5 +6,7 @@
   "host": { "ios": { "minimumOS": "17.0", "deviceFamily": ["iphone", "ipad"] } },
   "start_url": "/",
   "display": "standalone",
+  "packages": ["@exact/clipboard"],
+  "grants": ["clipboard.write"],
   "modules": ["mux-inbox", "mux-thread", "mux-settings"]
 }

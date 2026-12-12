@@ -2,6 +2,7 @@
 
 ## Exact 3 iPhone experiment (2026-12-12)
 
+- [x] Exercise the iOS package writer on a real simulator clipboard. Check a received multiline message, a sent offline message and a literal `back`. Keep the cached chat open and its draft intact. Repeat the encrypted two-client exchange and sign out both clients.
 - [x] Rebuild on `9a004608` using native message events. Verified the controls, interrupted scrolling, offline restart, reconnect, encrypted exchange and sign-out on a new iPhone 17 Pro simulator. The full migration reports the same 14 missing imports and exports.
 - [x] Recheck the 56-file migration on Expo Exact 3 `79621c62`. Six unavailable imports and eight missing exports remain. The [run guide](../docs/exact3.md) separates those reports from the independent three-route app.
 - [x] Build simulator and unsigned device bundles for arm64, verify the iOS 17 deployment target and the simulator signature. Open the dedicated iPhone through Device Hub, launch the unpacked simulator kit and compare both installed binaries with their build outputs.
