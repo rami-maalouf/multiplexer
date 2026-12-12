@@ -19,6 +19,7 @@ struct ThreadScreen: View {
     @State private var voice = false
     @State private var searching = false
     @State private var scheduling = false
+    @State private var link: MessageLink?
     @State private var reacting: ChatLine?
     @State private var match: String?
     @State private var atBottom = true
@@ -90,6 +91,15 @@ struct ThreadScreen: View {
             do { try await Task.sleep(for: .seconds(2)) } catch { return }
             withAnimation { thread.highlight = nil }
         }
+        .environment(\.openURL, OpenURLAction { url in
+            guard let page = MessageLink(url) else { return .discarded }
+            typing = false
+            UIApplication.shared.open(url, options: [.universalLinksOnly: true]) { opened in
+                if !opened, model.active === thread { link = page }
+            }
+            return .handled
+        })
+        .sheet(item: $link) { page in LinkBrowser(link: page).ignoresSafeArea() }
         .sheet(item: $reacting) { item in
             ReactionPicker { key in Task { await thread.react(item, key: key) } }
         }
@@ -215,7 +225,7 @@ struct ThreadScreen: View {
     private func markRead() {
         guard receipts, atBottom, UIApplication.shared.applicationState == .active,
               let account = model.account, model.active === thread, !thread.loading, !thread.paging,
-              !info, !searching, !voice, !scheduling, reacting == nil, forward == nil, thread.highlight == nil,
+              !info, !searching, !voice, !scheduling, link == nil, reacting == nil, forward == nil, thread.highlight == nil,
               let last = thread.lines.last, reported != last.id else { return }
         reported = last.id
         Task {

@@ -48,8 +48,7 @@ struct MessageText: View {
         var result = AttributedString(text)
         let range = NSRange(text.startIndex..., in: text)
         for link in Self.detector?.matches(in: text, range: range) ?? [] {
-            guard let url = link.url, let scheme = url.scheme?.lowercased(),
-                  scheme == "https" || scheme == "http", url.host != nil,
+            guard let url = link.url, MessageLink(url) != nil,
                   let match = Range(link.range, in: result) else { continue }
             result[match].link = url
             result[match].underlineStyle = .single
