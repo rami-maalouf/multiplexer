@@ -58,7 +58,7 @@ final class Conversation: ObservableObject {
                     _ = try await account.showMessage(roomId: room, eventId: event, limit: 500)
                     limit = 500
                 }
-                let page = try await account.opening(roomId: room, limit: limit)
+                let page = try await account.opening(roomId: room, limit: limit, early: false)
                 guard active, !Task.isCancelled else { return }
                 lines = page.messages.map(ChatLine.init)
                 firstUnread = page.firstUnread
@@ -70,7 +70,6 @@ final class Conversation: ObservableObject {
                         Quote(id: $0.messageId, author: $0.isOwn ? "You" : $0.senderName, text: $0.body)
                     })
                 }
-                if page.settling { dirty = true }
                 persist()
             } catch {
                 if active { notice = "Couldn’t open the conversation. Try again." }
@@ -97,7 +96,14 @@ final class Conversation: ObservableObject {
     func refresh() async {
         guard let account, active else { return }
         do {
-            let items = try await account.messages(roomId: room, limit: limit)
+            var items = try await account.messages(roomId: room, limit: limit)
+            // a burst can reset the live timeline to a single event. ask the
+            // sdk to page back over the gap before replacing the visible rows.
+            if items.count < lines.count && !paging {
+                let page = try await account.opening(roomId: room, limit: max(limit, lines.count), early: false)
+                items = page.messages
+                hasOlder = !page.atStart
+            }
             guard active, !Task.isCancelled else { return }
             lines = items.map(ChatLine.init)
             persist()
@@ -195,6 +201,7 @@ final class Conversation: ObservableObject {
             if edit != nil { cancelEdit() }
             else if draft == outgoing { draft = ComposerDraft() }
             messenger.drafts[room] = draft
+            persist()
         } catch {
             notice = "Couldn’t send. Your text is still here."
         }
