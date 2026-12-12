@@ -36,6 +36,7 @@ members Multiplexer
   derive unclaimedLink = match appLinked { case some(a) => (a.opened ? "" : a.url), case none => "" }
   // the line is the live answer's: a kept copy has none, and while more is on its way it may be
   // further back than the first answer shows.
+  derive placeUnread = thread.openAtUnread and (jumpEvent == "" or jumpRoom != openRoom)
   task keepNew when threadShown and newLineRoom != openRoom and (thread.firstUnread != "" or not thread.settling) key=openRoom
     after(1, keepNewLine)
   task forgetNew when openRoom == "" and newLineRoom != ""
@@ -43,17 +44,15 @@ members Multiplexer
   task placed when placing
     after(800, donePlacing)
 
-  // as Beeper does, a chat with unread messages opens at its "New" line, with the read ones above
-  // it; when they all fit, the chat stays at its newest message.
+  // keep the marker even when it arrives after the reader has started scrolling.
   action keepNewLine
     newLine = thread.firstUnread
     newLineRoom = openRoom
-    seenUnread = []
-    // a chat opened at a found message moves there instead (search-members.contract).
-    if thread.firstUnread != "" and (jumpEvent == "" or jumpRoom != openRoom)
+    seenUnread = (not placeUnread and atTranscriptEnd and thread.firstUnread != "" ? thread.messages.map(m => m.id) : [])
+    if placeUnread
       placing = true
       let key = match first(thread.messages.filter(m => m.id == thread.firstUnread)) { case some(m) => m.presentationId, case none => thread.firstUnread }
-      scrollIntoView("transcript", key, block="center")
+      scrollIntoView("transcript", key, block="center", behavior="instant")
   action forgetNewLine
     newLine = ""
     newLineRoom = ""

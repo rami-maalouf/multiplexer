@@ -72,8 +72,8 @@ test('a restart shows the saved inbox and the last message before asking Matrix 
   await answer('currentSession', [], ...params);
   expect((await inbox()).rooms[0].name).toBe('Device Contact');
   expect(disk.get('')).not.toContain('Device Contact');
-  await chat();
-  await chat();
+  expect((await chat()).openAtUnread).toBe(true);
+  expect((await chat()).openAtUnread).toBe(false);
   // reset in-memory state, retaining a simulated disk as on process termination.
   await answer('signOut', [], ...params);
   await answer('currentSession', [], ...params);
@@ -86,8 +86,12 @@ test('a restart shows the saved inbox and the last message before asking Matrix 
   const kept = await chat();
   expect(kept.cached).toBe(true);
   expect(kept.firstUnread).toBe('');
+  expect(kept.openAtUnread).toBe(false);
   expect(kept.messages[0].body).toBe('2');
-  expect((await chat()).messages[0].body).toBe('3');
+  const live = await chat();
+  expect(live.messages[0].body).toBe('3');
+  expect(live.firstUnread).toBe('live');
+  expect(live.openAtUnread).toBe(false);
   expect((await inbox()).cached).toBe(false);
   expect(requests).toBe(2);
   await answer('signOut', [], ...params);

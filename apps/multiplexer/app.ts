@@ -351,7 +351,7 @@ function withKeptOlder(answer: MessagesAnswer, copy: MessagesAnswer | undefined)
 
 /** The chat's screen from the native side's answer (or its copy). */
 function threadOf(answer: MessagesAnswer, roomId: string, isDirect: boolean, roomName: string, utcOffset: number, network: string,
-  cached: boolean): Result<'loadMessages'> {
+  cached: boolean, opening = false): Result<'loadMessages'> {
     // a bridged one-to-one chat is often not marked direct, but it is named after the other person.
     const group = !isDirect && answer.messages.some((m) => !m.isOwn && m.senderName !== roomName);
     const messages = answer.messages.map((m, i) => {
@@ -394,7 +394,8 @@ function threadOf(answer: MessagesAnswer, roomId: string, isDirect: boolean, roo
       };
     });
     const withCards = messages.map((m) => ({ ...m, card: cards.get(m.previewUrl) ?? noCard }));
-    return { room: roomId, atStart: answer.atStart, group, firstUnread: answer.firstUnread, settling: answer.settling, cached, messages: withCards };
+    return { room: roomId, atStart: answer.atStart, group, firstUnread: answer.firstUnread,
+      openAtUnread: opening && answer.firstUnread !== '', settling: answer.settling, cached, messages: withCards };
 }
 
 // the web has no Matrix SDK: it shows the sign-in screen and refuses to sign in.
@@ -701,7 +702,7 @@ const sources: Sources = {
   loadMessages: async ([roomId, isDirect, roomName, utcOffset, network, screen], _store, _storage, native) => {
     if (roomId === '' || !native?.available) {
       showingLive.delete(screen);
-      return { room: roomId, atStart: true, group: false, firstUnread: '', settling: false, cached: false, messages: [] };
+      return { room: roomId, atStart: true, group: false, firstUnread: '', openAtUnread: false, settling: false, cached: false, messages: [] };
     }
     native.watch(`thread:${roomId}`);
     const store = snapshotStore;
@@ -749,7 +750,9 @@ const sources: Sources = {
       rememberThread(roomId, recent);
       saveSnapshot(native, store, roomId, recent);
     }
-    const thread = threadOf(shown, roomId, isDirect, roomName, utcOffset, network, false);
+    // a cached screen has already given the reader a position. a later reply
+    // can supply the unread divider, but only the first screen can choose where to open.
+    const thread = threadOf(shown, roomId, isDirect, roomName, utcOffset, network, false, opening);
     // the chat's links' kept previews join their messages (cards); the module says when a fetch
     // adds one (topic links). Fetching is links-members.contract's, for the rows on screen.
     const links = [...new Set(thread.messages.map((m) => m.previewUrl).filter((u) => u !== ''))];

@@ -9,7 +9,7 @@ mock.module('@exact/notifications', () => ({
 const { overlay } = await import('./app.ts');
 const args = ['room', true, 'Test room', 0, 'matrix', 'thread'] as const;
 const empty: Result<'loadMessages'> = {
-  room: 'room', atStart: true, group: false, firstUnread: '', settling: false, cached: false, messages: [],
+  room: 'room', atStart: true, group: false, firstUnread: '', openAtUnread: false, settling: false, cached: false, messages: [],
 };
 const send = (token: string, body = 'Same text', room = 'room'): Write => ({
   id: Number(token.slice(-1)), mutation: 'sent', source: 'sendMessage',

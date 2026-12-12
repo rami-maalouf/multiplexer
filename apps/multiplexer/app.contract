@@ -225,6 +225,7 @@ shape Thread
   atStart: bool
   group: bool
   firstUnread: string
+  openAtUnread: bool
   // settling: more is on its way (the rest of the first screen, or a "New" line further back);
   // cached: this is the chat's last answer kept in this session, and the live one is asked for.
   settling: bool
@@ -1131,10 +1132,9 @@ component Multiplexer
   // not before or while the chat moves to its "New" line: the list's first render and that move can
   // reach the top of what is loaded, and older messages added above then move the line out of view.
   action loadOlder
-    let placingLine = placing or (thread.firstUnread != "" and newLineRoom != openRoom)
     if threadShown and not thread.atStart and not pending(older)
       // the list asks once while its top stays in reach, so a load held back is made once the line is placed.
-      if placingLine
+      if placing or (placeUnread and newLineRoom != openRoom)
         olderWanted = true
       else
         olderWanted = false
