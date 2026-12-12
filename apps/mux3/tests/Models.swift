@@ -29,6 +29,17 @@ enum ModelTests {
             precondition(server.delayedMessages == supported)
         }
         let sample = SampleInbox(now: date)
+        let reminders = (0...66).map { i in
+            Chat(id: "room-\(i)", name: "name", network: "matrix", preview: "", date: date,
+                 reminder: date.addingTimeInterval(Double(i)))
+        }
+        let plan = ReminderPlan(scope: "session", chats: reminders)
+        let upcoming = plan.upcoming(now: date)
+        precondition(upcoming.count == 60 && upcoming.values.max() == date.addingTimeInterval(60))
+        precondition(!upcoming.keys.contains(where: { $0.contains("room") || $0.contains("session") }))
+        precondition(plan.dates.count == 67)
+        precondition(ReminderPlan.id(scope: "first", chat: "a") != ReminderPlan.id(scope: "next", chat: "a"))
+        precondition(ReminderPlan(scope: "session", chats: sample.chats).dates.isEmpty)
         let maya = sample.chats[0]
         precondition(maya.matches(.people, box: .inbox, network: "signal", query: "  fErrY  "))
         precondition(!maya.matches(.groups, box: .inbox, network: "", query: ""))
@@ -82,6 +93,6 @@ enum ModelTests {
         await cache.erase()
         try await cache.save(recent, revision: 3)
         precondition(!FileManager.default.fileExists(atPath: sealed.path))
-        print("passed animated gif detection, inbox filters, draft validation, history limits, pruning, out-of-order writes, encrypted restore, tamper rejection and logout")
+        print("passed reminder scheduling, animated gif detection, inbox filters, draft validation, history limits, pruning, out-of-order writes, encrypted restore, tamper rejection and logout")
     }
 }

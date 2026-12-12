@@ -49,6 +49,7 @@ extension Messenger {
             requestRefresh()
         }
         if let i = chats.firstIndex(where: { $0.id == chat.id }) { chats[i].reminder = date }
+        syncReminders()
     }
 }
 
@@ -139,6 +140,7 @@ struct ReminderScreen: View {
     @State private var when = Date().addingTimeInterval(3600)
     @State private var busy = false
     @State private var error = false
+    @State private var noAlerts = false
 
     var body: some View {
         Form {
@@ -147,13 +149,19 @@ struct ReminderScreen: View {
                 Button(chat.reminder == nil ? "Set reminder" : "Update reminder") { save(when) }
                 if chat.reminder != nil { Button("Remove reminder", role: .destructive) { save(nil) } }
             } footer: {
-                Text("Find this chat in Reminders until you reply. Mux 3 shows reminders inside the app.")
+                Text(model.isSample ? "This sample reminder stays in Mux until you reply." :
+                    "Find this chat in Reminders until you reply. Allow notifications for a private alert on this iPhone.")
             }
             if busy { ProgressView() }
             if error { Text("Couldn’t change the reminder. Try again.").foregroundStyle(.red) }
         }
         .disabled(busy)
         .navigationTitle("Remind me").navigationBarTitleDisplayMode(.inline)
+        .alert("Reminder saved in Mux", isPresented: $noAlerts) {
+            Button("OK") { dismiss() }
+        } message: {
+            Text("Notifications are off. Allow them in Settings for alerts on this iPhone.")
+        }
         .onAppear { if let date = chat.reminder, date > .now { when = date } }
     }
 
@@ -161,8 +169,14 @@ struct ReminderScreen: View {
         busy = true
         Task {
             defer { busy = false }
-            do { try await model.remind(chat, at: date); dismiss() }
-            catch { self.error = true }
+            do {
+                try await model.remind(chat, at: date)
+                if date != nil && model.account != nil {
+                    guard await model.alerts.authorize() else { noAlerts = true; return }
+                    model.syncReminders(force: true)
+                }
+                dismiss()
+            } catch { self.error = true }
         }
     }
 }

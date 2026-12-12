@@ -38,7 +38,15 @@ struct InboxScreen: View {
             }
         }
         .tint(accent.color)
+        .onChange(of: model.reminderDestination?.id, initial: true) { _, _ in
+            guard let chat = model.reminderDestination else { return }
+            model.openedReminder = nil
+            let path = model.path(for: chat)
+            if sheet == nil { open(path) }
+            else { pending = path; sheet = nil }
+        }
         .onReceive(NotificationCenter.default.publisher(for: UIApplication.didBecomeActiveNotification)) { _ in
+            model.syncReminders(force: true)
             model.requestRefresh()
             model.active?.requestRefresh()
         }

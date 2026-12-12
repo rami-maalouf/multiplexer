@@ -3,6 +3,14 @@ import UIKit
 
 let exactModule: ExactModule.Type = MuxModule.self
 
+// notification responses can arrive before exact creates the first native view.
+extension AppDelegate {
+    func application(_ application: UIApplication, willFinishLaunchingWithOptions options: [UIApplication.LaunchOptionsKey: Any]? = nil) -> Bool {
+        ReminderAlerts.shared.install()
+        return true
+    }
+}
+
 final class MuxModule: ExactModule {
     let messenger = Messenger()
 
@@ -22,10 +30,13 @@ final class MuxModule: ExactModule {
 final class MuxScreen: ExactNativeInstance {
     private let container: ScreenContainer
     private let conversation: ThreadRoute?
+    private let detail: Messenger?
     override var view: ExactNativeView { container }
 
     init(_ name: String, model: Messenger, props: [String: String], events: ExactNativeEvents) {
         let back = { events.change("back") }
+        detail = name == "mux-inbox" ? nil : model
+        detail?.detailShown = true
         let root: AnyView
         if name == "mux-thread", let chat = model.resolve(props["room"] ?? "") {
             let route = ThreadRoute(model: model, chat: chat)
@@ -49,6 +60,7 @@ final class MuxScreen: ExactNativeInstance {
     override func destroy() {
         conversation?.thread.close()
         container.detach()
+        detail?.detailShown = false
     }
 }
 

@@ -29,6 +29,20 @@ final class Messenger: ObservableObject {
     @Published var scheduledRevision = 0
     @Published var target: String?
     let session = MatrixSession()
+    let alerts = ReminderAlerts.shared
+    private var reminderScope: String?
+    @Published var openedReminder: String?
+    @Published var detailShown = false
+
+    var reminderDestination: Chat? {
+        guard !detailShown, let id = openedReminder, let scope = reminderScope else { return nil }
+        return chats.first { ReminderPlan.id(scope: scope, chat: $0.id) == id }
+    }
+
+    func syncReminders(force: Bool = false) {
+        guard account != nil, let scope = reminderScope else { return }
+        alerts.update(ReminderPlan(scope: scope, chats: chats), force: force)
+    }
     private(set) var account: MatrixAccount?
     var sample: SampleInbox?
     var sampleMerges: [String: [Chat]] = [:]
@@ -66,6 +80,13 @@ final class Messenger: ObservableObject {
 
     func start() {
         guard startup == nil else { return }
+        alerts.open = { [weak self] id in
+            guard let self else { return }
+            if let room = self.active?.chat.id, let scope = self.reminderScope,
+               ReminderPlan.id(scope: scope, chat: room) == id { return }
+            self.openedReminder = id
+        }
+        alerts.start()
         try? FileManager.default.removeItem(at: AttachmentDraft.staging)
         startup = Task { [weak self] in await self?.restore() }
     }
@@ -75,6 +96,7 @@ final class Messenger: ObservableObject {
               let cache = OfflineStore(directory: URL.cachesDirectory.appending(path: "mux3-recent"),
                                        store: stored.store, secret: stored.searchKey) else { return }
         self.cache = cache
+        reminderScope = stored.store
         let snapshot = await cache.read()
         guard self.cache === cache, !Task.isCancelled else { return }
         recent = snapshot
@@ -221,6 +243,7 @@ final class Messenger: ObservableObject {
             let present = Set(chats.flatMap(\.rooms))
             drafts = drafts.filter { present.contains($0.key) }
             remember { $0.remember(inbox: chats) }
+            syncReminders()
         } catch {
             guard account === self.account, !Task.isCancelled else { return }
             notice = "Couldn’t sync the inbox. Pull down to retry."
@@ -334,6 +357,9 @@ final class Messenger: ObservableObject {
         try? FileManager.default.removeItem(at: URL.cachesDirectory.appending(path: "mux3-media"))
         try? FileManager.default.removeItem(at: AttachmentDraft.staging)
         stop()
+        openedReminder = nil
+        reminderScope = nil
+        await alerts.clear()
         await cache?.erase()
         cache = nil
         recent = RecentChats()
