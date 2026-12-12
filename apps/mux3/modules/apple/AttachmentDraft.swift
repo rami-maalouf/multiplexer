@@ -14,6 +14,9 @@ struct AttachmentDraft: Identifiable, Transferable, Sendable {
     static let staging = URL.temporaryDirectory.appending(path: "mux3-composer", directoryHint: .isDirectory)
 
     static var transferRepresentation: some TransferRepresentation {
+        FileRepresentation(importedContentType: .movie) { incoming in
+            try document(incoming.file)
+        }
         FileRepresentation(importedContentType: .gif) { incoming in
             try photo(from: incoming.file)
         }

@@ -32,7 +32,7 @@ struct AttachmentPicker: View {
         .foregroundStyle(.primary)
         .accessibilityLabel("Attach")
         .disabled(preparing || thread.sending || thread.editing != nil || thread.messenger.phase == .offline)
-        .photosPicker(isPresented: $picking, selection: $selection, matching: .images, preferredItemEncoding: .current)
+        .photosPicker(isPresented: $picking, selection: $selection, matching: .any(of: [.images, .videos]), preferredItemEncoding: .current)
         .onChange(of: selection) { _, item in
             guard let item else { return }
             selection = nil
@@ -103,7 +103,12 @@ struct AttachmentPreview: View {
                             }
                             .clipShape(RoundedRectangle(cornerRadius: 18)).accessibilityLabel("Photo preview")
                     } else {
-                        Image(systemName: "doc.fill").font(.system(size: 65)).foregroundStyle(.tint)
+                        let movie = item.attachment.mimetype.hasPrefix("video/")
+                        Image(systemName: movie ? "play.rectangle.fill" : "doc.fill")
+                            .font(.system(size: 65)).foregroundStyle(.tint)
+                        if movie {
+                            Text("Sends as a video file.").font(.subheadline).foregroundStyle(.secondary)
+                        }
                     }
                     VStack(spacing: 4) {
                         Text(item.attachment.name).font(.headline)
