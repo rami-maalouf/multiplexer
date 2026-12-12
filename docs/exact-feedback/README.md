@@ -301,6 +301,8 @@ it must keep `!/.exact/diary/`.
 
 ## Sent to the Exact team
 
+Preview verification, 2026-12-11. Rami approved only the [release verification diary](../../apps/multiplexer/.exact/diary/sent/2026-12-11-preview-verification.md). Receipt `bd92e066-4a57-4656-9812-5b249ce8292a` covers one diary, zero command logs and no attachments.
+
 Warm launch, 2026-12-11. Rami approved only the [warm-launch diary](../../apps/multiplexer/.exact/diary/sent/2026-12-11-warm-launch.md). Receipt `c91446a8-77db-403f-8e92-efc13f3fb4f2` covers one diary, zero command logs and no attachments.
 
 Send coordination, 2026-11-13: receipt `1fd77ab5-6f7b-4405-a4cb-7c2e74ce999d`, explicit approval for this one diary; zero command logs or attachments. Comparison diary remains local.

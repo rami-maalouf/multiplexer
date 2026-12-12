@@ -10,3 +10,5 @@ Start iOS verification against a current development app. Build the release vers
 A development receipt should track inputs that contributed to its binary and exclude generated outputs for other build profiles.
 
 On 2026-12-11 the same freshness check stopped all native tests after a development-only rebuild. Switching from synthetic to ordinary sources, the verifier built successfully and then treated generated `out/app.hbc`, `out/app.plan` and `out/module.rs` as stale inputs. This also happens without running a release build.
+
+A second 2026-12-11 reproduction on a fresh checkout took 210 seconds for the first simulator build. Before any other build in that checkout, the verifier rejected generated `schema.rs`, `format.rs` and `baked.rs`. Repeating with unchanged sources reached native tests.

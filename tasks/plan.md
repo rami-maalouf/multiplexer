@@ -4,6 +4,10 @@ Mux (formerly Multiplexer) combines many chat networks into one inbox on a serve
 
 ## Status
 
+**iPhone build 10 (2026-12-11).** The [main AppDrop](https://appdrop.app/d/nb2nfrv68c)
+now serves revision 8 with recipient signing. The returning-session and chat cache
+changes shipped from main at `508e006`. See [release checks](todo.md#iphone-build-10-2026-12-11).
+
 **Returning to a chat (2026-12-11).** The iPhone waits for a session decision before
 offering sign-in. Mux can show the last matching inbox and recent conversations from
 the session store during sync. Each of up to 40 chats keeps its latest 40 messages

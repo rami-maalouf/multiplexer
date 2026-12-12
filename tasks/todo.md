@@ -1,5 +1,12 @@
 # Mux: tasks
 
+## iPhone build 10 (2026-12-11)
+
+- [x] Reproduce the preview gateway test failure. Supply the required Observe fixture and matching app metadata so only the wrong or missing gateway triggers the refusal.
+- [x] Test committed sources with the pinned Exact tree. All 78 app tests and 36 script checks passed including the simulator communication intent fixture. A repeat verification after stale generated outputs passed 16 native tests, light and dark checks and 18 largest-text screens.
+- [x] Verify the compiled snapshot method and the two names it constructs. Confirm the preview and published archives contain identical native modules. Both passed 13 packaging tests. The separate distribution-profile test does not apply to this AppDrop release.
+- [x] Update the existing drop from build 9 revision 7 to build 10 revision 8. Read back recipient signing and send the existing link to Safari on the paired phone. A public revision alone does not confirm device installation.
+
 ## Returning to a chat (2026-12-11)
 
 - [x] Send only the approved warm-launch diary. The [feedback log](../docs/exact-feedback/README.md#sent-to-the-exact-team) records the receipt.
