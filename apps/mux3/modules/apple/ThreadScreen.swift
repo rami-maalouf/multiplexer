@@ -393,6 +393,9 @@ struct ChatDetailsSheet: View {
                 }
                 if model.phase != .offline {
                     Section {
+                        NavigationLink { MediaGallery(thread: thread) } label: {
+                            Label("Photos and videos", systemImage: "photo.on.rectangle")
+                        }
                         if let info = details {
                             NavigationLink { RoomOptions(model: model, details: $details, info: info) } label: {
                                 Label("Chat options", systemImage: "slider.horizontal.3")

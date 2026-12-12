@@ -67,10 +67,11 @@ struct MessageMedia: View {
     }
 }
 
-private struct MediaViewer: View {
+struct MediaViewer: View {
     let line: ChatLine
     let room: String
     let account: MatrixAccount?
+    var fromGallery = false
     @State private var file: URL?
     @State private var picture: UIImage?
     @State private var player: AVPlayer?
@@ -138,7 +139,11 @@ private struct MediaViewer: View {
         do {
             let url: URL
             if let local = line.localFile { url = local }
-            else if let account {
+            else if let account, fromGallery, line.attachment == .photo {
+                url = try await account.imageFile(roomId: room, messageId: line.id, full: true, directory: mediaFolder(account))
+            } else if let account, fromGallery, line.attachment == .video {
+                url = try await account.videoFile(roomId: room, messageId: line.id, directory: mediaFolder(account))
+            } else if let account {
                 url = try await account.mediaFile(roomId: room, messageId: line.id, directory: mediaFolder(account))
             } else { throw CocoaError(.fileNoSuchFile) }
             try Task.checkCancellation()
