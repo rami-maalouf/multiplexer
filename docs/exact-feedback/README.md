@@ -130,7 +130,7 @@ Later-lane evidence (2026-11-04): communities and Requests, finding 122; New Spa
 | 102 | The camera has no recipe (open, view, shutter, stop, a drive's camera), `getPhotoCapabilities` is refused before a track exists, and nothing records a video. | About 15 min | P3 | [the-camera-has-no-recipe-and](issues/20261103-the-camera-has-no-recipe-and.md) |
 | 103 | A compiler-supplied shape such as `Picked` cannot be built, and `contract vocab` does not know it. | About 15 min | P3 | [a-compiler-supplied-shape-such-as](issues/20261103-a-compiler-supplied-shape-such-as.md) |
 | 104 | An action that sets a mutation to `none` and then sends it sends nothing, with no warning. | About 10 min and three drives | P3 | [clearing-a-mutation-and-sending-it](issues/20261103-clearing-a-mutation-and-sending-it.md) |
-| 105 | A `header` in a route forced dark becomes the iOS bar, which draws its title in the light scheme's ink, and `check` does not see it. | About 10 min and four drives | P3 | [a-header-in-a-route-forced](issues/20261103-a-header-in-a-route-forced.md) |
+| 105 | A `header` in a route forced dark becomes the iOS bar, which draws its title in the light scheme's ink, and `check` does not see it (reproduced 2026-12-12). | About 10 min and four drives | P3 | [a-header-in-a-route-forced](issues/20261103-a-header-in-a-route-forced.md) |
 | 106 | A git worktree of an app away from the folder next to the framework cannot build: `exact.mjs` and the framework packages in `package.json` use relative paths. | About 5 min | P3 | [a-worktree-of-an-app-away](issues/20261103-a-worktree-of-an-app-away.md) |
 | 107 | A virtualized list asks `reachstart` once while its top stays in reach, so a request the app held back is never made again; no doc says so. | About 15 min | P3 | [a-virtualized-list-asks-reachstart-once](issues/20261103-a-virtualized-list-asks-reachstart-once.md) |
 | 108 | Adding a package to an app has no app verb (`bun exact.mjs add`), and the framework's `add` writes an absolute `file:` path. | About 4 min | P3 | [adding-a-package-to-an-app](issues/20261103-adding-a-package-to-an-app.md) |
@@ -175,7 +175,7 @@ Later-lane evidence (2026-11-04): communities and Requests, finding 122; New Spa
 | 145 | A scroller whose keyboard inset changes without moving its offset sends no `scroll` event, so the app reads a stale port; fixed locally in exact2 `91d7b12620`. | About 25 min | P3 | [a-scroller-whose-keyboard-inset-changes](issues/20261107-a-scroller-whose-keyboard-inset-changes.md) |
 | 146 | `layout` shows no scroll state (offset, content size, insets) for a windowed list. | About 20 min, host logging by hand | P3 | [layout-shows-no-scroll-state-for](issues/20261107-layout-shows-no-scroll-state-for.md) |
 | 147 | A drive screenshot leaves the keyboard out, so a keyboard bug needs a Simulator recording and a hand-made frame sheet. | About 10 min over two tasks | P3 | [a-drive-screenshot-leaves-the-keyboard](issues/20261107-a-drive-screenshot-leaves-the-keyboard.md) |
-| 148 | Smooth end-follow was left disabled after an earlier limitation. Rechecked 2026-11-13: virtualized keyed reveals are independent; the list style resolves the append jump. | Not timed | P3 | [smooth-scrolling-cannot-be-limited-to](issues/20261107-smooth-scrolling-cannot-be-limited-to.md) |
+| 148 | Smooth end-follow was left disabled after an earlier limitation. Rechecked 2026-11-13: virtualized keyed reveals are independent; the list style resolves the append jump. | Not timed | P3 | [smooth-scrolling-cannot-be-limited-to](issues/closed/20261107-smooth-scrolling-cannot-be-limited-to.md) |
 | 149 | A held device request (a microphone permission) shows only on `clock settle`; `clock +N real` passes in silence, and a disabled-control failure does not name it. | About 15 min, two takes | P3 | [a-held-device-request-shows-only](issues/20261107-a-held-device-request-shows-only.md) |
 | 150 | `state` does not show a state that a `members` file declares. | About 3 min | P3 | [state-does-not-show-a-state](issues/20261107-state-does-not-show-a-state.md) |
 | 151 | After a return, liquid-glass `_UIFlexInteractionPanGestureRecognizer` can stay `.changed` and block every drag (scroll, row swipe, back); taps still work. An `isEnabled` release try did not fix it on device and was reverted. | About 15 min reading the phone log | P1 | [flex-pan-blocks-every-drag-after](issues/20261106-flex-pan-blocks-every-drag-after.md) |
@@ -222,7 +222,7 @@ Later-lane evidence (2026-11-04): communities and Requests, finding 122; New Spa
 | 189 | A windowed iOS list with a fixed header and scrolling pins needs an independently measured header and a synthetic first row. | About ten minutes | P3 | [windowed list header](issues/20261209-windowed-list-header.md) |
 | 190 | Observe includes full URLs and route parameters in navigation metrics. | Two exporter filters and a payload regression test | P1 | [private route values](issues/20261209-observe-private-route-values.md) |
 | 191 | Generated outputs invalidate the verifier’s development receipt, including after a development-only build (2026-12-11). | One repeated iOS verify run | P3 | [cross-profile staleness](issues/20261209-generated-release-inputs-invalidate-development-verify.md) |
-| 192 | A mismatched installed clipboard package produces an origin schema error. | About two minutes | P3 | [package mismatch](issues/20261211-native-package-schema-mismatch.md) |
+| 192 | A mismatched installed clipboard package produces an origin schema error (reproduced 2026-12-12). | About two minutes | P3 | [package mismatch](issues/20261211-native-package-schema-mismatch.md) |
 
 ## What worked well
 
@@ -282,14 +282,14 @@ it must keep `!/.exact/diary/`.
 |---|---|---|---|
 | data entry tests need native package mocks | about 2 min | P3 | [data tests](issues/20261113-native-package-data-tests.md) |
 | bottom-anchored flights need displayed geometry calibration | recording and iteration | P3 | [keyboard geometry](issues/20261113-frame-omits-keyboard-toolbar-lift.md) |
-| native build stages remain quiet (again 2026-12-11) | several minutes | P3 | [build progress](issues/20261112-native-drive-build-progress.md) |
+| native build stages remain quiet (again 2026-12-12) | several minutes | P3 | [build progress](issues/20261112-native-drive-build-progress.md) |
 | members resource cannot name root shape | about 1 min | P3 | [shape ownership](issues/20261103-a-members-file-s-rules-leave.md) |
 
 ## Send field width findings (2026-11-13)
 
 | Finding | Cost | Severity | Evidence |
 |---|---|---|---|
-| a layout transition does not resize a glass or blur material; fixed in [expo/exact#544](https://github.com/expo/exact/pull/544) (open) | about 40 min | P2 | [glass resize](issues/20261113-layout-transition-skips-glass.md) |
+| a layout transition does not resize a glass or blur material; fixed in [expo/exact#544](https://github.com/expo/exact/pull/544) (open) | about 40 min | P2 | [glass resize](issues/closed/20261113-layout-transition-skips-glass.md) |
 | a framework path change leaves a stale duplicate crate | about 15 min | P3 | [build paths](issues/20261113-symlink-framework-source-identity.md) |
 
 ## Send velocity findings (2026-11-13)

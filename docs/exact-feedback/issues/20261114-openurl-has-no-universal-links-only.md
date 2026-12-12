@@ -1,7 +1,11 @@
 # openURL has no "only in an app that claims it" form
 
-- date: 2026-11-14
-- severity: P3
+**Status:** Open
+**Systems:** Apple link handling
+**Severity:** P3
+**Author:** External app development team (original author unrecorded)
+**Date:** 2026-11-14
+
 - cost: about 12 minutes
 
 A chat app opens tapped links in the in-app browser. A link that an installed app claims (a

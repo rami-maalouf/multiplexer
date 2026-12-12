@@ -1,7 +1,11 @@
 # A wrapped row in a list section has a tall gap between its lines
 
-- date: 2026-11-14
-- severity: P3
+**Status:** Open
+**Systems:** Grouped lists, layout
+**Severity:** P3
+**Author:** External app development team (original author unrecorded)
+**Date:** 2026-11-14
+
 - cost: about 6 minutes
 
 A grouped list's section holds a `row gap=8 flex-wrap="wrap"` of buttons (`flex="1 1 40%"`), so

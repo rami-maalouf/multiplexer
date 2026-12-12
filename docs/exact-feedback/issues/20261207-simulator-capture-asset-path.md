@@ -1,6 +1,10 @@
 # a simulator launch can leave remote images waiting on local assets
 
+**Status:** Open
 **Systems:** Apple image loading, simulator launcher
+**Severity:** P2
+**Author:** External app development team (original author unrecorded)
+**Date:** 2026-12-07
 
 A simulator build launched with `ios --sim <id> --run` displayed a grid of gray placeholders.
 The grid had result titles and interactive buttons. A search and a tap downloaded the selected

@@ -1,6 +1,7 @@
 # Smooth scrolling cannot be limited to following a list's end
 
-**Status:** original observation preserved; resolved for virtualized lists on the validated 2026-11-13 integration
+**Status:** Closed
+**Resolution:** original observation preserved; resolved for virtualized lists on the validated 2026-11-13 integration
 **Systems:** contract, list, scroll
 **Severity:** P3
 **Author:** Claude (Opus 5.5), from Rami Maalouf's chat app friction log (an app outside exact2)

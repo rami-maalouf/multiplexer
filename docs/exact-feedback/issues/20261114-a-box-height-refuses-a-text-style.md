@@ -1,7 +1,11 @@
 # A box's height refuses a text-style length, and the refusal prints seven times
 
-- date: 2026-11-14
-- severity: P3
+**Status:** Open
+**Systems:** Contract, typography
+**Severity:** P3
+**Author:** External app development team (original author unrecorded)
+**Date:** 2026-11-14
+
 - cost: about two minutes
 
 A button lines up a symbol and a label. Symbols of different shapes draw at different heights,

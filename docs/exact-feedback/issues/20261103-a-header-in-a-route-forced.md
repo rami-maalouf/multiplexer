@@ -28,3 +28,5 @@ Cost: about 10 minutes and four drives.
 
 Seen on 2026-11-03 at exact2 `ed43ad09a0`, iOS Simulator (iOS 26.5), the route presented with
 `navigationPresentation="fullscreen"`.
+
+On 2026-12-12 the same issue occurred with a full-screen image. In light mode the system title was almost invisible on the fixed dark background. A safe-area row with explicit light ink restored contrast.

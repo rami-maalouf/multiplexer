@@ -1,7 +1,11 @@
 # Long identifier wrapping needs a specific remedy
 
-- date: 2026-11-12
-- severity: P3
+**Status:** Open
+**Systems:** Text layout
+**Severity:** P3
+**Author:** External app development team (original author unrecorded)
+**Date:** 2026-11-12
+
 - cost: about five minutes and two native drives
 
 A profile subtitle containing a long identifier overflowed at the largest accessibility

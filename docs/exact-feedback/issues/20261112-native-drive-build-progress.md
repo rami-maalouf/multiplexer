@@ -1,5 +1,11 @@
 # A screenshot drive is silent during native rebuild stages
 
+**Status:** Open
+**Systems:** Apple build, simulator drives
+**Severity:** P3
+**Author:** External app development team (original author unrecorded)
+**Date:** 2026-11-12
+
 ## What happened
 
 A signed-out screenshot drive announced a native rebuild and its log path, then gave no terminal progress for several minutes. The log showed completed Swift package builds while the command was still pending. Adding a new, not-yet-imported Contract component during that baseline build caused the completed drive to stop with `ios build is stale`. Retrying selected the fast plan path and reached the screen.
@@ -28,3 +34,5 @@ On 2026-12-11 with the pinned integration, a fresh simulator fixture reported
 82 seconds in Cargo and 74 seconds in the Swift package build, partly overlapping.
 After the launch parts message, the build log stayed quiet for over a minute
 while the native modules compiled.
+
+On 2026-12-12 a fresh simulator fixture took 103 seconds for the host build before compiling application modules. Reusing the fixture let subsequent view changes skip native compilation.

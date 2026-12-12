@@ -1,5 +1,11 @@
 # A fixed header over a windowed list
 
+**Status:** Open
+**Systems:** Apple lists, layout
+**Severity:** P3
+**Author:** External app development team (original author unrecorded)
+**Date:** 2026-12-09
+
 **Observed** on iOS at the integration based on `94b8671f70`, 2026-12-09.
 
 A plain list accepts a sticky header, optional pinned content and keyed rows.
