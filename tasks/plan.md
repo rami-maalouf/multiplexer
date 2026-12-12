@@ -4,7 +4,9 @@ Mux (formerly Multiplexer) combines many chat networks into one inbox on a serve
 
 ## Status
 
-**iPhone build 15 (2026-12-12).** The [shared AppDrop](https://appdrop.app/d/nb2nfrv68c) serves revision 13 with recipient signing. A Home swipe beginning inside the bottom indicator strip stays outside content gesture handling across screens. [Simulator and release verification](todo.md#home-swipe-and-build-15-2026-12-12) passed. The persistent phone failure still needs physical confirmation. The framework team received the [Home swipe diary](../docs/exact-feedback/README.md#sent-to-the-exact-team).
+**Scroll return verified on the affected iPhone (2026-12-12).** Two Mux installations had separate containers. The shared AppDrop updated one to build 15 while the installation with the reported freeze still ran build 13. After an approved in-place update of that installation to build 15, the user confirmed scrolling worked and the [new trace](todo.md#scroll-return-on-the-original-installation-2026-12-12) recorded movement on the first drag after four consecutive returns. The two gesture changes were delivered together on this installation. Use the [build-specific collector](../docs/install.md#iphone) for any future repro.
+
+**iPhone build 15 (2026-12-12).** The [shared AppDrop](https://appdrop.app/d/nb2nfrv68c) serves revision 13 with recipient signing. A Home swipe beginning inside the bottom indicator strip stays outside content gesture handling across screens. [Simulator and release verification](todo.md#home-swipe-and-build-15-2026-12-12) passed. Physical verification followed on the original installation, as recorded above. The framework team received the [Home swipe diary](../docs/exact-feedback/README.md#sent-to-the-exact-team).
 
 **iPhone build 14 (2026-12-12).** The [shared AppDrop](https://appdrop.app/d/nb2nfrv68c) served revision 12 with recipient signing. It includes the scroll changes and diagnostic improvements on the pinned host. See [release checks](todo.md#iphone-build-14-2026-12-12). The framework team received the [packaging diary](../docs/exact-feedback/README.md#sent-to-the-exact-team).
 

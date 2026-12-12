@@ -1,8 +1,16 @@
 # Mux: tasks
 
+## Scroll return on the original installation (2026-12-12)
+
+- [x] Correct the build attribution. The original bundle was still build 13. The other Mux installation reported build 15. The shared drop was revision 13, build 15. The prior traces from the original bundle cannot establish that builds 14 or 15 failed. iOS could not retrieve the other installation’s log.
+- [x] Exercise a synthetic inbox through the actual simulator Home icon. Eleven measured returns moved on the first drag. An additional attempt missed the lifecycle timing check and was excluded. The simulator did not reproduce a permanent freeze. The plain UIKit control was inconclusive. An isolated copy with generated data and no messaging SDK, shared storage or session worked on the phone, including manual returns to the inbox and conversation. Removed only the three temporary test apps with approval.
+- [x] Export the published archive locally for the original device identifier. Verify the signature, executable UUIDs, build numbers, app group and extension identity. Update the original installation in place with approval and check the installed build changed from 13 to 15. Neither signed-in installation was opened by automation.
+- [x] R03 confirmed by the user. The new launch in the approved log had four background and return cycles on two lists. Every first drag moved within 1.3 seconds of return. All six recorded post-return drags moved. No single recognizer was proved responsible. The affected copy received both changes together.
+- [x] Check installation identity before reading the log. The collector refuses an absent or ambiguous match. 40 script tests passed, 7 distribution checks skipped without their archive or export inputs. Sent only the approved [diagnostic diary](../docs/exact-feedback/README.md#sent-to-the-exact-team).
+
 ## Home swipe and build 15 (2026-12-12)
 
-- [x] Inspect only the approved numeric scroll log. A fresh build 14 reproduction showed an upward swipe from 16 points above the bottom reaching a swipe row. iOS took the touch for Home. The enabled pan stayed failed through background, return and the next resignation. The observer missed the following attempted drags. No glass pan was active in that sequence.
+- [x] Inspect only the approved numeric scroll log. A trace first attributed to build 14, later identified as build 13, showed an upward swipe from 16 points above the bottom reaching a swipe row. iOS took the touch for Home. The enabled pan stayed failed through background, return and the next resignation. The observer missed the following attempted drags. No glass pan was active in that sequence.
 - [x] Exercise Home on a dedicated iPhone simulator with synthetic rooms. Standard coordinate swipes from the bottom only moved the list. A simulator edge contact reached the actual Home Screen and generated the same initial cancellation in the inbox and chat. The simulator reset the pan on its own, so it did not reproduce the persistent phone failure.
 - [x] Route touches that start within the last 22 points of the iPhone bottom safe area to the window before content hit testing. Leave ordinary taps, accessibility queries and devices without a bottom inset alone. Two isolated UIKit tests passed. Replay all four patches against the upstream revision and match the new source tree.
 - [x] With the change, the same process resumed through 20 Home swipes. The first drag moved the inbox 7 times, conversation 6 times including the keyboard case, Settings 4 times and sheet 3 times. Taps near the lower edges of Search and the composer worked. Tapping next to Send kept focus.
@@ -10,7 +18,7 @@
 - [x] Repeat 10 Home transitions on the final code. All 10 first drags moved rows and the same process resumed. A coordinate tap while the inbox was decelerating stopped it. Waited for settling and selected the visible row by accessibility reference for the chat test. The original fixture had seven cancelled drags in 24 returns. No cancelled drag reached the content observer in 30 returns with the change.
 - [x] Publish build 15 from `b487af06` and confirm revision 13 on the same [shared AppDrop](https://appdrop.app/d/nb2nfrv68c) with recipient signing. The published archive passed the 13 checks again and its debug symbols include the Home indicator code. Restored the verified development build and shut down the dedicated simulator.
 - [x] Send only the approved Home swipe diary and record the [receipt](../docs/exact-feedback/README.md#sent-to-the-exact-team).
-- [ ] R03 needs physical confirmation. Swipe up to Home, reopen directly and drag without navigating away. Repeat inside a conversation and Settings. No interaction with a signed-in phone was performed.
+- [x] R03 subsequently verified on the original installation above.
 
 ## iPhone build 14 (2026-12-12)
 
@@ -27,7 +35,7 @@
 - [x] Interrupt five sheet drags, then repeat twice with the modal observer. The network rows moved on the next swipe. Also drove chat, back, inbox and sheet through six further switches in one process. The observer now records sheet drags separately. A temporary window recognizer deliberately blocked a ninth swipe after eight successful drags. The first row stayed at 7, the log named the recognizer and found none active after dispatch. The next unblocked swipe reached 13. No injected recognizer or synthetic account is in the app.
 - [x] Replay the three pinned patches from the upstream revision and verify the tree. The unmodified-data app passed 80 Bun tests and 16 native tests. Light, dark and largest text checks passed on 18 screens. The script suite passed 37 tests with seven distribution checks skipped. Fixed the missing portrait route template. Matched the installed simulator executable and module binary to the production-source development build, inspected launch and shut down the simulator.
 - [x] Build the Exact 3 tools, migrate 56 files in isolation, and run both iOS checks. Four interrupted drags worked on a reduced comparison screen after UI substitutions. See [Exact 3](../docs/exact3.md) for the 14 remaining import errors, native bridge differences and repeatable command.
-- [ ] R03 remains open for physical verification after a future update. The simulator never reproduced the spontaneous persistent freeze. No signed-in phone interaction or distribution was authorized for this task. The test credentials were unavailable in this Mac's Keychain, so this run did not exercise live account traffic.
+- [x] R03 was later verified on build 15 as recorded above. The simulator never reproduced the spontaneous persistent freeze. No signed-in phone interaction or distribution was authorized for this task. The test credentials were unavailable in this Mac's Keychain, so this run did not exercise live account traffic.
 - [ ] Keep the complete Exact 3 cutover gated on the full native integration and feature tests. The reduced screen cannot validate chat delivery or replace the Mac host.
 
 ## WhatsApp sent checkmark (2026-12-12)
@@ -995,7 +1003,7 @@ T1.1 and T1.2 do not need the server. They can run while Phase 0 waits for DNS.
   server, with no error logged; 4 later sign-outs with logging all worked. Watch for it.
 - [ ] Minor: a preview that starts with a long link leaves "You:" alone on its first line (native text
   wraps whole words). Left as it is.
-- [ ] R03 scrolling frozen after a return to the app (2026-11-06 → 2026-11-07): still open on
+- [x] R03 scrolling frozen after a return to the app (2026-11-06 → 2026-11-07). Verified on build 15 above. Original observations on
   the iPhone. Simulator never reproduced; diagnostics remain (`dd9343b324`, file log
   `584858860a`). Phone log (return=2): `_UIFlexInteractionPanGestureRecognizer` on the Exact
   window stayed `.changed` after the finger lifted (finding 151). A host try that toggled

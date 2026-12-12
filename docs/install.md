@@ -19,6 +19,20 @@ direct install. The direct install was updated separately from build 1 to 7. If 
 two copies, keep the one with your chats signed in until you have confirmed access to
 your encrypted chats in the copy you plan to use.
 
+When investigating a scroll freeze, get permission to read the numeric scroll log on
+the selected device. Use the installed build number, which can differ from the drop
+revision. For example, build 15 was revision 13.
+
+```sh
+bun scripts/ios-scroll-log.ts <device> <build> [bundle-id]
+```
+
+The command checks the installed version before copying only `Library/Caches/scroll-return.log`.
+It does not launch the app. If two copies have the same build, specify the identifier of
+the affected copy. A direct install and an AppDrop install can have separate containers.
+An in-place update can retain older log entries. Check for a new `watching` line after
+the update and match the test time before drawing conclusions.
+
 TestFlight archives have been uploaded, including build 4 on 2026-11-08, but this
 repository does not publish a verified public TestFlight invitation or App Store
 listing. Upload receipts do not establish beta approval or availability.
