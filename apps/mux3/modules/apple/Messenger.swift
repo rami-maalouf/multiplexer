@@ -12,8 +12,10 @@ final class Messenger: ObservableObject {
     @Published var chats: [Chat] = []
     @Published var saved: [SavedLine] = []
     @Published var reconnecting = false
-    private(set) var cache: OfflineStore?
-    var cachedLines: [String: [ChatLine]] = [:]
+    private var cache: OfflineStore?
+    private var recent = RecentChats()
+    private var revision = 0
+    var cachedLines: [String: [ChatLine]] { recent.history }
     @Published var notice: String?
     @Published var labels: [InboxLabel] = []
     @Published var communities: [InboxLabel] = []
@@ -74,10 +76,26 @@ final class Messenger: ObservableObject {
                                        store: stored.store, secret: stored.searchKey) else { return }
         self.cache = cache
         let snapshot = await cache.read()
-        cachedLines = snapshot.history
+        guard self.cache === cache, !Task.isCancelled else { return }
+        recent = snapshot
         drafts = snapshot.drafts
         chats = snapshot.inbox
         if !chats.isEmpty { phase = .offline }
+    }
+
+    func remember(_ change: (inout RecentChats) -> Void) {
+        guard let cache else { return }
+        var next = recent
+        change(&next)
+        guard recent != next else { return }
+        recent = next
+        revision += 1
+        Task { [revision] in
+            do { try await cache.save(next, revision: revision) }
+            catch {
+                if self.cache === cache { notice = "Couldn’t save the offline inbox." }
+            }
+        }
     }
 
     func restore() async {
@@ -198,9 +216,11 @@ final class Messenger: ObservableObject {
                 guard account === self.account, !Task.isCancelled else { return }
                 communities = spaces.map { InboxLabel(id: $0.id, name: $0.name, members: $0.rooms) }
             }
+            guard self.account === account, !Task.isCancelled else { return }
             notice = nil
-            do { try await cache?.save(inbox: chats) }
-            catch { notice = "Couldn’t save the offline inbox." }
+            let present = Set(chats.flatMap(\.rooms))
+            drafts = drafts.filter { present.contains($0.key) }
+            remember { $0.remember(inbox: chats) }
         } catch {
             guard account === self.account, !Task.isCancelled else { return }
             notice = "Couldn’t sync the inbox. Pull down to retry."
@@ -316,7 +336,7 @@ final class Messenger: ObservableObject {
         stop()
         await cache?.erase()
         cache = nil
-        cachedLines = [:]
+        recent = RecentChats()
         routes = [:]
         labels = []
         communities = []

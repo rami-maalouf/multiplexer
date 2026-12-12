@@ -61,8 +61,10 @@ enum ModelTests {
         let cache = OfflineStore(directory: directory, store: id, secret: key)!
         precondition(OfflineStore(directory: directory, store: "../escape", secret: key) == nil)
         precondition(OfflineStore(directory: directory, store: id, secret: nil) == nil)
-        try await cache.save(inbox: sample.chats)
-        try await cache.save(room: maya.room, lines: lines, draft: draft)
+        recent.remember(inbox: sample.chats)
+        recent.remember(room: maya.room, lines: lines, draft: draft)
+        try await cache.save(recent, revision: 2)
+        try await cache.save(RecentChats(), revision: 1)
         let sealed = directory.appending(path: id + ".sealed")
         var contents = try Data(contentsOf: sealed)
         for value in [maya.name, lines[0].text, draft.text, key] {
@@ -78,8 +80,8 @@ enum ModelTests {
         let corrupt = await cache.read()
         precondition(corrupt.inbox.isEmpty)
         await cache.erase()
-        try await cache.save(inbox: sample.chats)
+        try await cache.save(recent, revision: 3)
         precondition(!FileManager.default.fileExists(atPath: sealed.path))
-        print("passed animated gif detection, inbox filters, draft validation, history limits, pruning, encrypted restore, tamper rejection and logout")
+        print("passed animated gif detection, inbox filters, draft validation, history limits, pruning, out-of-order writes, encrypted restore, tamper rejection and logout")
     }
 }

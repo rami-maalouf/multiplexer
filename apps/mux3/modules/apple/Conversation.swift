@@ -150,15 +150,8 @@ final class Conversation: ObservableObject {
     }
 
     func persist() {
-        guard let cache = messenger.cache, !messenger.isSample else { return }
-        let draft = editing == nil ? draft : oldDraft
-        let room = room
-        let recent = Array(lines.suffix(60))
-        messenger.cachedLines[room] = recent
-        Task {
-            do { try await cache.save(room: room, lines: recent, draft: draft) }
-            catch { notice = "Couldn’t save the offline conversation." }
-        }
+        let saved = editing == nil ? draft : oldDraft
+        messenger.remember { $0.remember(room: room, lines: lines, draft: saved) }
     }
 
     func close() {
