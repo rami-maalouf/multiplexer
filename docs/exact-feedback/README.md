@@ -226,6 +226,11 @@ Later-lane evidence (2026-11-04): communities and Requests, finding 122; New Spa
 | 193 | Pressable padding around a focused field needs its own focus retention. | About a minute | P3 | [composer focus](issues/20261212-chat-recipe-omits-focus-retention-on.md) |
 | 194 | A migrated controls screen passes the iOS build and launches into a menu error. | About 12 min | P1 | [apple-migration-accepts-menu-controls-that](issues/20261212-apple-migration-accepts-menu-controls-that.md) |
 | 195 | A fullscreen transition does not make the image zoomable. A native pinch needs a separate test driver. | About two minutes of lookup and a native view | P3 | [fullscreen photo](issues/20261212-a-fullscreen-photo-needs-a-native.md) |
+| 196 | Generated Apple event names and a shadowed hook stop an app-owned view from compiling. | About 3 min | P2 | [native view compile](issues/20261212-an-app-owned-native-view-can.md) |
+| 197 | A native message callback fails to trigger a bound action on iOS. | About 3 min | P2 | [message dispatch](issues/20261212-apple-native-view-messages-disappear-before.md) |
+| 198 | An app-owned Swift module needs an external linker step for a static XCFramework. | Separate builds per SDK | P2 | [link inputs](issues/20261212-apple-app-modules-cannot-declare-a.md) |
+| 199 | The Apple native view recipe points to a different registration API. | About 2 min | P2 | [registration example](issues/20261212-the-native-view-recipe-describes-a.md) |
+| 200 | Hiding the system bar leaves the pushed screen without a working back swipe. | Separate gesture handling | P2 | [edge swipe](issues/20261212-a-custom-navigation-bar-loses-the.md) |
 
 2026-12-12 added interrupted-drag evidence to 151 and a copied build directory reproduction to 30.
 
