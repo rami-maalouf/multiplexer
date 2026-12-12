@@ -1,4 +1,146 @@
-# Exact 3 migration checks
+# Mux on Exact 3 for iPhone
+
+The [experiment](../apps/mux3/app.contract) runs on Expo's
+[Exact 3 at 79621c62](https://github.com/expo/exact3/tree/79621c62a4540c0a089f229d4bcf62845575b1dc).
+It has separate app identifiers, a separate Keychain entry and its own Matrix stores.
+Build 16 and the Mac app still use the [pinned Exact 2 host](../patches/exact/README.md).
+
+## Try it
+
+With the local simulator kit, unzip `mux3-simulator.zip`, keep the folder together
+and open **Launch Mux 3.command**. The kit includes the simulator bundle and
+launcher. It requires Xcode with an iPhone 17 Pro simulator runtime and Bun.
+
+From the Mux worktree on `experiment/exact3-parity`, run the following on an Apple silicon Mac.
+The launcher reuses a built app. The [build steps](#build-from-source) are needed on a fresh checkout.
+
+```sh
+./scripts/run-mux3.sh
+```
+
+This selects or creates an iPhone 17 Pro named **Mux Exact 3 Parity**. Device Hub
+or Simulator opens the phone. Choose **Explore sample inbox** to try it without
+an account. Open Maya Chen, swipe a message right to reply, hold a bubble to
+react, or tap the name for chat info. Tap the inbox title to find Settings and
+leave the preview. Sample messages disappear on relaunch.
+
+Use **Sign in with Matrix** for a designated test account. The homeserver and
+password go to the Matrix login flow. Use HTTPS outside the loopback test.
+Every fresh install can create another Matrix device. Sign out in Settings when done.
+This removes the server session and clears local stores on success. Forgetting an
+unavailable session clears the device only.
+
+`./scripts/run-mux3.sh --build` rebuilds first. An explicit simulator UDID selects
+that phone. `--headless` suppresses the window. For a separate CoreSimulator set,
+set `MUX3_SIMULATOR_SET` to its existing directory. That mode is always headless.
+
+## What runs where
+
+[Contract](../apps/mux3/app.contract) owns the route stack for the inbox, chat
+and settings. [MuxModule](../apps/mux3/modules/apple/MuxModule.swift) mounts
+SwiftUI inside each native view, including back navigation and session teardown.
+The module passes opaque route tokens through Exact's change events. Matrix
+room IDs and message text stay out of route URLs. The screens call the existing
+[MatrixCore](../matrix-core/Sources/MatrixCore) API. The Matrix SDK handles sync,
+encryption and the actual send queue.
+
+The original 56 Contract files have a [separate migration check](#direct-import-of-the-shipping-app).
+That path still fails with 14 diagnostics on the revision above. These screens
+use iOS APIs for the missing capabilities. The experiment measures how much of
+the iPhone workflow can run on the new host. It cannot establish that Exact 3's
+own list recognizers fix the production scroll issue, or that the TypeScript
+and Contract app can move across unchanged.
+
+## Build from source
+
+Tested with Apple silicon, Xcode 27.2, the iOS 27.2 simulator, Bun and Rust
+1.100.1. The deployment target is iOS 17. Reserve several GB for the simulator, build cache and tools. The build looks for an adjacent
+`../exact3` checkout by default. An explicit `EXACT3` takes precedence.
+Use a separate checkout at the revision above and its pinned toolchain.
+
+```sh
+export EXACT3=/path/to/exact3
+(
+  cd "$EXACT3" || exit 1
+  export CARGO_PROFILE_DEV_DEBUG=0 CARGO_INCREMENTAL=0
+  cargo build --locked -p contract -p exact-cli --bin contract --bin exact
+  cargo build --locked -p exact-apple-tool
+)
+./scripts/build-mux3.sh simulator
+./scripts/run-mux3.sh
+./scripts/build-mux3.sh device
+./scripts/package-mux3.sh
+```
+
+| Output under `research/mux3` | Purpose |
+| --- | --- |
+| `Mux.app` | Ad hoc signed arm64 simulator build, `org.exact.skeleton.mux3-core.development`. |
+| `device/Mux.app` | Unsigned arm64 device build, `com.ramimaalouf.multiplexer.exact3`. A provisioning profile and signature are required to install on an iPhone. |
+| `mux3-simulator.zip` | Portable simulator kit with a launcher. |
+| `mux3-iphone-unsigned.zip` | The unsigned device app only. This is not an installable IPA. |
+| `simulator/`, `device/` | Per-platform static libraries and JSON plan and build reports. |
+
+The [build script](../scripts/build-mux3.sh) uses the repository's checksum-verified
+Matrix SDK 26.10.27 setup when the binary is absent. It compiles the SDK bindings
+and MatrixCore separately. A [scoped xcrun wrapper](../scripts/exact3/xcrun) passes
+the target's link inputs to the final Swift invocation containing MuxModule.
+The target also uses the existing phone contacts helper, photo scroll view, network
+marks, app icon and reaction catalog. Temporary asset conversion leaves source
+assets intact. No Exact checkout or generated host source needs a patch.
+[Exact3Compatibility](../apps/mux3/modules/apple/Exact3Compatibility.swift)
+adapts three event spellings and a shadowed method on this revision. Recheck
+those adapters and the link arguments when changing the Exact revision.
+
+## Repeat the checks
+
+```sh
+./scripts/test-mux3.sh
+bun scripts/exact3/smoke.ts
+```
+
+The model tests run locally. The [iOS test](../scripts/exact3/smoke.ts) uses a
+new simulator in its own device set, two app identifiers, and a disposable
+[Synapse homeserver](../scripts/exact3/fixture.ts) bound only to loopback.
+It requires a simulator build, an available iPhone 17 Pro runtime, Bun and uv.
+First use downloads the pinned driver and Python packages. For a larger scratch
+volume, set `MUX3_TEST_TMPDIR` to an existing directory. The test generates its
+own accounts, checks delivery against the server, signs out both apps, then
+stops the server and removes the test simulator. No existing account is needed.
+
+## Verification on 2026-12-12
+
+| Area | Result |
+| --- | --- |
+| Interruption and restoration | The clean simulator run switched away mid-drag, resumed the same process and moved the inbox on the first drag. It sent and received messages in a 52-message chat, stopped the server and the app, reopened the cached chat with its draft, then reconnected. A separate run also exercised a search sheet and reading older messages during an incoming event. |
+| Encryption | Two independent app installs exchanged and decrypted messages in a private Megolm room. The server had ciphertext events and neither test string in its timeline. Both app sessions were removed on sign-out. This does not test recovery of old keys from another device. |
+| Chat actions | Verified a swipe reply, edit, reaction from the searchable 1,906-entry catalog, text forwarding, a bookmark jump and a link opening in the in-app browser. Searched older indexed messages and a chat's photos. Read receipts default off. With them enabled the peer saw Read after the latest messages were visible. |
+| Organization | Exercised labels, pin and mute, merging and unmerging chats, separate drafts and destinations, accepting an invitation, creating a space and adding a chat. Created an encrypted group, invited a test user, changed a local nickname and updated the shared group name and picture. |
+| Reminders and scheduling | A local reply reminder uses a generic notification and a session-specific hashed identifier. Tapping opened the right chat from suspension and after termination. The device schedules the next 60 reminders. Delayed messages are separate. A test server with delayed events enabled accepted cancellation and delivered a scheduled message while Mux was stopped. The disabled server hid scheduling. |
+| Media | Sent a still photo, file, animated GIF, video and synthetic voice clip. The GIF matched its input byte for byte. Opened the gallery, played video, zoomed profile pictures and exercised audio speed controls. The photo library picker accepts videos. GIF search from an external service is outside this build. |
+| Local state and accessibility | Tested light and dark, a compact phone, the largest text setting and the keyboard. The optional Contacts setting handled denial, authorization and revocation on a disposable simulator. Model tests check that original names replace address-book names in saved rows and merged tabs. |
+| Existing app | All 80 app tests and 41 repository script tests passed using the pinned Apple notification source and a dedicated simulator. Seven release checks need the shipping archives or distribution exports. |
+
+The encrypted offline snapshot holds at most 300 chats, 16 recent histories
+of up to 60 messages, and the associated drafts. It uses AES-GCM with a
+session-specific Keychain secret. The model suite checks wrong keys, tampering,
+out-of-order saves, eviction and sign-out. Cached chats stay read-only for
+sending until the session reconnects. The OS may reclaim cache files.
+
+## What still needs a separate test
+
+Use a dedicated signed device build before drawing conclusions about swiping
+Home on the affected phone, microphone audio, camera capture or successful
+on-device speech recognition. The simulator exercises picker paths and permission
+failures. Production APNs, notification service extensions and the shipping app
+group are not configured here. Local reply reminders work independently of push.
+Live network bridges, remote contact matching, production account recovery,
+desktop and distribution remain outside the verified scope. The sample network
+badges use fixture data. No real bridge accounts were connected.
+
+## Direct import of the shipping app
+
+The full check was repeated on `79621c62`. It produced the same six unavailable
+imports and eight missing exports as the earlier experiment below.
 
 The shipping app still uses the [pinned Apple host](../patches/exact/README.md).
 On 2026-12-12 the Exact 3 checkout at
@@ -6,7 +148,7 @@ On 2026-12-12 the Exact 3 checkout at
 could migrate all 56 Contract files. Both full iOS checks failed. No compatibility
 stubs were added to Mux.
 
-## Repeat the import check
+### Repeat the import check
 
 From the Mux repository, point `EXACT3` at a separate Exact 3 checkout. Build
 the tools using its pinned Rust toolchain. Choose a new destination outside both
@@ -28,10 +170,10 @@ environment, SDK binaries, old host projects, and signing assets.
 |---|---|
 | `contract-ios.json` | Six imports across media capture, camera, speech recognition, recording and in-app browser lack standard modules. Eight more refer to unavailable clipboard and notification exports. |
 | `exact-ios.json` | The iOS planner refuses the first missing import before emitting a bundle. |
-| Apple integration | The native view context exposes scheduling. Mux also needs session isolation, data and cache directories, change notifications and the asynchronous Matrix bridge. Validate those and the SDK linkage before trying a login. |
+| Apple integration | The native view context alone lacks the shipping module's storage and asynchronous bridge. The experiment above supplies an app-owned session and links MatrixCore through Swift. |
 | Desktop | The beta checkout does not include the production macOS app host. Keep the existing Mac build usable. |
 
-## Native comparison
+### Earlier native comparison
 
 A separate simulator build imported the migrated `BottomBar` against 30
 synthetic rows. The Contract compiler accepted the screen. Apple admission

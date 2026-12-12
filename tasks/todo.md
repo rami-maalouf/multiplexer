@@ -1,5 +1,15 @@
 # Mux: tasks
 
+## Exact 3 iPhone experiment (2026-12-12)
+
+- [x] Recheck the 56-file migration on Expo Exact 3 `79621c62`. Six unavailable imports and eight missing exports remain. The [run guide](../docs/exact3.md) separates those reports from the independent three-route app.
+- [x] Build simulator and unsigned device bundles for arm64, verify the iOS 17 deployment target and the simulator signature. Open the dedicated iPhone through Device Hub, launch the unpacked simulator kit and compare both installed binaries with their build outputs.
+- [x] Exercise a fresh local Synapse server with two accounts and two app installs. The first drag after interruption scrolled the inbox without a new process. Both apps exchanged and decrypted messages. The server timeline had ciphertext and neither plaintext. Reopen a cached chat and draft while the server is down, reconnect and verify both app sessions are removed on sign-out.
+- [x] Exercise reply, edit, forward, reaction, search, read receipt, bookmark, label, request, merge, space, group name and picture, invitation, reminders and scheduled delivery. Test the reminder with the app suspended and after termination. An empty SpringBoard tap must leave the process stopped before the banner tap counts.
+- [x] Verify photo, video, animated GIF, document and voice transfers, zoomable pictures, web links, the media grid and denied or revoked contact access. Check light, dark, compact and large-text layouts. Run the model suite, 80 existing app tests and 41 script tests. Seven archive checks need separate release artifacts.
+- [x] Send only the [approved Exact 3 diary](../docs/exact-feedback/README.md#sent-to-the-exact-team). Leave the 22 other pending diaries local.
+- [ ] Before a release, verify a separately signed iPhone build, the affected phone’s foreground gestures, recovery keys, live bridges, physical capture, speech and the push extension. The experiment has no distributor signature or production APNs integration.
+
 ## iPhone media viewer (2026-12-12)
 
 - [x] Release build 16 from `ad51d6a6` on the existing [shared AppDrop](https://appdrop.app/d/nb2nfrv68c). Read back build 16, revision 14 and recipient signing. Export that same archive locally with the direct installation's profiles, verify app and extension identifiers, UUIDs, signature and app group, then update in place. iOS reported build 15 before and 16 after. Neither signed-in app was launched.

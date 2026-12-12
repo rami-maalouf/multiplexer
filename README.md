@@ -160,6 +160,7 @@ slowed the work became a written finding for its team, in
 
 | Folder | What it is |
 |---|---|
+| [`apps/mux3/`](apps/mux3/) | The isolated [Exact 3 iPhone experiment](docs/exact3.md). Run `./scripts/run-mux3.sh` and choose **Explore sample inbox**. |
 | [`apps/multiplexer/`](apps/multiplexer/) | The iOS and Mac app, built with Exact. `app.contract` is the view, `app.ts` the data, `modules/apple/` the native module. |
 | [`cli/`](cli/) | `mx`, the Mac command-line client with JSONL reads and policy-controlled writes. |
 | [`matrix-core/`](matrix-core/) | The Swift package that wraps matrix-rust-sdk, with its own tests. `NOTES.md` explains how it links. |
