@@ -184,8 +184,12 @@ struct ThreadScreen: View {
                             if item.id == thread.firstUnread {
                                 Text("New messages").font(.caption.weight(.medium)).foregroundStyle(accent.color)
                             }
-                            bubble(item, showSender: !thread.chat.direct && !item.own && (previous?.sender != item.sender || dateBreak),
-                                   last: item.id == lastOwn)
+                            let showSender = !thread.chat.direct && !item.own && (previous?.sender != item.sender || dateBreak)
+                            if item.waitingForKey == true {
+                                lockedMessage(item, showSender: showSender)
+                            } else {
+                                bubble(item, showSender: showSender, last: item.id == lastOwn)
+                            }
                         }
                         .background(thread.highlight == item.id ? accent.color.opacity(0.19) : .clear, in: RoundedRectangle(cornerRadius: 12))
                         .id(item.id)
@@ -249,6 +253,18 @@ struct ThreadScreen: View {
             do { try await account.markRead(roomId: thread.room) }
             catch { if reported == last.id { reported = nil } }
         }
+    }
+
+    private func lockedMessage(_ item: ChatLine, showSender: Bool) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            if showSender { Text(item.sender).font(.caption.weight(.medium)) }
+            Label("Waiting for encryption keys", systemImage: "lock")
+                .font(.subheadline)
+                .padding(.horizontal, 14).padding(.vertical, 10)
+                .background(Color(uiColor: .secondarySystemBackground), in: RoundedRectangle(cornerRadius: 18))
+        }
+        .foregroundStyle(.secondary)
+        .frame(maxWidth: .infinity, alignment: item.own ? .trailing : .leading)
     }
 
     private func bubble(_ item: ChatLine, showSender: Bool, last: Bool) -> some View {

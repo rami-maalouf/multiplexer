@@ -83,7 +83,7 @@ extension ChatLine {
         case .sent: state = !item.readBy.isEmpty ? "Read" : item.isDelivered ? "Delivered" : "Sent"
         }
         self.init(id: item.id, sender: item.isOwn ? "You" : item.senderName,
-                  text: item.waitingForKey ? "Waiting for encryption keys" : item.body,
+                  text: item.body,
                   date: Date(timeIntervalSince1970: Double(item.timestamp) / 1000), own: item.isOwn,
                   status: item.isOwn ? state : "", event: item.eventId,
                   editable: item.isEditable, edited: item.isEdited,
@@ -91,6 +91,7 @@ extension ChatLine {
                   reactions: item.reactions.map { Reaction(id: $0.key, count: $0.count, mine: $0.isMine) },
                   attachment: item.image != nil ? .photo : item.video != nil ? .video : item.audio != nil ? .audio : item.file != nil ? .file : nil,
                   fileName: item.file?.name ?? (item.audio?.isVoice == true ? "Voice message" : ""),
-                  deleted: item.isDeleted, uploadProgress: item.uploadProgress, waveform: item.audio?.waveform)
+                  deleted: item.isDeleted, waitingForKey: item.waitingForKey,
+                  uploadProgress: item.uploadProgress, waveform: item.audio?.waveform)
     }
 }

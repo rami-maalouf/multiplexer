@@ -111,6 +111,7 @@ struct ChatLine: Identifiable, Equatable, Codable {
     var localFile: URL?
     var fileName = ""
     var deleted: Bool?
+    var waitingForKey: Bool?
     var uploadProgress: Double?
     var waveform: [Double]?
     var quoteValue: Quote { Quote(id: id, author: own ? "You" : sender, text: summary) }

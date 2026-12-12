@@ -109,7 +109,10 @@ enum ModelTests {
         tabs.remember(inbox: [])
         tabs.remember(inbox: [merged])
         precondition(tabs.resolve("test") == nil)
-        let lines = (1...80).map { ChatLine(id: String($0), sender: "test", text: "synthetic payload", date: date, own: false) }
+        let locked = ChatLine(id: "locked", sender: "test", text: "", date: date, own: false, waitingForKey: true)
+        let literal = ChatLine(id: "literal", sender: "test", text: "Waiting for encryption keys", date: date, own: false)
+        let lines = (1...78).map { ChatLine(id: String($0), sender: "test", text: "synthetic payload", date: date, own: false) }
+            + [locked, literal]
         let draft = ComposerDraft(text: "keep this", quote: lines.last!.quoteValue)
         var recent = RecentChats()
         recent.remember(inbox: sample.chats)
