@@ -1,12 +1,12 @@
 #!/bin/bash
-# only the simulator link containing our app-owned module needs matrix.
+# only the selected apple link containing our app-owned module needs matrix.
 set -euo pipefail
-if [[ "${1:-} ${2:-} ${3:-}" == "--sdk iphonesimulator swiftc" ]]; then
+if [[ "${1:-} ${2:-} ${3:-}" == "--sdk $MUX3_SDK swiftc" ]]; then
   for source in "$@"; do
     if [[ "$source" == "$MUX3_MODULE" ]]; then
       args=()
       for arg in "$@"; do
-        if [[ "$arg" == arm64-apple-ios16.0-simulator ]]; then arg=arm64-apple-ios17.0-simulator; fi
+        if [[ "$arg" == arm64-apple-ios16.0 || "$arg" == arm64-apple-ios16.0-simulator ]]; then arg="$MUX3_TARGET"; fi
         args+=("$arg")
       done
       exec /usr/bin/xcrun "${args[@]}" "$MUX3_PHOTO_VIEW" -I "$MUX3_LIB" -I "$MUX3_FFI/Headers" \
