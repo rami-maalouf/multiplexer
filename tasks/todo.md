@@ -2,6 +2,8 @@
 
 ## Mobile UX review (2026-12-12)
 
+- [x] Send only the approved profile picture diary and verify the remaining diaries and command logs stayed local.
+
 - [x] Pass 80 app tests, 16 native iOS tests and the feedback format check. Verify light and dark appearance and check 18 screens at the largest text size.
 
 - [x] Reproduce a profile picture tap doing nothing. Verify single-tap opening from a direct chat and a group member in the iPhone simulator, dismissal to the same profile, noninteractive initials, dark and light contrast and large text. The synthetic fixture uses a local image. A live Matrix image download and physical iPhone remain unverified.

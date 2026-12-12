@@ -7,6 +7,7 @@ Mux (formerly Multiplexer) combines many chat networks into one inbox on a serve
 **Profile pictures (2026-12-12).** Chat info and member profiles open a full-screen
 picture from the cached preview. Only the viewer requests a larger Matrix image,
 cached separately at up to 1440 pixels per side. See the [mobile UX review](todo.md#mobile-ux-review-2026-12-12).
+The [feedback log](../docs/exact-feedback/README.md#sent-to-the-exact-team) records the profile picture diary receipt.
 
 **Conversation position (2026-12-11).** Only the first displayed answer can
 position a chat at its unread divider. A delayed live answer can still add the

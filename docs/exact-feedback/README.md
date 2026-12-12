@@ -301,6 +301,8 @@ it must keep `!/.exact/diary/`.
 
 ## Sent to the Exact team
 
+Profile pictures, 2026-12-12. Receipt `0c52ea74-6f53-4824-b522-eecd6a0ee0c3` covers only the [approved diary](../../apps/multiplexer/.exact/diary/sent/2026-12-11-profile-pictures.md), with no command logs or attachments.
+
 Conversation position, 2026-12-11. Receipt `0206d506-8c7a-4b1d-933c-142a1e2a845f` covers only the approved diary, with no command logs or attachments.
 
 Preview verification, 2026-12-11. Rami approved only the [release verification diary](../../apps/multiplexer/.exact/diary/sent/2026-12-11-preview-verification.md). Receipt `bd92e066-4a57-4656-9812-5b249ce8292a` covers one diary, zero command logs and no attachments.
