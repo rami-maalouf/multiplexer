@@ -23,3 +23,8 @@ During a native review drive on 2026-11-18, the build log contained only three c
 On 2026-12-09, switching the data module from fixture to production made
 `verify ios` reject its baked bytecode, plan and module source as newer than
 the installed receipt. An explicit `ios` build refreshed the receipt.
+
+On 2026-12-11 with the pinned integration, a fresh simulator fixture reported
+82 seconds in Cargo and 74 seconds in the Swift package build, partly overlapping.
+After the launch parts message, the build log stayed quiet for over a minute
+while the native modules compiled.
