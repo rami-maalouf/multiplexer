@@ -1,7 +1,7 @@
 # Mux on Exact 3 for iPhone
 
 The [experiment](../apps/mux3/app.contract) runs on the local Exact 3 branch
-`feat/ios-package-calls`, based on [Expo's 8de994f7](https://github.com/expo/exact3/tree/8de994f73a3639ae3fb811579dc5135d1caa46d1).
+`feat/ios-package-calls` at `55628e0d`, based on [Expo's b2782ad0](https://github.com/expo/exact3/tree/b2782ad0262898d1ffe9f4c1d704cde351e383dd).
 It has separate app identifiers, a separate Keychain entry and its own Matrix stores.
 Build 16 and the Mac app still use the [pinned Exact 2 host](../patches/exact/README.md).
 
@@ -105,12 +105,16 @@ export EXACT3=/path/to/exact3
 
 The [build script](../scripts/build-mux3.sh) uses the repository's checksum-verified
 Matrix SDK 26.10.27 setup when the binary is absent. It compiles the SDK bindings
-and MatrixCore separately. A [scoped xcrun wrapper](../scripts/exact3/xcrun) passes
-the target's link inputs to the final Swift invocation containing MuxModule.
-The target also uses the existing phone contacts helper, photo scroll view, network
-marks, app icon and reaction catalog. Temporary asset conversion leaves source
-assets intact. The local Exact 3 changes add standalone iOS package dispatch.
-Build scripts leave generated host sources alone.
+and MatrixCore separately. A [scoped xcrun wrapper](../scripts/exact3/xcrun) supplies
+the Matrix libraries, phone contacts helper and photo viewer to the final
+Swift invocation containing MuxModule. This keeps the third-party link
+inputs in Mux until Exact supports external native packages. The build
+reuses network marks, the app icon and the reaction catalog.
+
+The [iOS manifest](../apps/mux3/app.json) sets the Swift deployment target,
+device family, status bar and four permission explanations. The script
+checks these settings before signing. It still packages the name, icon,
+URL scheme and separate device identifier.
 The [upstream iOS message fix](https://github.com/expo/exact3/pull/710)
 lets the native views expose their controls directly and pass route messages to Contract.
 
@@ -144,6 +148,7 @@ is visible. The draft must stay in its original conversation.
 
 | Area | Result |
 | --- | --- |
+| Apple builds | The original Exact output and the packaged app both declare iOS 17.0 in the executable and plist on simulator and device. Both include the declared camera, microphone, contacts and speech purposes, a visible status bar and iPhone and iPad families. Only the simulator bundle is signed. |
 | Clipboard | Copied a multiline received message containing quotes, accented text and Arabic. Reopened offline, copied a sent message, checked the draft and reconnected. The test reads the simulator clipboard after each action. |
 | Photos | Sent a captioned photo through Synapse. Copied the caption as text and pasted the image into another app with the system Paste control. It decoded the 120 by 120 PNG. The model test covers metadata removal, size limits and unreadable data. |
 | Interruption and restoration | The clean simulator run switched away mid-drag, resumed the same process and moved the inbox on the first drag. It sent and received messages in a 52-message chat, stopped the server and the app, reopened the cached chat with its draft, then reconnected. A separate run also exercised a search sheet and reading older messages during an incoming event. |
@@ -178,8 +183,9 @@ badges use fixture data. No real bridge accounts were connected.
 
 ## Direct import of the shipping app
 
-The full check was repeated on `79621c62` and `9a004608`. Both produced the same six unavailable
-imports and eight missing exports as the earlier experiment below.
+The full check on `79621c62`, `9a004608` and the local branch based on
+`b2782ad0` produced the same six unavailable imports and eight missing
+exports as the earlier experiment below.
 
 The shipping app still uses the [pinned Apple host](../patches/exact/README.md).
 On 2026-12-12 the Exact 3 checkout at

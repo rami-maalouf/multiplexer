@@ -3,7 +3,15 @@
   "short_name": "Mux",
   "id": "com.ramimaalouf.multiplexer.exact3",
   "app": { "id": "com.ramimaalouf.multiplexer.exact3", "name": "Mux" },
-  "host": { "ios": { "minimumOS": "17.0", "deviceFamily": ["iphone", "ipad"] } },
+  "host": { "ios": { "minimumOS": "17.0", "deviceFamily": ["iphone", "ipad"], "statusBarHidden": false } },
+  "apple": {
+    "permissions": {
+      "NSMicrophoneUsageDescription": "Record voice messages for your chats.",
+      "NSSpeechRecognitionUsageDescription": "Transcribe a voice message on this device when you choose to.",
+      "NSContactsUsageDescription": "Match your contacts to chats on this iPhone. Your address book stays on this device.",
+      "NSCameraUsageDescription": "Take a photo for a conversation."
+    }
+  },
   "start_url": "/",
   "display": "standalone",
   "packages": ["@exact/clipboard"],

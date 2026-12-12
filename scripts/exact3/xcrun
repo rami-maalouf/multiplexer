@@ -4,12 +4,7 @@ set -euo pipefail
 if [[ "${1:-} ${2:-} ${3:-}" == "--sdk $MUX3_SDK swiftc" ]]; then
   for source in "$@"; do
     if [[ "$source" == "$MUX3_MODULE" ]]; then
-      args=()
-      for arg in "$@"; do
-        if [[ "$arg" == arm64-apple-ios16.0 || "$arg" == arm64-apple-ios16.0-simulator ]]; then arg="$MUX3_TARGET"; fi
-        args+=("$arg")
-      done
-      exec /usr/bin/xcrun "${args[@]}" "$MUX3_PHOTO_VIEW" "$MUX3_LIB/PhoneContacts.swift" -I "$MUX3_LIB" -I "$MUX3_FFI/Headers" \
+      exec /usr/bin/xcrun "$@" "$MUX3_PHOTO_VIEW" "$MUX3_LIB/PhoneContacts.swift" -I "$MUX3_LIB" -I "$MUX3_FFI/Headers" \
         "$MUX3_LIB/libMatrixCore.a" "$MUX3_LIB/libMatrixRustSDK.a" "$MUX3_FFI/libmatrix_sdk_ffi.a" \
         -framework Security -framework SystemConfiguration -lsqlite3 -lz -lc++
     fi

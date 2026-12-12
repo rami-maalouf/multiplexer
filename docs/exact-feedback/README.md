@@ -233,6 +233,8 @@ Later-lane evidence (2026-11-04): communities and Requests, finding 122; New Spa
 | 200 | Hiding the system bar leaves the pushed screen without a working back swipe. | Separate gesture handling | P2 | [edge swipe](issues/20261212-a-custom-navigation-bar-loses-the.md) |
 | 201 | A notification can open the right screen from the background and lose its destination after termination. | About 3 min | P2 | [notification launch](issues/20261212-cold-notification-launches-do-not-reach.md) |
 | 202 | The iOS planner selects a build for a standard package command that the runtime cannot execute. | About 5 min to isolate | P2 | [package commands](issues/20261212-ios-package-commands.md) |
+| 203 | The standalone Swift target stays on iOS 16 when the manifest requests iOS 17. | About 2 min | P2 | [deployment target](issues/20261212-ios-deployment-target.md) |
+| 204 | The standalone Apple bundle drops the native view’s device purpose strings. | About 2 min | P2 | [device purposes](issues/20261212-ios-device-purposes.md) |
 
 2026-12-12 added interrupted-drag evidence to 151 and a copied build directory reproduction to 30.
 

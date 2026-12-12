@@ -12,15 +12,16 @@ for tool in contract exact exact-apple-tool; do
   if [[ ! -x "$bin/$tool" ]]; then echo "missing $bin/$tool. follow docs/exact3.md to build the tools." >&2; exit 2; fi
 done
 sdk="$root/apps/multiplexer/modules/apple"
+minimum="$(plutil -extract host.ios.minimumOS raw "$app/app.json")"
 platform="${1:-simulator}"
 case "$platform" in
   simulator)
-    export MUX3_SDK=iphonesimulator MUX3_TARGET=arm64-apple-ios17.0-simulator
+    export MUX3_SDK=iphonesimulator MUX3_TARGET="arm64-apple-ios$minimum-simulator"
     slice=ios-arm64-simulator
     bundle="$root/research/mux3/Mux.app"
     ;;
   device)
-    export MUX3_SDK=iphoneos MUX3_TARGET=arm64-apple-ios17.0
+    export MUX3_SDK=iphoneos MUX3_TARGET="arm64-apple-ios$minimum"
     slice=ios-arm64
     bundle="$root/research/mux3/device/Mux.app"
     ;;
@@ -87,17 +88,25 @@ done
 for size in 120 180; do
   sips -z "$size" "$size" "$assets/mux-icon.png" --out "Mux$size.png" >/dev/null
 done
-plutil -replace UIStatusBarHidden -bool false Info.plist
+plutil -convert json -o - Info.plist | bun -e '
+  const { host: { ios }, apple: { permissions } } = await Bun.file(process.argv[1]).json()
+  const built = await Bun.stdin.json()
+  const expected = {
+    MinimumOSVersion: ios.minimumOS,
+    UIStatusBarHidden: ios.statusBarHidden,
+    UIDeviceFamily: ios.deviceFamily.map(name => ({ iphone: 1, ipad: 2 })[name]),
+    ...permissions,
+  }
+  for (const [key, value] of Object.entries(expected)) {
+    if (JSON.stringify(built[key]) !== JSON.stringify(value))
+      throw Error("The Exact 3 host did not apply " + key + " from app.json")
+  }
+' "$app/app.json"
 plutil -replace CFBundleURLTypes -json '[{"CFBundleURLSchemes":["mux3-experiment"]}]' Info.plist
 sips -z 320 320 "$assets/mux-icon.png" --out MuxMark.png >/dev/null
 plutil -replace CFBundleName -string Mux Info.plist
 plutil -replace CFBundleDisplayName -string "Mux 3" Info.plist
 plutil -replace CFBundleIconFiles -json '["Mux120.png","Mux180.png"]' Info.plist
-plutil -replace MinimumOSVersion -string 17.0 Info.plist
-plutil -replace NSMicrophoneUsageDescription -string "Record voice messages for your chats." Info.plist
-plutil -replace NSSpeechRecognitionUsageDescription -string "Transcribe a voice message on this device when you choose to." Info.plist
-plutil -replace NSContactsUsageDescription -string "Match your contacts to chats on this iPhone. Your address book stays on this device." Info.plist
-plutil -replace NSCameraUsageDescription -string "Take a photo for a conversation." Info.plist
 if [[ "$platform" == simulator ]]; then
   codesign --force --sign - --preserve-metadata=entitlements . >&2
   codesign --verify --strict .

@@ -2,6 +2,7 @@
 
 ## Exact 3 iPhone experiment (2026-12-12)
 
+- [x] Check the shared Apple archive changes on `b2782ad0`. Drop the Swift target rewrite and the post-build edits for iOS version, status bar and device purposes. Verify both raw and packaged binaries and all seven plist settings for simulator and device. Recheck all 56 Contract files against the branch.
 - [x] Reproduce a reminder hidden by Settings on both paths. Wait for the updated inbox, open Settings and terminate or suspend Mux before tapping the banner. Verify the new message in the intended chat and return to the inbox in one step. Repeat from another chat with a draft and verify the draft stays there.
 - [x] Reproduce the blank “Return to inbox” screen after switching apps. Background a chat with a draft, terminate Mux and stop the server. Verify the saved chat reopens without a manual selection and keeps the draft through reconnect. Test the selected tab, a removed room, a wrong key and an unknown token.
 - [x] Remove Mux’s early application delegate and shared reminder queue. Verify a real local banner opens Ferry plans both after termination and from suspension. Check the process before and after the tap and return to the inbox in one step.
