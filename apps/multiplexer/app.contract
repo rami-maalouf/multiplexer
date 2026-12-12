@@ -304,6 +304,7 @@ routes nav
     loginHelp "/getting-started"
     room "/room/:id"
       photo "/room/:id/photo/:message"
+      portrait "/room/:id/portrait"
       video "/room/:id/video/:message"
       reactions "/room/:id/reactions/:message"
       gifs "/room/:id/gifs"
@@ -1627,6 +1628,19 @@ component Multiplexer
         if e.name == "forward"
           ForwardSheet(route=`${e.id}`, chats=forwardChats, query=forwardQuery, chosen=forwardTo, what=forwardWhat, search=searchForward,
             toggle=toggleForward, send=sendForward, cancel=back, largeText=viewport.accessibilityTextSize)
+        if e.name == "portrait"
+          column navigationKey=`${e.id}` navigationPresentation="fullscreen" navigationSource=(memberId != "" ? "member-picture" : "info-picture")
+            position="absolute" inset=0 display="flex" flex-direction="column"
+            background-color="media.backdrop" color="media.ink" color-scheme="dark"
+            // the system header uses dark ink in light mode even on a dark viewer.
+            row flex-shrink=0 align-items="center" gap=12 padding="calc(8px + env(safe-area-inset-top)) 16px 8px"
+              button id="back" press=back buttonStyle="glass" aria-label="Close" testId="close-portrait" width=44 height=44
+                image "symbol:close" font-size="min(-exact-title3, 24px)"
+              text (memberId != "" ? memberShown.name : infoShown.name) role="heading" aria-level=2
+                font-size="min(-exact-headline, 24px)" font-weight=600 flex=1 min-width=0 text-align="center" line-clamp=1
+              view width=44 height=44 flex-shrink=0 aria-hidden=true
+            image (portrait.url == portraitUrl and portrait.path != "" ? portrait.path : portraitPreview)
+              flex=1 min-height=0 width="100%" object-fit="contain" aria-label="Profile picture" testId="portrait-full"
         if e.name == "photo"
           column navigationKey=`${e.id}` navigationPresentation="fullscreen" navigationSource=`photo-${e.params.message}`
             position="absolute" inset=0 display="flex" flex-direction="column"
@@ -1657,6 +1671,7 @@ component Multiplexer
         // the chat's info page (info.contract), full screen, zoomed out of the chat bar's picture and name.
         if e.name == "info"
           InfoPage(addToSpace=openAddToSpace(openRoom), route=`${e.id}`, info=infoShown, loaded=infoLoaded, members=chatMembers.members, total=chatMembers.total,
+            viewPicture=viewPicture, copiedField=copiedField, copyField=copyField, mediaFailed=failed(chatMedia), retryMedia=retryMedia,
             media=chatMedia.items, mediaLoaded=(chatMedia.room == openRoom), moreMedia=allMedia, pinned=openPinned, archived=openArchived, lowPriority=openLowPriority,
             muted=openMuted, unread=(openUnread > 0), close=closeInfo, archive=archiveOpen, moveLowPriority=lowPriorityOpen,
             pin=togglePinOpen, read=readOpen, mute=toggleMuteOpen, reminder=openReminderAt, remind=remindOpen,
@@ -1688,7 +1703,7 @@ component Multiplexer
         // a member's own page, as the chat's info page: their picture, name and network, and a
         // direct chat away (info-members.contract).
         if e.name == "member"
-          MemberPage(appearance=appearance, route=`${e.id}`, member=memberShown, loaded=(memberDetails.room == openRoom),
+          MemberPage(viewPicture=viewPicture, copiedField=copiedField, copyField=copyField, appearance=appearance, route=`${e.id}`, member=memberShown, loaded=(memberDetails.room == openRoom),
             network=openNetwork, messageable=memberMessageable, messaging=memberMessaging, links=memberLinks,
             problem=contactStartProblem, close=back,
             message=messageMember, openProfile=openLink(memberLinks.profile), openChat=openLink(memberLinks.chat),

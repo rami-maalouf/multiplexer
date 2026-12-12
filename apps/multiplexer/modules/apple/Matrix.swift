@@ -430,7 +430,7 @@ final class Matrix: ExactModule {
                 case "linkPreviews":
                     // previews of the open chat's links, fetched on the phone (LinkPreviews.swift).
                     reply.send(linkPreviews(request))
-                case "chatInfo", "chatMembers", "memberIdentifiers", "chatMedia", "rename", "customName", "invite", "setPicture", "expiry", "setExpiry":
+                case "chatInfo", "chatMembers", "portrait", "memberIdentifiers", "chatMedia", "rename", "customName", "invite", "setPicture", "expiry", "setExpiry":
                     // a chat's info page (Info.swift).
                     reply.send(try await info(request))
                 case "registerPush":

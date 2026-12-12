@@ -22,6 +22,7 @@ shape ChatInfo
   customName: string
   topic: string
   picture: string
+  pictureUrl: string
   initials: string
   network: string
   isOneToOne: bool
@@ -46,6 +47,7 @@ shape ChatMember
   id: string
   name: string
   picture: string
+  pictureUrl: string
   initials: string
   isOwn: bool
 
@@ -100,6 +102,43 @@ fn infoSubtitle(network: string, isOneToOne: bool, count: number): string = isOn
 // a video's length on its tile: "0:07".
 fn clipLength(s: number): string = `${floor(s / 60)}:${s % 60 < 10 ? "0" : ""}${s % 60}`
 
+shape Portrait
+  url: string
+  path: string
+
+component ProfilePicture
+  props
+    picture: string
+    initials: string
+    name: string
+    size: number
+    identifier: string
+    open: action
+  view
+    if picture != ""
+      button appearance="none" press=open id=identifier testId=identifier aria-label=`View profile picture of ${name}`
+        width=size height=size border-radius=(size / 2)
+        Face(picture=picture, initials=initials, size=size)
+    else
+      Face(picture="", initials=initials, size=size)
+
+component ContactField
+  props
+    label: string
+    value: string
+    identifier: string
+    largeText: bool
+    copiedField: string
+    copyField: action
+  derive copied = copiedField == identifier
+  view
+    button press=copyField(identifier, value) testId=identifier aria-label=(copied ? "Copied" : `Copy ${label}, ${value}`)
+      view display="flex" flex=1 min-width=0 gap=4 flex-direction=(largeText ? "column" : "row")
+        text label flex-shrink=0
+        text value flex=(largeText ? "0 1 auto" : "1 1 0") min-width=0 text-align=(largeText ? "start" : "end")
+          color="-exact-secondary-label" overflow-wrap="break-word" font-variant-numeric="tabular-nums"
+      image (copied ? "symbol:checkmark" : "symbol:copy") aria-hidden=true
+
 // one of the four buttons under the name: its symbol over its label, on a card.
 component InfoButton
   props
@@ -130,6 +169,8 @@ component InfoPage
     total: number
     media: ChatMediaItem[]
     mediaLoaded: bool
+    mediaFailed: bool
+    retryMedia: action
     // the grid shows more than its first row.
     moreMedia: bool
     pinned: bool
@@ -165,6 +206,9 @@ component InfoPage
     member: action
     // a chat with one person: their profile and chat on the network, opened in its app.
     links: MemberLink
+    copiedField: string
+    copyField: action
+    viewPicture: action
     openProfile: action
     openChat: action
     // the search in this chat is open; it was closed on this visit (the page fades back in).
@@ -254,7 +298,7 @@ component InfoPage
           // the header: the picture, the name and what the chat is, with no card.
           section background-color="transparent"
             column align-items="center" gap=4 width="100%" padding-bottom=4
-              Face(picture=info.picture, initials=info.initials, size=(largeText ? 120 : 96))
+              ProfilePicture(picture=info.picture, initials=info.initials, name=info.name, size=(largeText ? 120 : 96), identifier="info-picture", open=viewPicture)
               text info.name role="heading" aria-level=1 font="-exact-title2" font-weight=700 text-align="center" margin-top=8
                 testId="info-name"
               if loaded
@@ -291,13 +335,9 @@ component InfoPage
           if links.handle != "" or links.phone != ""
             section
               if links.handle != ""
-                row testId="info-handle"
-                  text "Username" flex=1
-                  text links.handle color="-exact-secondary-label"
+                ContactField(label="Username", value=links.handle, identifier="info-handle", largeText=largeText, copiedField=copiedField, copyField=copyField)
               if links.phone != ""
-                row testId="info-phone"
-                  text "Phone" flex=1
-                  text links.phone color="-exact-secondary-label" font-variant-numeric="tabular-nums"
+                ContactField(label="Phone", value=links.phone, identifier="info-phone", largeText=largeText, copiedField=copiedField, copyField=copyField)
           section
             if links.profile != ""
               button press=openProfile testId="info-network-profile"
@@ -323,7 +363,12 @@ component InfoPage
           section
             header
               text "Media"
-            if media.length == 0
+            if mediaFailed and media.length == 0
+              row
+                text "Couldn’t load media." flex=1 color="-exact-secondary-label"
+                button press=retryMedia testId="info-retry-media"
+                  text "Retry"
+            else if media.length == 0
               row
                 text (mediaLoaded ? "No photos or videos yet." : "Loading…") color="-exact-secondary-label" testId="info-no-media"
             else
@@ -410,6 +455,9 @@ component MemberPage
     problem: string
     close: action
     message: action
+    copiedField: string
+    copyField: action
+    viewPicture: action
     openProfile: action
     openChat: action
     largeText: bool
@@ -423,7 +471,7 @@ component MemberPage
       list id="member" appearance="auto" listStyle="inset-grouped" flex=1 min-height=0 testId="member-list"
         section background-color="transparent"
           column align-items="center" gap=4 width="100%" padding-bottom=4
-            Face(picture=member.picture, initials=member.initials, size=(largeText ? 120 : 96))
+            ProfilePicture(picture=member.picture, initials=member.initials, name=member.name, size=(largeText ? 120 : 96), identifier="member-picture", open=viewPicture)
             text member.name role="heading" aria-level=1 font="-exact-title2" font-weight=700 text-align="center" margin-top=8
               testId="member-name"
             text (network == "matrix" ? member.id : networkName(network)) font="-exact-subheadline" color="-exact-secondary-label"
@@ -448,13 +496,9 @@ component MemberPage
         if links.handle != "" or links.phone != ""
           section
             if links.handle != ""
-              row testId="member-handle"
-                text "Username" flex=1
-                text links.handle color="-exact-secondary-label"
+              ContactField(label="Username", value=links.handle, identifier="member-handle", largeText=largeText, copiedField=copiedField, copyField=copyField)
             if links.phone != ""
-              row testId="member-phone"
-                text "Phone" flex=1
-                text links.phone color="-exact-secondary-label" font-variant-numeric="tabular-nums"
+              ContactField(label="Phone", value=links.phone, identifier="member-phone", largeText=largeText, copiedField=copiedField, copyField=copyField)
 
 // a sheet with one field, over the info page: Edit Group Info (the name, and the picture when the
 // chat lets you change it), Customize for Me (a name only you see) and Add Member.

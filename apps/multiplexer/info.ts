@@ -3,7 +3,7 @@ import { memberLinks } from './network-profiles';
 
 // a chat's info page (info.contract): what modules/apple/Info.swift answers. MatrixCore says when
 // any of it changes, on the topic info:<room>.
-type InfoSources = Pick<Sources, 'loadChatInfo' | 'loadChatMember' | 'loadMemberLink' | 'loadChatMembers' | 'loadChatMedia' | 'renameChat' | 'setChatPicture'
+type InfoSources = Pick<Sources, 'loadPortrait' | 'loadChatInfo' | 'loadChatMember' | 'loadMemberLink' | 'loadChatMembers' | 'loadChatMedia' | 'renameChat' | 'setChatPicture'
   | 'setCustomName' | 'inviteMember' | 'loadExpiry' | 'setExpiry'>;
 
 const initials = (name: string): string =>
@@ -14,6 +14,16 @@ const initials = (name: string): string =>
 let pictures = 0;
 
 export const infoSources: InfoSources = {
+  // the local picture remains usable offline and while the larger one loads.
+  loadPortrait: async ([url], _store, _storage, native) => {
+    if (!url || !native?.available) return { url, path: '' };
+    try {
+      const { path } = await native.later({ op: 'portrait', url }) as { path: string };
+      return { url, path };
+    } catch {
+      return { url, path: '' };
+    }
+  },
   // the chat's message expiry, when its network takes timers (MatrixCore MessageExpiry.swift).
   loadExpiry: async ([roomId], _store, _storage, native): Promise<Result<'loadExpiry'>> => {
     if (roomId === '' || !native?.available) return { room: roomId, offered: false, timer: 0, choices: [] };
@@ -27,7 +37,7 @@ export const infoSources: InfoSources = {
   },
   loadChatInfo: async ([roomId], _store, _storage, native): Promise<Result<'loadChatInfo'>> => {
     const none = {
-      id: roomId, name: '', roomName: '', customName: '', topic: '', picture: '', initials: '', network: 'matrix',
+      id: roomId, name: '', roomName: '', customName: '', topic: '', picture: '', pictureUrl: '', initials: '', network: 'matrix',
       isOneToOne: false, memberCount: 0, canRename: false, canChangePicture: false, canInvite: false,
     };
     if (roomId === '' || !native?.available) return none;
@@ -41,7 +51,7 @@ export const infoSources: InfoSources = {
     if (roomId === '' || !native?.available) return { room: roomId, total: 0, members: [] };
     native.watch(`info:${roomId}`);
     const answer = (await native.later({ op: 'chatMembers', roomId, limit })) as
-      { total: number; members: { id: string; name: string; isOwn: boolean; picture: string }[] };
+      { total: number; members: { id: string; name: string; isOwn: boolean; picture: string; pictureUrl: string }[] };
     return { room: roomId, total: answer.total, members: answer.members.map((m) => ({ ...m, initials: initials(m.name) })) };
   },
   // select before the native preview limit, downloading only this person's picture.
@@ -49,7 +59,7 @@ export const infoSources: InfoSources = {
     if (roomId === '' || userId === '' || !native?.available) return { room: roomId, total: 0, members: [] };
     native.watch(`info:${roomId}`);
     const answer = (await native.later({ op: 'chatMembers', roomId, userId, limit: 1 })) as
-      { total: number; members: { id: string; name: string; isOwn: boolean; picture: string }[] };
+      { total: number; members: { id: string; name: string; isOwn: boolean; picture: string; pictureUrl: string }[] };
     return { room: roomId, total: answer.total, members: answer.members.map((m) => ({ ...m, initials: initials(m.name) })) };
   },
   // the member's profile on the chat's network (network-profiles.ts): the bridge's identifiers,

@@ -9,13 +9,13 @@ test('a profile requests its selected sender independently of the member preview
     watch: (topic: string) => watches.push(topic),
     later: async (request: unknown) => {
       requests.push(request);
-      return { total: 2000, members: [{ id: '@sender:example.org', name: 'Sender Name', picture: 'app:/sender.jpg', isOwn: false }] };
+      return { total: 2000, members: [{ id: '@sender:example.org', name: 'Sender Name', picture: 'app:/sender.jpg', pictureUrl: 'mxc://example.org/sender', isOwn: false }] };
     },
   };
   const result = await infoSources.loadChatMember(['!group:example.org', '@sender:example.org'], {} as never, {} as never, native as never);
   expect(requests).toEqual([{ op: 'chatMembers', roomId: '!group:example.org', userId: '@sender:example.org', limit: 1 }]);
   expect(watches).toEqual(['info:!group:example.org']);
-  expect(result.members[0]).toEqual({ id: '@sender:example.org', name: 'Sender Name', picture: 'app:/sender.jpg', initials: 'SN', isOwn: false });
+  expect(result.members[0]).toEqual({ id: '@sender:example.org', name: 'Sender Name', picture: 'app:/sender.jpg', pictureUrl: 'mxc://example.org/sender', initials: 'SN', isOwn: false });
 });
 
 test('a closed profile makes no native member request', async () => {
@@ -49,4 +49,23 @@ test("a Matrix member's page asks nothing, and a failed ask still links what the
   expect(await infoSources.loadMemberLink(['@whatsapp_15551234567:example.org', 'whatsapp'], {} as never, {} as never, failing as never))
     .toEqual({ user: '@whatsapp_15551234567:example.org', profile: '', chat: 'https://wa.me/15551234567',
       handle: '', phone: '+1 (555) 123-4567' });
+});
+
+test('the full-size profile picture is requested only while open and keyed by its media url', async () => {
+  const requests: unknown[] = [];
+  const native = { available: true, later: async (request: unknown) => {
+    requests.push(request);
+    return { path: 'app:/cache/portrait.jpg' };
+  } };
+  const load = (url: string) => infoSources.loadPortrait([url], {} as never, {} as never, native as never);
+  expect(await load('')).toEqual({ url: '', path: '' });
+  const url = 'mxc://example.org/photo';
+  expect(await load(url)).toEqual({ url, path: 'app:/cache/portrait.jpg' });
+  expect(requests).toEqual([{ op: 'portrait', url }]);
+});
+
+test('an unavailable larger picture leaves the local preview in place', async () => {
+  const native = { available: true, later: async () => { throw new Error('offline'); } };
+  const url = 'mxc://example.org/photo';
+  expect(await infoSources.loadPortrait([url], {} as never, {} as never, native as never)).toEqual({ url, path: '' });
 });

@@ -1,5 +1,16 @@
 # Mux: tasks
 
+## Mobile UX review (2026-12-12)
+
+- [x] Pass 80 app tests, 16 native iOS tests and the feedback format check. Verify light and dark appearance and check 18 screens at the largest text size.
+
+- [x] Reproduce a profile picture tap doing nothing. Verify single-tap opening from a direct chat and a group member in the iPhone simulator, dismissal to the same profile, noninteractive initials, dark and light contrast and large text. The synthetic fixture uses a local image. A live Matrix image download and physical iPhone remain unverified.
+- [x] Make the phone number and username rows copy their displayed value. Check the simulator clipboard against a synthetic phone number and observe the temporary checkmark.
+- [x] Reproduce a failed media request stuck on Loading. Retry the same request and confirm a successful empty answer displays the empty message.
+- [ ] Search, both global and in-chat. The results views receive pending and matching-query flags but no failure state. Reproduce a failed search and let the reader retry without retyping or losing the selected filter.
+- [ ] Settings. Offer a copy action for the Matrix ID using the original value. The displayed ID includes invisible breaks after punctuation.
+- [ ] Media. Evaluate pinch and double-tap zoom in one shared viewer for chat photos and profile pictures. Preserve the visible point when a sharper image arrives.
+
 ## iPhone build 11 (2026-12-11)
 
 - [x] Send only the approved conversation position diary and [record the receipt](../docs/exact-feedback/README.md#sent-to-the-exact-team).

@@ -7,12 +7,19 @@ extension Matrix {
         let roomId = request["roomId"] as? String ?? ""
         func int(_ value: Any?) -> Int { (value as? NSNumber)?.intValue ?? 0 }
         switch request["op"] as? String {
+        case "portrait":
+            // keep the larger image separate from the inbox and profile thumbnails.
+            guard let url = request["url"] as? String, url.hasPrefix("mxc://") else { return ["path": ""] }
+            let file = try await account.pictureFile(url: url, directory: media, side: 1440,
+                                                     name: "\(mediaKey(url))-portrait.jpg")
+            return ["path": "app:/cache/matrix-media/\(file.lastPathComponent)"]
         case "chatInfo":
             let info = try await account.chatInfo(roomId: roomId)
             return ["id": info.id, "name": info.name, "roomName": info.roomName, "customName": info.customName,
                     "topic": info.topic, "network": info.network, "isOneToOne": info.isOneToOne,
                     "memberCount": info.memberCount, "canRename": info.canRename,
                     "canChangePicture": info.canChangePicture, "canInvite": info.canInvite,
+                    "pictureUrl": info.pictureUrl,
                     "picture": cached(MatrixAccount.largePictureName(info.pictureUrl), then: .info(roomId)) {
                         _ = try await account.chatPicture(roomId: roomId, directory: self.media) }]
         case "chatMembers":
@@ -23,6 +30,7 @@ extension Matrix {
             let selected = userId.isEmpty ? all : all.filter { $0.userId == userId }
             return ["total": all.count, "members": selected.prefix(int(request["limit"])).map { member in
                 ["id": member.userId, "name": member.name, "isOwn": member.isOwn,
+                 "pictureUrl": userId.isEmpty ? "" : member.pictureUrl,
                  "picture": cached(member.pictureName, then: .info(roomId)) {
                      _ = try await account.pictureFile(url: member.pictureUrl, directory: self.media) }]
             }]

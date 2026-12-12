@@ -1,6 +1,6 @@
 // a chat's info page's state and actions (info.contract): it opens from the chat bar's picture and
 // name, and its buttons are the chat list's actions (B7, B8) on the open chat.
-use ChatInfo, ChatMember, ChatMembers, ChatMedia, Viewed, InfoReply, ChatExpiry, MemberLink, memberFallbackName from "./info.contract"
+use Portrait, ChatInfo, ChatMember, ChatMembers, ChatMedia, Viewed, InfoReply, ChatExpiry, MemberLink, memberFallbackName from "./info.contract"
 
 members Multiplexer
   // the page shows every member, and more than a row of media, once asked.
@@ -25,16 +25,16 @@ members Multiplexer
   mutation invited as shape InfoReply refreshes chatMembers, chatInfo then infoSaved
   // the profile fetches its selected member independently of the info preview and its limit.
   // retain the timeline identity while loading, including for senders who have left.
-  derive memberId = top(nav).name == "member" ? top(nav).params.user : ""
+  derive memberId = match first(stack(nav).filter(x => x.name == "member")) { case some(m) => m.params.user, case none => "" }
   derive memberRoom = memberId != "" ? openRoom : ""
   resource memberDetails = loadChatMember(memberRoom, memberId) as shape ChatMembers else empty()
   derive memberSender = first(thread.messages.filter(x => x.sender == memberId))
   derive memberShown = match first(memberDetails.members.filter(x => x.id == memberId and memberDetails.room == memberRoom)) {
     case some(m) => m,
     case none => match memberSender {
-      case some(m) => ChatMember(id=memberId, name=m.senderName, picture=m.senderPicture,
+      case some(m) => ChatMember(id=memberId, name=m.senderName, picture=m.senderPicture, pictureUrl="",
         initials=m.senderInitials, isOwn=m.isOwn),
-      case none => ChatMember(id=memberId, name=memberFallbackName(memberId), picture="",
+      case none => ChatMember(id=memberId, name=memberFallbackName(memberId), picture="", pictureUrl="",
         initials=memberFallbackName(memberId).slice(0, 1).toUpperCase(), isOwn=(memberId == session.userId)) } }
   // their profile on the chat's network, as Beeper links it: Instagram's page for them, and so on.
   resource memberLink = loadMemberLink(memberId, openNetwork) as shape MemberLink else empty()
@@ -50,9 +50,27 @@ members Multiplexer
   // the page shows the open chat's info only, and until it has loaded, what the chat list knows.
   derive infoLoaded = chatInfo.id == openRoom and chatInfo.id != ""
   derive infoShown = infoLoaded ? chatInfo : ChatInfo(id=openRoom, name=openName, roomName=openName, customName="", topic="",
-    picture=(match openRoomInfo { case some(r) => r.avatar, case none => "" }),
+    pictureUrl="", picture=(match openRoomInfo { case some(r) => r.avatar, case none => "" }),
     initials=(match openRoomInfo { case some(r) => r.initials, case none => "" }), network=openNetwork, isOneToOne=openIsDirect,
     memberCount=0, canRename=false, canChangePicture=false, canInvite=false)
+  // only the visible viewer asks for a larger picture. keep the profile mounted underneath.
+  derive portraitUrl = top(nav).name == "portrait" ? (memberId != "" ? memberShown.pictureUrl : infoShown.pictureUrl) : ""
+  resource portrait = loadPortrait(portraitUrl) as shape Portrait else empty()
+  state portraitPreview = ""
+  action viewPicture
+    portraitPreview = memberId != "" ? memberShown.picture : infoShown.picture
+    nav = push(nav, path("portrait", openRoom))
+  state copiedField = ""
+  action copyField(identifier: string, value: string)
+    copyText(value)
+    haptic("selection")
+    copiedField = identifier
+  task resetField when copiedField != "" key=copiedField
+    after(1500, resetCopy)
+  action resetCopy
+    copiedField = ""
+  action retryMedia
+    refresh chatMedia
   derive openArchived = match openChatInfo { case some(r) => r.archived, case none => false }
   derive openLowPriority = match openChatInfo { case some(r) => r.lowPriority, case none => false }
   derive infoSaving = pending(renamed) or pending(pictured) or pending(customNamed) or pending(invited)
