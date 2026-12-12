@@ -1,0 +1,302 @@
+import MatrixCore
+import SwiftUI
+
+struct InboxScreen: View {
+    @ObservedObject var model: Messenger
+    var open: (String) -> Void
+    @AppStorage("accent") private var accent = Accent.blue
+    @Environment(\.dynamicTypeSize) private var type
+    @Environment(\.scenePhase) private var scene
+    @State private var searching = false
+    @State private var sheet: InboxSheet?
+    @State private var pending: String?
+    @State private var deleting: Chat?
+    @State private var selection: Set<String> = []
+    @State private var selecting = false
+    @State private var batch = false
+
+    enum InboxSheet: String, Identifiable {
+        case compose, saved, filters
+        var id: String { rawValue }
+    }
+
+    var body: some View {
+        Group {
+            switch model.phase {
+            case .restoring: ProgressView("Opening Mux…")
+            case .signedOut, .signingIn: WelcomeScreen(model: model)
+            case .unavailable:
+                ContentUnavailableView {
+                    Label("Session unavailable", systemImage: "lock")
+                } description: {
+                    Text("Your saved session couldn’t be opened. It hasn’t been replaced.")
+                } actions: {
+                    Button("Retry") { Task { await model.restore() } }
+                }
+            case .sample, .connected: inbox
+            }
+        }
+        .tint(accent.color)
+        .onChange(of: scene) { _, phase in
+            if phase == .active { model.requestRefresh(); model.active?.requestRefresh() }
+        }
+    }
+
+    private var inbox: some View {
+        let visible = model.visible
+        let showPins = model.box == .inbox && model.filter == .all && model.search.isEmpty && !selecting
+        let pinned = showPins ? visible.filter(\.pinned) : []
+        let rows = showPins ? visible.filter { !$0.pinned } : visible
+        return VStack(spacing: 0) {
+            header
+            if searching {
+                HStack {
+                    SearchField(text: $model.search, placeholder: "Search chats")
+                    Button("Cancel") { model.search = ""; searching = false }
+                }.padding(.horizontal, 16).padding(.bottom, 6)
+            }
+            if let notice = model.notice { InlineWarning(text: notice, retry: model.requestRefresh) }
+            if visible.isEmpty {
+                if model.refreshing && model.chats.isEmpty {
+                    Spacer()
+                    ProgressView("Syncing chats…")
+                    Spacer()
+                } else {
+                    empty
+                }
+            } else {
+                List {
+                    if !pinned.isEmpty {
+                        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 10), count: type.isAccessibilitySize ? 2 : 3), spacing: 14) {
+                            ForEach(pinned) { chat in
+                                Button { open(model.path(for: chat)) } label: {
+                                    VStack(spacing: 7) {
+                                        Avatar(chat: chat, size: 68, account: model.account)
+                                            .overlay(alignment: .topTrailing) { UnreadBadge(chat: chat, accent: accent) }
+                                        Text(chat.name).font(.subheadline.weight(.medium))
+                                            .lineLimit(1).truncationMode(.tail)
+                                    }
+                                    .frame(maxWidth: .infinity).contentShape(Rectangle())
+                                }
+                                .buttonStyle(.plain)
+                                .contextMenu { actions(chat) }
+                                .accessibilityLabel(chat.name + (chat.unread ? ", unread" : ""))
+                            }
+                        }
+                        .listRowInsets(EdgeInsets(top: 12, leading: 14, bottom: 15, trailing: 14))
+                        .listRowSeparator(.hidden)
+                    }
+                    ForEach(rows) { chat in
+                        chatButton(chat)
+                    }
+                }
+                .listStyle(.plain)
+                .scrollDismissesKeyboard(.interactively)
+                .refreshable { await model.refresh() }
+            }
+            if selecting { selectionBar } else if !searching { bottomBar }
+        }
+        .sheet(item: $sheet, onDismiss: {
+            if let pending { self.pending = nil; open(pending) }
+        }) { item in
+            switch item {
+            case .filters: FilterSheet(model: model).presentationDetents([.medium, .large])
+            case .saved: SavedScreen(model: model) { chat, event in
+                pending = model.path(for: chat, event: event)
+                sheet = nil
+            }
+            case .compose: NewChat(model: model) { chat in
+                pending = model.path(for: chat)
+                sheet = nil
+            }
+            }
+        }
+        .confirmationDialog("Remove this chat from your inbox on all devices?", isPresented: Binding(
+            get: { deleting != nil }, set: { if !$0 { deleting = nil } }), titleVisibility: .visible, presenting: deleting) { chat in
+                Button("Delete chat", role: .destructive) { Task { await model.change(chat, .delete) } }
+        } message: { _ in Text("It stays on the original network.") }
+    }
+
+    private var header: some View {
+        HStack(spacing: 10) {
+            if selecting {
+                Button("Done") { selecting = false; selection = [] }
+                Spacer()
+                Text("\(selection.count) selected").font(.headline)
+            } else {
+                Menu {
+                    Button("Choose inbox", systemImage: "tray.2") { sheet = .filters }
+                    Button("Saved messages", systemImage: "bookmark") { sheet = .saved }
+                    Button("Select chats", systemImage: "checkmark.circle") { selecting = true }
+                    Button("Settings", systemImage: "gearshape") { open("/settings") }
+                } label: {
+                    HStack(spacing: 6) {
+                        Text(model.box == .inbox && !model.network.isEmpty ? model.network.capitalized : model.box.rawValue)
+                            .font(.largeTitle.bold()).lineLimit(1).minimumScaleFactor(0.62)
+                        Image(systemName: "chevron.down.circle.fill")
+                            .symbolRenderingMode(.hierarchical).font(.title3).foregroundStyle(.secondary)
+                    }.foregroundStyle(.primary)
+                }
+                .tint(.primary)
+                .accessibilityLabel("Inbox menu")
+                Spacer()
+                if model.isSample && !type.isAccessibilitySize {
+                    Text("Sample").font(.caption.weight(.medium)).foregroundStyle(.secondary)
+                        .padding(.horizontal, 9).padding(.vertical, 5).background(.thinMaterial, in: Capsule())
+                }
+                CircleAction(icon: "square.and.pencil", label: "New chat") { sheet = .compose }
+            }
+        }
+        .padding(.horizontal, 18).padding(.top, 8).padding(.bottom, 6)
+    }
+
+    private var bottomBar: some View {
+        HStack(spacing: 12) {
+            Menu {
+                Picker("Filter", selection: $model.filter) {
+                    ForEach(ChatFilter.allCases) { option in Text(option.rawValue).tag(option) }
+                }
+            } label: {
+                Image(systemName: model.filter == .all ? "line.3.horizontal.decrease" : "line.3.horizontal.decrease.circle.fill")
+                    .foregroundStyle(model.filter == .all ? Color.primary : accent.color)
+                    .frame(width: 48, height: 48).background(.thinMaterial, in: Circle())
+            }.accessibilityLabel("Filter")
+            Spacer(minLength: 0)
+            Button { sheet = .filters } label: {
+                HStack(spacing: 8) {
+                    Image(systemName: model.box == .archive ? "archivebox.fill" : "tray.fill")
+                    Text(model.filter == .all ? model.box.rawValue : model.filter.rawValue)
+                        .lineLimit(1).minimumScaleFactor(0.75)
+                }
+                .font(.headline).frame(minWidth: 110, minHeight: 48)
+                .padding(.horizontal, 16).background(.thinMaterial, in: Capsule())
+            }.buttonStyle(.plain).accessibilityLabel("Choose inbox")
+            Spacer(minLength: 0)
+            CircleAction(icon: "magnifyingglass", label: "Search chats") { searching = true }
+        }
+        .padding(.horizontal, 20).padding(.vertical, 8)
+    }
+
+    private var selectionBar: some View {
+        HStack {
+            Button("Mark read") { apply(.read) }
+            Spacer()
+            Button("Mute") { apply(.mute) }
+            Spacer()
+            Button(model.box == .archive ? "Unarchive" : "Archive") { apply(model.box == .archive ? .unarchive : .archive) }
+        }
+        .disabled(selection.isEmpty || batch).padding()
+    }
+
+    private func apply(_ action: MatrixAccount.ChatChange) {
+        let chosen = model.chats.filter { selection.contains($0.id) }
+        batch = true
+        Task {
+            for chat in chosen { await model.change(chat, action) }
+            selection = []
+            selecting = false
+            batch = false
+        }
+    }
+
+    private var empty: some View {
+        ContentUnavailableView {
+            Label(searching ? "No matching chats" : "No chats here", systemImage: searching ? "magnifyingglass" : "tray")
+        } description: {
+            Text(searching ? "Try a different name or network." : "New conversations will appear here.")
+        } actions: {
+            if model.filter != .all || !model.network.isEmpty || model.box != .inbox {
+                Button("Show all chats") { model.select(.inbox) }
+            } else if !searching {
+                Button("Start a chat") { sheet = .compose }
+            }
+        }
+    }
+
+    private func chatButton(_ chat: Chat) -> some View {
+        Button {
+            if selecting {
+                if !selection.insert(chat.id).inserted { selection.remove(chat.id) }
+            } else { open(model.path(for: chat)) }
+        } label: {
+            HStack(spacing: 13) {
+                if selecting {
+                    Image(systemName: selection.contains(chat.id) ? "checkmark.circle.fill" : "circle").foregroundStyle(accent.color)
+                }
+                Avatar(chat: chat, account: model.account)
+                VStack(alignment: .leading, spacing: 4) {
+                    HStack(spacing: 5) {
+                        Text(chat.name).font(.headline).lineLimit(1)
+                        if chat.muted { Image(systemName: "bell.slash.fill").font(.caption2).foregroundStyle(.secondary) }
+                        Spacer(minLength: 0)
+                        if !type.isAccessibilitySize, chat.date.timeIntervalSince1970 > 0 {
+                            Text(chat.date, format: Calendar.current.isDateInToday(chat.date) ? .dateTime.hour().minute() : .dateTime.month(.abbreviated).day())
+                                .font(.caption).foregroundStyle(.secondary)
+                        }
+                        Image(systemName: "chevron.right").font(.caption2.weight(.bold)).foregroundStyle(.tertiary)
+                    }
+                    HStack(alignment: .top) {
+                        if let draft = model.drafts[chat.room], draft.canSend {
+                            (Text("Draft: ").foregroundColor(.red) + Text(draft.text)).lineLimit(2)
+                        } else {
+                            Text((chat.own ? "You: " : "") + chat.preview).lineLimit(2)
+                        }
+                        Spacer(minLength: 0)
+                        UnreadBadge(chat: chat, accent: accent)
+                    }
+                    .foregroundStyle(.secondary).font(.subheadline)
+                }
+            }
+            .frame(minHeight: 60).contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .listRowInsets(EdgeInsets(top: 7, leading: 18, bottom: 7, trailing: 16))
+        .alignmentGuide(.listRowSeparatorLeading) { _ in 67 }
+        .contextMenu { actions(chat) }
+        .swipeActions(edge: .leading) { mark(chat) }
+        .swipeActions(edge: .trailing) { archive(chat); mute(chat) }
+    }
+
+    @ViewBuilder private func actions(_ chat: Chat) -> some View {
+        Button(chat.pinned ? "Unpin" : "Pin", systemImage: chat.pinned ? "pin.slash" : "pin") {
+            Task { await model.change(chat, chat.pinned ? .unpin : .pin) }
+        }
+        mark(chat)
+        mute(chat)
+        Button(chat.box == .low ? "Move to Inbox" : "Low Priority", systemImage: "arrow.down.circle") {
+            Task { await model.change(chat, chat.box == .low ? .inbox : .lowPriority) }
+        }
+        archive(chat)
+        Button("Delete chat", systemImage: "trash", role: .destructive) { deleting = chat }
+    }
+
+    private func mark(_ chat: Chat) -> some View {
+        Button(chat.unread ? "Mark read" : "Mark unread", systemImage: chat.unread ? "envelope.open" : "envelope.badge") {
+            Task { await model.change(chat, chat.unread ? .read : .unread) }
+        }.tint(.blue)
+    }
+    private func archive(_ chat: Chat) -> some View {
+        Button(chat.box == .archive ? "Unarchive" : "Archive", systemImage: "archivebox") {
+            Task { await model.change(chat, chat.box == .archive ? .unarchive : .archive) }
+        }.tint(.indigo)
+    }
+    private func mute(_ chat: Chat) -> some View {
+        Button(chat.muted ? "Unmute" : "Mute", systemImage: chat.muted ? "bell" : "bell.slash") {
+            Task { await model.change(chat, chat.muted ? .unmute : .mute) }
+        }.tint(.orange)
+    }
+}
+
+struct UnreadBadge: View {
+    var chat: Chat
+    var accent: Accent
+    var body: some View {
+        if chat.unread {
+            Text(chat.count == 0 ? "" : chat.count > 99 ? "99+" : String(chat.count))
+                .font(.caption.bold()).foregroundStyle(.white).padding(.horizontal, 5)
+                .frame(minWidth: chat.count == 0 ? 12 : 21, minHeight: chat.count == 0 ? 12 : 21)
+                .background(chat.muted ? Color.gray : accent.bubble, in: Capsule())
+                .accessibilityLabel(chat.count > 0 ? "\(chat.count) unread" : "Unread")
+        }
+    }
+}

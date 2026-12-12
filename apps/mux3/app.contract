@@ -1,0 +1,20 @@
+routes nav:
+  inbox "/"
+  chat "/chat/:id"
+  settings "/settings"
+
+component App:
+  action open(url: string):
+    nav = push(nav, url)
+  action close(value: string):
+    nav = back(nav)
+  view:
+    main navigationKey=`${top(nav).id}` navigationBack="back" viewport-fit="cover" width="100%" height="100%":
+      for entry in stack(nav) key=entry.id:
+        column navigationKey=`${entry.id}` position="absolute" inset=0 navigationBar="none":
+          if entry.name == "inbox":
+            mux-inbox testId="inbox" role="group" change=open width="100%" height="100%"
+          if entry.name == "chat":
+            mux-thread testId="thread" room=entry.params.id role="group" change=close width="100%" height="100%"
+          if entry.name == "settings":
+            mux-settings testId="settings" role="group" change=close width="100%" height="100%"

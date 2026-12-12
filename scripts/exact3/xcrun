@@ -1,0 +1,18 @@
+#!/bin/bash
+# only the simulator link containing our app-owned module needs matrix.
+set -euo pipefail
+if [[ "${1:-} ${2:-} ${3:-}" == "--sdk iphonesimulator swiftc" ]]; then
+  for source in "$@"; do
+    if [[ "$source" == "$MUX3_MODULE" ]]; then
+      args=()
+      for arg in "$@"; do
+        if [[ "$arg" == arm64-apple-ios16.0-simulator ]]; then arg=arm64-apple-ios17.0-simulator; fi
+        args+=("$arg")
+      done
+      exec /usr/bin/xcrun "${args[@]}" -I "$MUX3_LIB" -I "$MUX3_FFI/Headers" \
+        "$MUX3_LIB/libMatrixCore.a" "$MUX3_LIB/libMatrixRustSDK.a" "$MUX3_FFI/libmatrix_sdk_ffi.a" \
+        -framework Security -framework SystemConfiguration -lsqlite3 -lz -lc++
+    fi
+  done
+fi
+exec /usr/bin/xcrun "$@"

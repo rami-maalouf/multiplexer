@@ -1,0 +1,316 @@
+import SwiftUI
+import MatrixCore
+
+struct ThreadScreen: View {
+    @ObservedObject var thread: Conversation
+    @ObservedObject var model: Messenger
+    var back: () -> Void
+    @AppStorage("accent") private var accent = Accent.blue
+    @AppStorage("receipts") private var receipts = false
+    @FocusState private var typing: Bool
+    @State private var deleting: ChatLine?
+    @State private var info = false
+    @State private var searching = false
+    @State private var query = ""
+    @State private var atBottom = true
+    @State private var forward: ChatLine?
+    @State private var pendingForward: Chat?
+    @State private var selected: ChatLine?
+    @Environment(\.dynamicTypeSize) private var type
+
+    var body: some View {
+        VStack(spacing: 0) {
+            header
+            if let notice = thread.notice {
+                InlineWarning(text: notice) {
+                    thread.notice = nil
+                    thread.requestRefresh()
+                }
+            }
+            if searching {
+                HStack {
+                    SearchField(text: $query, placeholder: "Search loaded messages")
+                    Button("Done") { query = ""; searching = false }
+                }.padding(.horizontal).padding(.vertical, 6)
+            }
+            transcript
+            if !searching { composer }
+        }
+        .tint(accent.color)
+        .onAppear { thread.start() }
+        .sheet(isPresented: $info) { ChatDetailsSheet(thread: thread, model: model) }
+        .sheet(item: $forward) { line in
+            NewChat(model: model) { chat in selected = line; pendingForward = chat; forward = nil }
+        }
+        .confirmationDialog("Forward to \(pendingForward?.name ?? "chat")?", isPresented: Binding(
+            get: { pendingForward != nil }, set: { if !$0 { pendingForward = nil } }), titleVisibility: .visible,
+            presenting: pendingForward) { chat in
+                Button("Forward") {
+                    if let selected { Task { await thread.forward(selected, to: chat) } }
+                }
+        }
+        .confirmationDialog("Delete this message for everyone?", isPresented: Binding(
+            get: { deleting != nil }, set: { if !$0 { deleting = nil } }), titleVisibility: .visible,
+            presenting: deleting) { line in
+                Button("Delete message", role: .destructive) { Task { await thread.remove(line) } }
+        }
+    }
+
+    private var header: some View {
+        HStack(spacing: 8) {
+            CircleAction(icon: "chevron.left", label: "Back") { typing = false; back() }
+            Button { info = true } label: {
+                HStack(spacing: 10) {
+                    Avatar(chat: thread.chat, size: 40, account: model.account)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(thread.chat.name).font(.headline).lineLimit(1)
+                        if !type.isAccessibilitySize {
+                            Text(thread.chat.network.capitalized).foregroundStyle(.secondary).font(.caption)
+                        }
+                    }
+                    Spacer(minLength: 0)
+                }.contentShape(Rectangle())
+            }.buttonStyle(.plain).accessibilityLabel("Chat info, " + thread.chat.name)
+            CircleAction(icon: "magnifyingglass", label: "Search messages") { searching.toggle() }
+        }
+        .padding(.horizontal, 14).padding(.vertical, 7)
+        .background(.bar)
+    }
+
+    private var transcript: some View {
+        let lastOwn = thread.lines.last(where: \.own)?.id
+        let shown = query.isEmpty ? thread.lines : thread.lines.filter { $0.summary.localizedStandardContains(query) }
+        return ScrollViewReader { proxy in
+            ScrollView {
+                VStack(spacing: 7) {
+                    if thread.hasOlder && query.isEmpty {
+                        Button(thread.paging ? "Loading…" : "Load earlier messages") { Task { await thread.older() } }
+                            .disabled(thread.paging).font(.subheadline).padding(6)
+                    }
+                    ForEach(Array(shown.enumerated()), id: \.element.id) { i, item in
+                        let previous = i > 0 ? shown[i - 1] : nil
+                        let dateBreak = previous.map { item.date.timeIntervalSince($0.date) > 1800 || !Calendar.current.isDate($0.date, inSameDayAs: item.date) } ?? true
+                        VStack(spacing: 5) {
+                            if dateBreak {
+                                Text(item.date.formatted(date: .abbreviated, time: .shortened))
+                                    .font(.caption.weight(.medium)).foregroundStyle(.secondary).padding(.vertical, 6)
+                            }
+                            if item.id == thread.firstUnread {
+                                Text("New messages").font(.caption.weight(.medium)).foregroundStyle(accent.color)
+                            }
+                            bubble(item, showSender: !thread.chat.direct && !item.own && (previous?.sender != item.sender || dateBreak),
+                                   last: item.id == lastOwn, proxy: proxy)
+                        }
+                        .id(item.id)
+                    }
+                    Color.clear.frame(height: 1).id("latest")
+                        .onAppear { atBottom = true; markRead() }
+                        .onDisappear { atBottom = false }
+                }
+                .padding(.horizontal, 14).padding(.top, 10)
+            }
+            .defaultScrollAnchor(.bottom)
+            .scrollDismissesKeyboard(.interactively)
+            .overlay {
+                if shown.isEmpty {
+                    if thread.loading { ProgressView() }
+                    else {
+                        ContentUnavailableView(query.isEmpty ? "No messages yet" : "No matching messages",
+                                               systemImage: query.isEmpty ? "bubble.left" : "magnifyingglass")
+                    }
+                }
+            }
+            .overlay(alignment: .bottomTrailing) {
+                if !atBottom && !shown.isEmpty {
+                    CircleAction(icon: "arrow.down", label: "Latest messages") {
+                        withAnimation { proxy.scrollTo("latest", anchor: .bottom) }
+                    }.padding()
+                }
+            }
+            .onChange(of: thread.jump, initial: true) { _, value in
+                if let value {
+                    DispatchQueue.main.async { proxy.scrollTo(value, anchor: .top); thread.jump = nil }
+                }
+            }
+            .onChange(of: thread.lines.last?.id) { _, _ in
+                if thread.jump == nil && (atBottom || thread.lines.last?.own == true) {
+                    DispatchQueue.main.async { proxy.scrollTo("latest", anchor: .bottom) }
+                    markRead()
+                }
+            }
+        }
+    }
+
+    private func markRead() {
+        guard receipts, let account = model.account, !thread.lines.isEmpty, !searching else { return }
+        Task { try? await account.markRead(roomId: thread.room) }
+    }
+
+    private func bubble(_ item: ChatLine, showSender: Bool, last: Bool, proxy: ScrollViewProxy) -> some View {
+        HStack {
+            if item.own { Spacer(minLength: type.isAccessibilitySize ? 12 : 54) }
+            VStack(alignment: item.own ? .trailing : .leading, spacing: 4) {
+                if showSender { Text(item.sender).font(.caption.weight(.medium)).foregroundStyle(.secondary) }
+                VStack(alignment: .leading, spacing: 6) {
+                    if let quote = item.quote {
+                        Button {
+                            if let found = thread.lines.first(where: { $0.id == quote.id || $0.event == quote.id }) {
+                                withAnimation { proxy.scrollTo(found.id, anchor: .center) }
+                            } else { thread.notice = "Load earlier messages to see this reply." }
+                        } label: {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(quote.author).bold()
+                                Text(quote.text).lineLimit(2)
+                            }
+                            .font(.subheadline).padding(.vertical, 4).padding(.horizontal, 9)
+                            .background(.primary.opacity(0.1), in: RoundedRectangle(cornerRadius: 10))
+                        }.buttonStyle(.plain)
+                    }
+                    if let media = item.attachment {
+                        Label(item.fileName.isEmpty ? media.rawValue : item.fileName, systemImage: "paperclip")
+                            .font(.subheadline.weight(.medium))
+                    }
+                    if !item.text.isEmpty { Text(item.text).fixedSize(horizontal: false, vertical: true) }
+                    if item.text.isEmpty && item.attachment == nil { Text("Message unavailable").italic() }
+                }
+                .foregroundStyle(item.own ? Color.white : .primary)
+                .padding(.horizontal, 14).padding(.vertical, 9)
+                .background(item.own ? accent.bubble : Color(uiColor: .secondarySystemFill), in: RoundedRectangle(cornerRadius: 20))
+                .contextMenu { menu(item) }
+                .accessibilityAction(named: "Reply") { quote(item) }
+                if !item.reactions.isEmpty {
+                    HStack(spacing: 4) {
+                        ForEach(item.reactions) { reaction in
+                            Button {
+                                Task { await thread.react(item, key: reaction.id) }
+                            } label: {
+                                Text(reaction.id + (reaction.count > 1 ? " \(reaction.count)" : ""))
+                                    .font(.caption).padding(.horizontal, 7).padding(.vertical, 4)
+                                    .background(reaction.mine ? accent.color.opacity(0.2) : Color(uiColor: .secondarySystemFill), in: Capsule())
+                            }.buttonStyle(.plain)
+                        }
+                    }
+                }
+                if item.status == "Failed" {
+                    Button("Failed to send. Retry") { Task { await thread.retry(item) } }.font(.caption).tint(.red)
+                } else if item.edited || (item.own && last && !model.isSample) || item.status == "Sending" {
+                    Text([item.edited ? "Edited" : "", item.status].filter { !$0.isEmpty }.joined(separator: " · "))
+                        .font(.caption).foregroundStyle(.secondary)
+                }
+            }
+            if !item.own { Spacer(minLength: type.isAccessibilitySize ? 12 : 54) }
+        }
+    }
+
+    private func quote(_ item: ChatLine) {
+        if thread.editing != nil { thread.cancelEdit() }
+        thread.draft.quote = item.quoteValue
+        typing = true
+    }
+
+    @ViewBuilder private func menu(_ item: ChatLine) -> some View {
+        Button("Reply", systemImage: "arrowshape.turn.up.left") { quote(item) }
+        Menu("React", systemImage: "face.smiling") {
+            ForEach([("Love", "heart", "\u{2764}\u{FE0F}"), ("Like", "hand.thumbsup", "\u{1F44D}"),
+                     ("Laugh", "face.smiling", "\u{1F602}"), ("Celebrate", "party.popper", "\u{1F389}")], id: \.0) { name, icon, key in
+                Button(name, systemImage: icon) { Task { await thread.react(item, key: key) } }
+            }
+        }
+        let bookmark = SavedLine(room: thread.room, line: item)
+        let saved = model.saved.contains { $0.id == bookmark.id }
+        Button(saved ? "Remove bookmark" : "Save message", systemImage: saved ? "bookmark.slash" : "bookmark") {
+            Task {
+                do { try await model.bookmark(bookmark) }
+                catch { thread.notice = "Couldn’t update saved messages." }
+            }
+        }
+        Button("Copy", systemImage: "doc.on.doc") { UIPasteboard.general.string = item.summary }
+        Button("Forward", systemImage: "arrowshape.turn.up.right") { forward = item }
+        if item.editable {
+            Button("Edit", systemImage: "pencil") { thread.beginEdit(item); typing = true }
+        }
+        if item.own {
+            Button("Delete", systemImage: "trash", role: .destructive) { deleting = item }
+        }
+    }
+
+    private var composer: some View {
+        VStack(spacing: 8) {
+            if thread.editing != nil || thread.draft.quote != nil {
+                HStack {
+                    Image(systemName: thread.editing == nil ? "arrowshape.turn.up.left" : "pencil")
+                    VStack(alignment: .leading) {
+                        Text(thread.editing == nil ? "Replying to " + (thread.draft.quote?.author ?? "") : "Editing message").bold()
+                        Text(thread.editing?.text ?? thread.draft.quote?.text ?? "").lineLimit(1)
+                    }.font(.subheadline)
+                    Spacer()
+                    Button {
+                        if thread.editing != nil { thread.cancelEdit() } else { thread.draft.quote = nil }
+                    } label: { Image(systemName: "xmark.circle.fill").frame(width: 44, height: 44) }.accessibilityLabel("Cancel")
+                }.padding(.horizontal, 4)
+            }
+            HStack(alignment: .bottom, spacing: 8) {
+                HStack(alignment: .bottom, spacing: 9) {
+                    NetworkMark(network: thread.chat.network, size: 22).padding(.vertical, 10)
+                    TextField("Message", text: $thread.draft.text, axis: .vertical)
+                        .focused($typing).lineLimit(1...6).padding(.vertical, 10)
+                        .accessibilityLabel("Message")
+                    Button {
+                        Task { await thread.send() }
+                    } label: {
+                        Image(systemName: thread.editing == nil ? "arrow.up.circle.fill" : "checkmark.circle.fill")
+                            .font(.system(size: 34, weight: .medium)).frame(width: 43, height: 43)
+                    }
+                    .disabled(!thread.draft.canSend || thread.sending).accessibilityLabel("Send")
+                }
+                .padding(.leading, 12).padding(.trailing, 1)
+                .background(Color(uiColor: .secondarySystemFill), in: RoundedRectangle(cornerRadius: 23))
+            }
+        }.padding(.horizontal, 12).padding(.vertical, 7)
+    }
+}
+
+struct ChatDetailsSheet: View {
+    @ObservedObject var thread: Conversation
+    @ObservedObject var model: Messenger
+    @Environment(\.dismiss) private var dismiss
+    @State private var members: [ChatMember] = []
+    @State private var details: ChatInfo?
+    var body: some View {
+        let chat = model.chats.first { $0.id == thread.chat.id } ?? thread.chat
+        NavigationStack {
+            List {
+                VStack(spacing: 12) {
+                    Avatar(chat: chat, size: 94, account: model.account)
+                    Text(chat.name).font(.title2.bold())
+                    Text(chat.network.capitalized).foregroundStyle(.secondary)
+                    if let topic = details?.topic, !topic.isEmpty { Text(topic) }
+                }.frame(maxWidth: .infinity).listRowBackground(Color.clear)
+                Section {
+                    Button(chat.muted ? "Unmute" : "Mute", systemImage: chat.muted ? "bell" : "bell.slash") {
+                        Task { await model.change(chat, chat.muted ? .unmute : .mute) }
+                    }
+                    Button(chat.pinned ? "Unpin" : "Pin", systemImage: "pin") {
+                        Task { await model.change(chat, chat.pinned ? .unpin : .pin) }
+                    }
+                }
+                if !members.isEmpty {
+                    Section("Members") {
+                        ForEach(members, id: \.userId) { member in
+                            VStack(alignment: .leading) {
+                                Text(member.name)
+                                Text(member.userId).font(.footnote).foregroundStyle(.secondary)
+                            }
+                        }
+                    }
+                }
+            }
+            .navigationTitle("Chat info").navigationBarTitleDisplayMode(.inline)
+            .toolbar { Button("Done") { dismiss() } }
+            .task {
+                details = try? await model.account?.chatInfo(roomId: thread.room)
+                members = (try? await model.account?.chatMembers(roomId: thread.room)) ?? []
+            }
+        }
+    }
+}

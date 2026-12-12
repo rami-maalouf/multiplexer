@@ -1,0 +1,10 @@
+{
+  "name": "Mux",
+  "short_name": "Mux",
+  "id": "com.ramimaalouf.multiplexer.exact3",
+  "app": { "id": "com.ramimaalouf.multiplexer.exact3", "name": "Mux" },
+  "host": { "ios": { "minimumOS": "17.0", "deviceFamily": ["iphone", "ipad"] } },
+  "start_url": "/",
+  "display": "standalone",
+  "modules": ["mux-inbox", "mux-thread", "mux-settings"]
+}
