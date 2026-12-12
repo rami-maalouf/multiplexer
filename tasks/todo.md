@@ -2,6 +2,7 @@
 
 ## Exact 3 iPhone experiment (2026-12-12)
 
+- [x] Reproduce the blank “Return to inbox” screen after switching apps. Background a chat with a draft, terminate Mux and stop the server. Verify the saved chat reopens without a manual selection and keeps the draft through reconnect. Test the selected tab, a removed room, a wrong key and an unknown token.
 - [x] Remove Mux’s early application delegate and shared reminder queue. Verify a real local banner opens Ferry plans both after termination and from suspension. Check the process before and after the tap and return to the inbox in one step.
 - [x] Separate Copy Photo from Copy Caption. Verify the caption on the clipboard and decode the PNG in a second app through the iOS Paste control. Cover oversized and invalid files and removal of embedded metadata.
 - [x] Exercise the iOS package writer on a real simulator clipboard. Check a received multiline message, a sent offline message and a literal `back`. Keep the cached chat open and its draft intact. Repeat the encrypted two-client exchange and sign out both clients.

@@ -101,6 +101,14 @@ enum ModelTests {
         precondition(merged.matches(.all, box: .inbox, network: "whatsapp", query: ""))
         let label = InboxLabel(id: "l", name: "Weekend", members: ["b"])
         precondition(label.includes(merged) && !label.includes(maya))
+        var tabs = RecentChats()
+        tabs.remember(inbox: [merged])
+        tabs.remember(token: "test", room: "a")
+        tabs.remember(token: "test", room: "b")
+        precondition(tabs.resolve("test")?.room == "b")
+        tabs.remember(inbox: [])
+        tabs.remember(inbox: [merged])
+        precondition(tabs.resolve("test") == nil)
         let lines = (1...80).map { ChatLine(id: String($0), sender: "test", text: "synthetic payload", date: date, own: false) }
         let draft = ComposerDraft(text: "keep this", quote: lines.last!.quoteValue)
         var recent = RecentChats()
@@ -119,18 +127,21 @@ enum ModelTests {
         precondition(OfflineStore(directory: directory, store: id, secret: nil) == nil)
         recent.remember(inbox: sample.chats)
         recent.remember(room: maya.room, lines: lines, draft: draft)
+        let token = UUID().uuidString
+        recent.remember(token: token, room: maya.room)
         try await cache.save(recent, revision: 2)
         try await cache.save(RecentChats(), revision: 1)
         let sealed = directory.appending(path: id + ".sealed")
         var contents = try Data(contentsOf: sealed)
-        for value in [maya.name, lines[0].text, draft.text, key] {
+        for value in [maya.name, lines[0].text, draft.text, key, token] {
             precondition(contents.range(of: Data(value.utf8)) == nil)
         }
         let restored = await OfflineStore(directory: directory, store: id, secret: key)!.read()
         precondition(restored.history[maya.room] == Array(lines.suffix(60)))
         precondition(restored.drafts[maya.room] == draft && restored.inbox == sample.chats)
+        precondition(restored.resolve(token)?.room == maya.room && restored.resolve("other") == nil)
         let other = await OfflineStore(directory: directory, store: id, secret: UUID().uuidString)!.read()
-        precondition(other.inbox.isEmpty)
+        precondition(other.inbox.isEmpty && other.resolve(token) == nil)
         contents[contents.count - 1] ^= 1
         try contents.write(to: sealed)
         let corrupt = await cache.read()

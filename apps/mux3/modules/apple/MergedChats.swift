@@ -5,23 +5,45 @@ import SwiftUI
 // always retains its original conversation, even if the route is dismissed.
 @MainActor
 final class ThreadRoute: ObservableObject {
-    @Published private(set) var thread: Conversation
-    init(model: Messenger, chat: Chat) { thread = Conversation(model, chat) }
+    @Published private(set) var thread: Conversation?
+    private let token: String
+
+    init(model: Messenger, token: String) {
+        self.token = token
+        resume(in: model)
+    }
+
+    func resume(in model: Messenger) {
+        guard thread == nil, let chat = model.resolve(token) else { return }
+        thread = Conversation(model, chat)
+    }
 
     func select(_ room: String) {
-        guard !thread.sending, thread.editing == nil, room != thread.room, thread.chat.rooms.contains(room) else { return }
+        guard let thread, !thread.sending, thread.editing == nil, room != thread.room, thread.chat.rooms.contains(room) else { return }
         thread.close()
-        thread = Conversation(thread.messenger, thread.chat.opening(room))
+        let chat = thread.chat.opening(room)
+        thread.messenger.rememberRoute(token, chat: chat)
+        self.thread = Conversation(thread.messenger, chat)
     }
 }
 
 struct RoutedThread: View {
     @ObservedObject var route: ThreadRoute
+    @ObservedObject var model: Messenger
     let back: () -> Void
     let copyText: (String) -> Void
     var body: some View {
-        ThreadScreen(thread: route.thread, model: route.thread.messenger, back: back, switchRoom: route.select, copyText: copyText)
-            .id(route.thread.room)
+        if let thread = route.thread {
+            ThreadScreen(thread: thread, model: model, back: back, switchRoom: route.select, copyText: copyText)
+                .id(thread.room)
+        } else {
+            ProgressView("Opening chat…")
+                .task(id: model.phase) {
+                    guard model.phase != .restoring else { return }
+                    route.resume(in: model)
+                    if route.thread == nil { back() }
+                }
+        }
     }
 }
 

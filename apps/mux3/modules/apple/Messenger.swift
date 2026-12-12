@@ -308,16 +308,21 @@ final class Messenger: ObservableObject {
            let room = destination.rooms.first(where: space.members.contains) {
             destination = destination.opening(room)
         }
-        routes = [token: destination]
+        rememberRoute(token, chat: destination)
         target = event
         return "/chat/" + token
+    }
+
+    func rememberRoute(_ token: String, chat: Chat) {
+        routes = [token: chat]
+        remember { $0.remember(token: token, room: chat.room) }
     }
 
     func chat(for room: String) -> Chat? {
         chats.first { $0.rooms.contains(room) }?.opening(room)
     }
 
-    func resolve(_ token: String) -> Chat? { routes[token] }
+    func resolve(_ token: String) -> Chat? { routes[token] ?? recent.resolve(token) }
 
     func change(_ chat: Chat, _ action: MatrixAccount.ChatChange) async {
         guard phase != .offline else { return }

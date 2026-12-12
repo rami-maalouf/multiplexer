@@ -38,10 +38,10 @@ final class MuxScreen: ExactNativeInstance {
         detail = name == "mux-inbox" ? nil : model
         detail?.detailShown = true
         let root: AnyView
-        if name == "mux-thread", let chat = model.resolve(props["room"] ?? "") {
-            let route = ThreadRoute(model: model, chat: chat)
+        if name == "mux-thread" {
+            let route = ThreadRoute(model: model, token: props["room"] ?? "")
             conversation = route
-            root = AnyView(RoutedThread(route: route, back: back, copyText: { text in
+            root = AnyView(RoutedThread(route: route, model: model, back: back, copyText: { text in
                 if !text.isEmpty { events.message(text) }
             }))
         } else if name == "mux-settings" {
@@ -60,7 +60,7 @@ final class MuxScreen: ExactNativeInstance {
     }
 
     override func destroy() {
-        conversation?.thread.close()
+        conversation?.thread?.close()
         container.detach()
         detail?.detailShown = false
     }

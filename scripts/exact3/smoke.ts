@@ -293,12 +293,13 @@ async function exercise() {
   drive('type', 'A draft to keep');
   await waitFor('saved draft text', async () => nodes().some(n => n.value === 'A draft to keep'));
   await Bun.sleep(1100);
+  // let ios save the scene with the thread on top before killing the process.
+  run(args('open', 'com.apple.springboard'), 'open');
   sim('terminate', phone, bundle);
   await fixture.stop();
   await open(bundle);
-  await find('Retry', 'button', true);
-  await press('Ferry plans');
   await find('Chat info, Ferry plans', 'button');
+  await find('Retry', 'button', true);
   await find('Meet me by the lighthouse');
   await waitFor('offline draft', async () => nodes().some(n => n.value === 'A draft to keep'));
   await copyMessage('See you at the pier', true);

@@ -4,6 +4,8 @@ Mux (formerly Multiplexer) combines many chat networks into one inbox on a serve
 
 ## Status
 
+**Restoring a chat on Exact 3 (2026-12-12).** Switching to another app let iOS save a chat URL. After a restart Mux only had its random token. The encrypted cache now remembers the corresponding room in the same account. The simulator reopened the chat and its draft without a server, then reconnected in place.
+
 **Photo copying on Exact 3 (2026-12-12).** A long press on a photo can copy the picture or its caption. A [second app](../apps/mux3/tests/PasteCheck.swift) on the test simulator decoded the pasted PNG. Text goes through the Exact package. The Swift view owns the image data until the package can accept bytes from this app.
 
 **[Exact 3 iPhone experiment](../docs/exact3.md) (2026-12-12).** The separate `apps/mux3` app uses the local Exact 3 branch `feat/ios-package-calls` based on `8de994f7`. Contract owns navigation and clipboard commands. Exact also hands the opening local reminder to Mux once per scene. SwiftUI presents the screens and the existing MatrixCore handles the account. The simulator exchanged encrypted messages with another install, reopened a draft offline, copied text, reconnected and signed out. The [test record](todo.md#exact-3-iphone-experiment-2026-12-12) distinguishes the simulator evidence from device work. Keep build 16, its patched Exact 2 host, the Mac app and the published preview as the defaults until device and service checks pass.

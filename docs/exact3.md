@@ -150,7 +150,11 @@ process on the second run. Back must return to the inbox in one step.
 | Existing app | All 80 app tests and 41 repository script tests passed using the pinned Apple notification source and a dedicated simulator. Seven release checks need the shipping archives or distribution exports. |
 
 The encrypted offline snapshot holds at most 300 chats, 16 recent histories
-of up to 60 messages, and the associated drafts. It uses AES-GCM with a
+of up to 60 messages, the associated drafts and one mapping from a random
+route token to a room. When iOS restores the previous screen, Mux resolves
+that token against the saved inbox before showing a conversation. A missing
+token or room returns to the inbox. Switching tabs in a merged chat updates
+the saved destination. The snapshot uses AES-GCM with a
 session-specific Keychain secret. The model suite checks wrong keys, tampering,
 out-of-order saves, eviction and sign-out. Cached chats stay read-only for
 sending until the session reconnects. The OS may reclaim cache files.

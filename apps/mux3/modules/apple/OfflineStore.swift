@@ -8,6 +8,21 @@ struct RecentChats: Codable, Equatable {
     var history: [String: [ChatLine]] = [:]
     var drafts: [String: ComposerDraft] = [:]
     private var recency: [String] = []
+    private struct Route: Codable, Equatable {
+        let token: String
+        let room: String
+    }
+    private var route: Route?
+
+    // ios can restore a route saved before termination. keep its opaque token inside this account.
+    mutating func remember(token: String, room: String) {
+        route = inbox.contains { $0.rooms.contains(room) } ? Route(token: token, room: room) : nil
+    }
+
+    func resolve(_ token: String) -> Chat? {
+        guard let route, !token.isEmpty, route.token == token else { return nil }
+        return inbox.first { $0.rooms.contains(route.room) }?.opening(route.room)
+    }
 
     mutating func remember(inbox chats: [Chat], originalNames: [String: String] = [:]) {
         inbox = chats.prefix(300).map { chat in
@@ -19,6 +34,7 @@ struct RecentChats: Codable, Equatable {
             return stored
         }
         let valid = Set(inbox.flatMap(\.rooms))
+        if let route, !valid.contains(route.room) { self.route = nil }
         history = history.filter { valid.contains($0.key) }
         drafts = drafts.filter { valid.contains($0.key) }
         recency.removeAll { !valid.contains($0) }
