@@ -72,7 +72,7 @@ struct InboxScreen: View {
                     if !pinned.isEmpty {
                         LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 10), count: 3), spacing: 14) {
                             ForEach(pinned) { chat in
-                                Button { open(model.path(for: chat)) } label: {
+                                Button { open(model.path(for: chat, fromInbox: true)) } label: {
                                     VStack(spacing: 7) {
                                         Avatar(chat: chat, size: 68, account: model.account)
                                             .overlay(alignment: .topTrailing) { UnreadBadge(chat: chat, accent: accent) }
@@ -238,7 +238,13 @@ struct InboxScreen: View {
         ContentUnavailableView {
             Label("No chats here", systemImage: "tray")
         } description: {
-            Text("New conversations will appear here.")
+            if case .community = model.customList, model.filter == .all {
+                Text("Open a chat in your inbox and choose Add to a space in Chat info.")
+            } else if model.filter != .all {
+                Text("Try a different filter.")
+            } else {
+                Text("New conversations will appear here.")
+            }
         } actions: {
             if model.filter != .all || !model.network.isEmpty || model.box != .inbox || model.customList != nil {
                 Button("Show all chats") { model.select(.inbox) }
@@ -252,7 +258,7 @@ struct InboxScreen: View {
         Button {
             if selecting {
                 if !selection.insert(chat.id).inserted { selection.remove(chat.id) }
-            } else { open(model.path(for: chat)) }
+            } else { open(model.path(for: chat, fromInbox: true)) }
         } label: {
             HStack(spacing: 13) {
                 if selecting {

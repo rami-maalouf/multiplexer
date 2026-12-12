@@ -16,6 +16,7 @@ final class Messenger: ObservableObject {
     var cachedLines: [String: [ChatLine]] = [:]
     @Published var notice: String?
     @Published var labels: [InboxLabel] = []
+    @Published var communities: [InboxLabel] = []
     @Published var customList: CustomList?
     @Published var filter = ChatFilter.all
     @Published var box = Mailbox.inbox
@@ -39,6 +40,7 @@ final class Messenger: ObservableObject {
     var listTitle: String {
         switch customList {
         case .reminders: return "Reminders"
+        case .community(let id): return communities.first { $0.id == id }?.name ?? "Community"
         case .label(let id): return labels.first { $0.id == id }?.name ?? "Label"
         case nil: return network.isEmpty ? box.rawValue : network.capitalized
         }
@@ -49,6 +51,9 @@ final class Messenger: ObservableObject {
         switch customList {
         case .reminders:
             return filtered.filter { $0.reminder != nil }.sorted { ($0.reminder ?? .distantFuture) < ($1.reminder ?? .distantFuture) }
+        case .community(let id):
+            guard let space = communities.first(where: { $0.id == id }) else { return [] }
+            return filtered.filter { $0.box == .inbox && space.includes($0) }
         case .label(let id):
             guard let label = labels.first(where: { $0.id == id }) else { return [] }
             return filtered.filter(label.includes)
@@ -118,6 +123,8 @@ final class Messenger: ObservableObject {
         notice = nil
         sample = SampleInbox()
         chats = sample?.chats ?? []
+        communities = [InboxLabel(id: "outdoors", name: "Outdoors",
+                                  members: Set(chats.filter { ["Weekend hikes", "Cycling club"].contains($0.name) }.map(\.id)))]
         phase = .sample
     }
 
@@ -186,6 +193,11 @@ final class Messenger: ObservableObject {
                 return chat
             }
             if case .label = customList { try? await loadLabels() }
+            if case .community = customList {
+                let spaces = await account.communities(among: inbox.chats)
+                guard account === self.account, !Task.isCancelled else { return }
+                communities = spaces.map { InboxLabel(id: $0.id, name: $0.name, members: $0.rooms) }
+            }
             notice = nil
             do { try await cache?.save(inbox: chats) }
             catch { notice = "Couldn’t save the offline inbox." }
@@ -203,13 +215,18 @@ final class Messenger: ObservableObject {
     }
 
     // keep server identifiers and private room names out of the route and host logs.
-    func path(for chat: Chat, event: String? = nil) -> String {
+    func path(for chat: Chat, event: String? = nil, fromInbox: Bool = false) -> String {
         let token = UUID().uuidString
         var destination = chat
         if let merged = self.chat(for: chat.room), chat.destinations == nil { destination = merged }
-        if !network.isEmpty, event == nil, destination.network != network,
+        if fromInbox, !network.isEmpty, destination.network != network,
            let tab = destination.destinations?.first(where: { $0.network == network }) {
             destination = destination.opening(tab.id)
+        }
+        if fromInbox, case .community(let id) = customList,
+           let space = communities.first(where: { $0.id == id }), !space.members.contains(destination.room),
+           let room = destination.rooms.first(where: space.members.contains) {
+            destination = destination.opening(room)
         }
         routes = [token: destination]
         target = event
@@ -302,6 +319,7 @@ final class Messenger: ObservableObject {
         cachedLines = [:]
         routes = [:]
         labels = []
+        communities = []
         drafts = [:]
         sample = nil
         sampleMerges = [:]

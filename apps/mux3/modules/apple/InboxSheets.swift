@@ -81,6 +81,9 @@ struct FilterSheet: View {
                         }
                     }
                 }
+                if model.phase != .offline {
+                    CommunityFilters(model: model) { dismiss() }
+                }
             }
             .buttonStyle(.plain)
             .task {
@@ -137,62 +140,129 @@ struct NewChat: View {
     @State private var query = ""
     @State private var network = "matrix"
     @State private var accounts: [ConversationAccount] = []
+    @State private var contacts: [ConversationContact] = []
+    @State private var searching = false
     @State private var busy = false
-    @State private var problem = false
-    @State private var confirm = false
+    @State private var error: String?
+    @State private var recipient: String?
+    private var term: String { query.trimmingCharacters(in: .whitespacesAndNewlines) }
+    private var composing: Bool { !forwarding && model.account != nil }
+    private var recent: [Chat] {
+        model.chats.flatMap(\.expanded).filter {
+            term.isEmpty || $0.name.localizedStandardContains(term) || $0.destination.localizedStandardContains(term)
+        }
+    }
+
     var body: some View {
         NavigationStack {
             List {
-                if !model.isSample && !forwarding {
-                    Section("New conversation") {
+                if composing {
+                    Section {
                         if accounts.contains(where: { $0.id != "matrix" }) {
                             Picker("Account", selection: $network) {
                                 Text("Matrix").tag("matrix")
                                 ForEach(accounts.filter { $0.id != "matrix" }, id: \.id) { Text($0.name).tag($0.id) }
                             }
                         }
-                        Button { confirm = true } label: {
-                            if busy { ProgressView() }
-                            else { Label("Start chat", systemImage: "plus.message") }
-                        }.disabled(query.isEmpty || busy)
-                        if problem { Text("Couldn’t start a chat. Check the address and try again.").foregroundStyle(.red) }
+                        if term.isEmpty {
+                            NavigationLink { NewRoom(model: model, open: open) } label: {
+                                Label("New private group", systemImage: "person.2.badge.plus")
+                            }
+                        } else if contacts.isEmpty && !searching && (network != "matrix" || term.hasPrefix("@")) {
+                            Button { recipient = term } label: {
+                                Label("Start chat with " + term, systemImage: "plus.message")
+                            }
+                        }
+                        if busy || searching { ProgressView() }
+                        if let error { Text(error).foregroundStyle(.red) }
+                    } header: {
+                        if term.isEmpty { Text("New conversation") }
+                    }
+                    if !contacts.isEmpty {
+                        Section("Contacts") {
+                            ForEach(contacts, id: \.id) { contact in
+                                Button { recipient = contact.identifier } label: {
+                                    HStack(spacing: 12) {
+                                        NetworkMark(network: contact.network, size: 28)
+                                        VStack(alignment: .leading) {
+                                            Text(contact.name)
+                                            if contact.name != contact.identifier {
+                                                Text(contact.identifier).font(.footnote).foregroundStyle(.secondary)
+                                            }
+                                        }
+                                    }
+                                }.buttonStyle(.plain)
+                            }
+                        }
+                    } else if !term.isEmpty && !searching && error == nil && network == "matrix" && !term.hasPrefix("@") {
+                        Text("No directory matches. You can also enter a full Matrix ID.").foregroundStyle(.secondary)
                     }
                 }
-                Section("Recent") {
-                    ForEach(model.chats.flatMap(\.expanded).filter { query.isEmpty || $0.name.localizedStandardContains(query) || $0.destination.localizedStandardContains(query) }, id: \.room) { chat in
+                let matches = recent
+                Section {
+                    ForEach(matches, id: \.room) { chat in
                         Button { open(chat) } label: {
                             HStack(spacing: 12) {
                                 Avatar(chat: chat, size: 42, account: model.account)
-                                Text(chat.destinations == nil ? chat.name : chat.name + " · " + chat.destination)
+                                VStack(alignment: .leading) {
+                                    Text(chat.destination)
+                                    Text(chat.network.capitalized).font(.footnote).foregroundStyle(.secondary)
+                                }
                             }
                         }.buttonStyle(.plain)
                     }
+                } header: {
+                    if !matches.isEmpty { Text("Recent") }
                 }
+                if matches.isEmpty && !composing { ContentUnavailableView.search(text: term) }
             }
+            .disabled(busy)
             .navigationTitle(forwarding ? "Forward to" : "New chat").navigationBarTitleDisplayMode(.inline)
             .toolbar { Button("Cancel") { dismiss() }.disabled(busy) }
             .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always),
-                        prompt: model.isSample || forwarding ? "Search chats" : "Name or full user ID")
+                        prompt: composing ? "Name or full user ID" : "Search chats")
             .textInputAutocapitalization(.never).autocorrectionDisabled()
             .interactiveDismissDisabled(busy)
-            .task { if !forwarding { accounts = (try? await model.account?.conversationAccounts().items) ?? [] } }
-            .confirmationDialog("Start a chat with \(query)?", isPresented: $confirm, titleVisibility: .visible) {
-                Button("Start chat") { Task { await start() } }
+            .task {
+                if composing { accounts = (try? await model.account?.conversationAccounts().items) ?? [] }
+            }
+            .task(id: [network, term]) { await search() }
+            .confirmationDialog("Start a chat with \(recipient ?? "")?", isPresented: Binding(
+                get: { recipient != nil }, set: { if !$0 { recipient = nil } }), titleVisibility: .visible, presenting: recipient) { id in
+                Button("Start chat") { Task { await start(id) } }
             }
         }
     }
 
-    private func start() async {
-        guard let account = model.account else { return }
+    private func search() async {
+        contacts = []
+        error = nil
+        searching = false
+        guard composing, let account = model.account, !term.isEmpty else { return }
+        searching = true
+        defer { if !Task.isCancelled { searching = false } }
+        do {
+            try await Task.sleep(for: .milliseconds(330))
+            let result = try await account.conversationContacts(accountId: network, query: term)
+            guard !Task.isCancelled else { return }
+            contacts = result.items
+            if !result.problem.isEmpty { error = result.problem }
+        } catch {
+            if !Task.isCancelled { self.error = "Couldn’t search contacts. You can still enter a full ID." }
+        }
+    }
+
+    private func start(_ id: String) async {
+        guard let account = model.account, !busy else { return }
         busy = true
         defer { busy = false }
-        let recipient = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        let selected = network
         do {
-            let room = try await account.startConversation(accountId: network, identifier: recipient)
+            let room = try await account.startConversation(accountId: selected, identifier: id)
+            guard account === model.account else { return }
             model.requestRefresh()
-            let chat = model.chats.first { $0.room == room } ?? Chat(id: room, name: recipient,
-                network: accounts.first { $0.id == network }?.network ?? "matrix", preview: "", date: .now)
-            open(chat)
-        } catch { problem = true }
+            open(model.chat(for: room) ?? Chat(id: room, name: id,
+                network: accounts.first { $0.id == selected }?.network ?? "matrix", preview: "", date: .now))
+        } catch { self.error = "Couldn’t start a chat. Check the address and your homeserver." }
     }
 }

@@ -79,6 +79,7 @@ struct InboxLabel: Identifiable, Equatable {
 
 enum CustomList: Equatable {
     case label(String)
+    case community(String)
     case reminders
 }
 

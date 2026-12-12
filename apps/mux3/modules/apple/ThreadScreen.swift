@@ -114,20 +114,22 @@ struct ThreadScreen: View {
     }
 
     private var header: some View {
-        HStack(spacing: 8) {
+        let chat = model.chat(for: thread.room) ?? thread.chat
+        return HStack(spacing: 8) {
             CircleAction(icon: "chevron.left", label: "Back") { typing = false; back() }
             Button { info = true } label: {
                 HStack(spacing: 10) {
-                    if !type.isAccessibilitySize { Avatar(chat: thread.chat, size: 40, account: model.account) }
+                    if !type.isAccessibilitySize { Avatar(chat: chat, size: 40, account: model.account) }
                     VStack(alignment: .leading, spacing: 2) {
-                        Text(model.chats.first { $0.id == thread.chat.id }?.name ?? thread.chat.name).font(.headline).lineLimit(type.isAccessibilitySize && !typing ? 2 : 1).minimumScaleFactor(0.75)
+                        Text(chat.name).font(.headline)
+                            .lineLimit(type.isAccessibilitySize && !typing ? 2 : 1).minimumScaleFactor(0.75)
                         if !type.isAccessibilitySize {
-                            Text(thread.chat.network.capitalized).foregroundStyle(.secondary).font(.caption)
+                            Text(chat.network.capitalized).foregroundStyle(.secondary).font(.caption)
                         }
                     }
                     Spacer(minLength: 0)
                 }.contentShape(Rectangle())
-            }.buttonStyle(.plain).accessibilityLabel("Chat info, " + thread.chat.name)
+            }.buttonStyle(.plain).accessibilityLabel("Chat info, " + chat.name)
             CircleAction(icon: "magnifyingglass", label: "Search messages") { typing = false; searching = true }
         }
         .padding(.horizontal, 14).padding(.vertical, 7)
@@ -391,6 +393,14 @@ struct ChatDetailsSheet: View {
                 }
                 if model.phase != .offline {
                     Section {
+                        if let info = details {
+                            NavigationLink { RoomOptions(model: model, details: $details, info: info) } label: {
+                                Label("Chat options", systemImage: "slider.horizontal.3")
+                            }
+                        }
+                        NavigationLink { AddToSpace(model: model, chat: chat.opening(thread.room)) } label: {
+                            Label("Add to a space", systemImage: "person.3")
+                        }
                         NavigationLink { ManageLabels(model: model, targets: [chat]) } label: {
                             Label("Labels", systemImage: "tag")
                         }
