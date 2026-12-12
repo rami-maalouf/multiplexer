@@ -6,7 +6,6 @@ import UniformTypeIdentifiers
 struct VoiceNoteScreen: View {
     @ObservedObject var thread: Conversation
     @Environment(\.dismiss) private var dismiss
-    @Environment(\.scenePhase) private var phase
     @State private var recorder: AVAudioRecorder?
     @State private var start: Date?
     @State private var folder = AttachmentDraft.staging.appending(path: UUID().uuidString, directoryHint: .isDirectory)
@@ -63,11 +62,9 @@ struct VoiceNoteScreen: View {
         }
         .interactiveDismissDisabled(busy || thread.sending || recorder != nil)
         .onAppear { visible = true }
-        .onChange(of: phase) { _, state in
-            if state != .active {
-                if recorder != nil { finish() }
-                player?.pause()
-            }
+        .onReceive(NotificationCenter.default.publisher(for: UIApplication.willResignActiveNotification)) { _ in
+            if recorder != nil { finish() }
+            player?.pause()
         }
         .onReceive(NotificationCenter.default.publisher(for: AVAudioSession.interruptionNotification)) { _ in
             if recorder != nil { finish() }
@@ -87,7 +84,7 @@ struct VoiceNoteScreen: View {
                 problem = "Allow microphone access in Settings to record a message."
                 return
             }
-            guard visible, phase != .background else { return }
+            guard visible, UIApplication.shared.applicationState != .background else { return }
             do {
                 let audio = AVAudioSession.sharedInstance()
                 try audio.setCategory(.playAndRecord, mode: .default, options: [.defaultToSpeaker])

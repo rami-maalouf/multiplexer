@@ -21,7 +21,7 @@ struct ThreadScreen: View {
     @State private var match: String?
     @State private var atBottom = true
     @State private var viewportHeight: CGFloat = 0
-    @Environment(\.scenePhase) private var scenePhase
+    @State private var reported: String?
     @State private var forward: ChatLine?
     @State private var pendingForward: Chat?
     @State private var selected: ChatLine?
@@ -56,8 +56,15 @@ struct ThreadScreen: View {
             guard model.scheduling, let account = model.account else { thread.canSchedule = false; return }
             thread.canSchedule = (try? await account.canSendLater(roomId: thread.room)) == true
         }
-        .onChange(of: scenePhase) { _, phase in
-            if phase == .background { thread.persist() }
+        .onReceive(NotificationCenter.default.publisher(for: UIApplication.didEnterBackgroundNotification)) { _ in
+            thread.persist()
+        }
+        .onReceive(NotificationCenter.default.publisher(for: UIApplication.didBecomeActiveNotification)) { _ in
+            thread.requestRefresh()
+            markRead()
+        }
+        .onChange(of: thread.loading) { _, loading in
+            if !loading { markRead() }
         }
         .task(id: thread.draft) {
             do { try await Task.sleep(for: .milliseconds(350)) } catch { return }
@@ -198,8 +205,15 @@ struct ThreadScreen: View {
     }
 
     private func markRead() {
-        guard scenePhase == .active, receipts, let account = model.account, !thread.lines.isEmpty, !searching else { return }
-        Task { try? await account.markRead(roomId: thread.room) }
+        guard receipts, atBottom, UIApplication.shared.applicationState == .active,
+              let account = model.account, model.active === thread, !thread.loading, !thread.paging,
+              !info, !searching, !voice, forward == nil, thread.highlight == nil,
+              let last = thread.lines.last, reported != last.id else { return }
+        reported = last.id
+        Task {
+            do { try await account.markRead(roomId: thread.room) }
+            catch { if reported == last.id { reported = nil } }
+        }
     }
 
     private func bubble(_ item: ChatLine, showSender: Bool, last: Bool) -> some View {

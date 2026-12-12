@@ -1,4 +1,5 @@
 import Foundation
+import UIKit
 import Combine
 import MatrixCore
 
@@ -281,6 +282,18 @@ final class Messenger: ObservableObject {
             do { try await session.logout(account) }
             catch { notice = "Couldn’t sign out. Check your connection and retry."; return false }
         }
+        await reset()
+        return true
+    }
+
+    func forgetUnavailableSession() async {
+        guard account == nil, !reconnecting, phase == .unavailable else { return }
+        do { try session.forgetLocalSession(); await reset() }
+        catch { notice = "Couldn’t remove this session." }
+    }
+
+    private func reset() async {
+        UserDefaults.standard.removeObject(forKey: "receipts")
         try? FileManager.default.removeItem(at: URL.cachesDirectory.appending(path: "mux3-media"))
         try? FileManager.default.removeItem(at: AttachmentDraft.staging)
         stop()
@@ -298,7 +311,6 @@ final class Messenger: ObservableObject {
         notice = nil
         select(.inbox)
         phase = .signedOut
-        return true
     }
 
     func stop() {

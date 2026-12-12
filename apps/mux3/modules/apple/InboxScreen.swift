@@ -6,7 +6,7 @@ struct InboxScreen: View {
     var open: (String) -> Void
     @AppStorage("accent") private var accent = Accent.blue
     @Environment(\.dynamicTypeSize) private var type
-    @Environment(\.scenePhase) private var scene
+    @State private var forgetting = false
     @State private var sheet: InboxSheet?
     @State private var pending: String?
     @State private var deleting: Chat?
@@ -31,13 +31,22 @@ struct InboxScreen: View {
                     Text("Your saved session couldn’t be opened. It hasn’t been replaced.")
                 } actions: {
                     Button("Retry") { Task { await model.restore() } }
+                    Button("Forget on this device", role: .destructive) { forgetting = true }.disabled(model.reconnecting)
+                    if let notice = model.notice { Text(notice) }
                 }
             case .sample, .connected, .offline: inbox
             }
         }
         .tint(accent.color)
-        .onChange(of: scene) { _, phase in
-            if phase == .active { model.requestRefresh(); model.active?.requestRefresh() }
+        .onReceive(NotificationCenter.default.publisher(for: UIApplication.didBecomeActiveNotification)) { _ in
+            model.requestRefresh()
+            model.active?.requestRefresh()
+        }
+        .alert("Forget this session?", isPresented: $forgetting) {
+            Button("Forget local session", role: .destructive) { Task { await model.forgetUnavailableSession() } }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text("This removes the local session, message keys and drafts. It leaves the server session active. Make sure you have a recovery key.")
         }
     }
 

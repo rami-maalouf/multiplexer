@@ -3,7 +3,8 @@ import MatrixCore
 
 struct MatrixSession {
     // never share a service, app group or database with the installed app.
-    let keychain = SessionKeychain(service: "com.ramimaalouf.multiplexer.exact3.session")
+    let keychain = SessionKeychain(service: "com.ramimaalouf.multiplexer.exact3.session",
+                                    slot: Bundle.main.bundleIdentifier ?? "mux3")
     let stores = SessionStore(dataDirectory: URL.applicationSupportDirectory, groupContainer: nil, agent: true)
 
     var storage: SessionStorage {
@@ -27,12 +28,15 @@ struct MatrixSession {
         let id = UUID().uuidString
         guard try keychain.read() == nil, let directory = stores.directory(store: id, location: .data)
         else { throw SessionProblem.unavailable }
+        var retained = false
+        defer { if !retained { try? FileManager.default.removeItem(at: directory) } }
         let key = SearchIndex.newKey()
         let account = try await MatrixAccount.signIn(homeserver: server, user: user, password: password,
             deviceName: "Mux Exact 3", storeDirectory: directory, searchIndexKey: key, sessionStorage: storage)
         do {
             try keychain.write(StoredSession(session: try account.savedSession(), store: id,
                                              searchKey: key, storeLocation: .data))
+            retained = true
             return account
         } catch {
             try? await account.signOut()
@@ -41,8 +45,12 @@ struct MatrixSession {
     }
 
     func logout(_ account: MatrixAccount) async throws {
-        let stored = try keychain.read()
         try await account.signOut()
+        try forgetLocalSession()
+    }
+
+    func forgetLocalSession() throws {
+        let stored = try keychain.read()
         try keychain.delete()
         if let stored, UUID(uuidString: stored.store) != nil,
            let directory = stores.directory(store: stored.store, location: .data) {
