@@ -92,6 +92,18 @@ export class Fixture {
     return events.chunk as { type: string, content: { body?: string, ciphertext?: string, algorithm?: string } }[];
   }
 
+  // reschedule an existing reminder from another session so the test needn't wait an hour.
+  async moveReminder(seconds: number) {
+    const { user_id } = await this.api('account/whoami', this.owner);
+    const path = 'user/' + encodeURIComponent(user_id) + '/account_data/com.ramimaalouf.multiplexer.reminders';
+    const state = await this.api(path, this.owner);
+    const entry = state.reminders?.[decodeURIComponent(this.room.slice('rooms/'.length))];
+    if (!entry?.set) throw Error('Mux did not save the reminder');
+    entry.at = Date.now() + seconds * 1000;
+    await this.api(path, this.owner, state, 'PUT');
+    return entry.at as number;
+  }
+
   private encryptedRoom = '';
   async encryptedChat() {
     const { user_id } = await this.api('account/whoami', this.owner);

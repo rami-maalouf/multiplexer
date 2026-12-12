@@ -1,7 +1,7 @@
 # Mux on Exact 3 for iPhone
 
 The [experiment](../apps/mux3/app.contract) runs on the local Exact 3 branch
-`feat/ios-package-calls`, based on [Expo's 9a004608](https://github.com/expo/exact3/tree/9a004608ae2a61e578fcb46ac10baa7e4aeada9f).
+`feat/ios-package-calls`, based on [Expo's 8de994f7](https://github.com/expo/exact3/tree/8de994f73a3639ae3fb811579dc5135d1caa46d1).
 It has separate app identifiers, a separate Keychain entry and its own Matrix stores.
 Build 16 and the Mac app still use the [pinned Exact 2 host](../patches/exact/README.md).
 
@@ -49,6 +49,13 @@ Chat info can also copy the Matrix ID. Both use the Contract command
 `writeText` through the iOS clipboard package. The manifest grants write
 access only. The thread reserves an empty event for Back. Every nonempty
 string, including `back`, is literal clipboard text.
+
+Chat info also offers **Remind me**. Mux schedules a generic notification
+after the user agrees. The `notifications.deliver` grant lets Exact pass the
+opening local notification identifier to the new module once. A running app
+uses the iOS notification delegate. Mux checks the identifier against the
+restored session and inbox before it opens a conversation. The banner and
+identifier contain no chat name, room ID or message body.
 
 On a photo, **Copy Photo** puts a PNG on the clipboard. **Copy Caption**
 appears when the message has text. The [iOS code](../apps/mux3/modules/apple/ClipboardPhoto.swift)
@@ -109,6 +116,7 @@ lets the native views expose their controls directly and pass route messages to 
 ```sh
 ./scripts/test-mux3.sh
 bun scripts/exact3/smoke.ts
+bun scripts/exact3/smoke.ts --reminders
 ```
 
 The model tests run locally. The [iOS test](../scripts/exact3/smoke.ts) uses a
@@ -119,6 +127,12 @@ First use downloads the pinned driver and Python packages. For a larger scratch
 volume, set `MUX3_TEST_TMPDIR` to an existing directory. The test generates its
 own accounts, checks delivery against the server, signs out both apps, then
 stops the server and removes the test simulator. No existing account is needed.
+
+The separate reminder test sets an alert through Chat info. The server fixture
+moves its date forward from a second session. A blank tap on the Home Screen
+checks the app process before each real banner tap. The test checks that
+the tap launched a new process after termination and reused the suspended
+process on the second run. Back must return to the inbox in one step.
 
 ## Verification on 2026-12-12
 

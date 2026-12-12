@@ -7,6 +7,6 @@
   "start_url": "/",
   "display": "standalone",
   "packages": ["@exact/clipboard"],
-  "grants": ["clipboard.write"],
+  "grants": ["clipboard.write", "notifications.deliver"],
   "modules": ["mux-inbox", "mux-thread", "mux-settings"]
 }

@@ -3,20 +3,14 @@ import UserNotifications
 
 @MainActor
 final class ReminderAlerts: NSObject, UNUserNotificationCenterDelegate {
-    static let shared = ReminderAlerts()
     private let center = UNUserNotificationCenter.current()
     private var scheduled: ReminderPlan?
     private var pending: Task<Void, Never>?
-    var open: ((String) -> Void)?
-    private var launchID: String?
+    private var open: ((String) -> Void)?
 
-    func install() {
+    func start(open: @escaping (String) -> Void) {
+        self.open = open
         if center.delegate == nil { center.delegate = self }
-    }
-
-    func start() {
-        install()
-        if let launchID { self.launchID = nil; open?(launchID) }
     }
 
     func authorize() async -> Bool {
@@ -72,7 +66,6 @@ final class ReminderAlerts: NSObject, UNUserNotificationCenterDelegate {
     }
 
     func clear() async {
-        launchID = nil
         update(ReminderPlan(scope: "", chats: []), force: true)
         await pending?.value
     }
@@ -82,17 +75,16 @@ final class ReminderAlerts: NSObject, UNUserNotificationCenterDelegate {
         [.banner, .sound]
     }
 
-    // ios can complete a launch transaction directly from this callback.
-    // both routing and the completion must run on the main thread.
+    // a running session receives taps here. exact hands a cold launch to its new module.
     nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter,
         didReceive response: UNNotificationResponse, withCompletionHandler finish: @escaping () -> Void) {
         let id = response.notification.request.identifier
-        let tapped = response.actionIdentifier == UNNotificationDefaultActionIdentifier
+        let tapped = response.actionIdentifier == UNNotificationDefaultActionIdentifier &&
+            !(response.notification.request.trigger is UNPushNotificationTrigger)
         Task { @MainActor in
             defer { finish() }
             guard tapped, id.hasPrefix(ReminderPlan.prefix) else { return }
-            if let open { open(id) }
-            else { launchID = id }
+            open?(id)
         }
     }
 }

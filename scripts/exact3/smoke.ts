@@ -197,6 +197,67 @@ async function interruptedScroll(pid: string) {
   await find('Sign in with Matrix');
 }
 
+function processId() {
+  const launch = sim('spawn', phone, 'launchctl', 'list').split('\n')
+    .find(line => line.includes('UIKitApplication:' + bundle + '[') && /^\d+\s/.test(line));
+  return launch?.split(/\s+/)[0];
+}
+
+async function reminderTap(cold: boolean) {
+  sim('terminate', phone, bundle);
+  const at = await fixture.moveReminder(42);
+  const initial = await open(bundle);
+  await waitFor('live inbox with a reminder', async () => {
+    const tree = nodes();
+    return tree.some(n => n.kind === 'button' && n.label?.includes('Ferry plans, Reminder')) &&
+      !tree.some(n => n.label?.includes('Reconnecting') || n.label === 'Retry');
+  });
+  // let the app submit the new date before interrupting it.
+  await Bun.sleep(1600);
+  run(args('open', 'com.apple.springboard'), 'open');
+  if (cold) sim('terminate', phone, bundle);
+  drive('press', '200', '430');
+  const control = processId();
+  if (cold ? !!control : control !== initial) throw Error('unexpected app process after the blank control tap');
+  await Bun.sleep(Math.max(0, at - Date.now() - 3800));
+  await waitFor('system notification banner', async () => {
+    const banner = nodes().find(n => n.label?.includes('Reply reminder'));
+    if (!banner) return false;
+    if (banner.label?.match(/Ferry plans|Island trip/)) throw Error('chat details appeared on the lock screen');
+    if (processId() !== control) throw Error('app restarted before the banner tap');
+    drive('press', '@' + banner.ref);
+    return true;
+  }, 15_000);
+  await waitFor('app opened by iOS', async () => !!processId(), 7000);
+  const after = processId();
+  if (cold ? after === initial : after !== initial) throw Error('unexpected process after the banner tap');
+  if (await open(bundle) !== after) throw Error('the driver launched the app');
+  await find('Chat info, Ferry plans', 'button');
+  await find('Island trip note 52');
+  await press('Back', 'button', true);
+  await find('Inbox menu', 'popupbutton');
+  console.log('One tap opened the requested chat ' + (cold ? 'after termination.' : 'from suspension.'));
+}
+
+async function reminders() {
+  await open(bundle);
+  await signIn('test1');
+  await openChat('Ferry plans');
+  await find('Island trip note 52');
+  await press('Chat info, Ferry plans');
+  await press('Remind me');
+  await press('Set reminder');
+  await press('Allow', 'button', true);
+  await press('Done', 'button', true);
+  await press('Back', 'button', true);
+  await find('Ferry plans, Reminder', 'button');
+  await reminderTap(true);
+  await reminderTap(false);
+  await openChat('Ferry plans');
+  await signOut();
+  await waitFor('session revoked', async () => await fixture.sessionCount() === 2);
+}
+
 async function exercise() {
   if (run(['plutil', '-extract', 'CFBundleIdentifier', 'raw', join(app, 'Info.plist')], 'bundle id') !== bundle)
     throw Error('expected the dedicated development bundle');
@@ -206,6 +267,7 @@ async function exercise() {
   if (!/^[0-9A-F-]{36}$/i.test(phone)) throw Error('invalid simulator id');
   sim('bootstatus', phone, '-b');
   sim('install', phone, app);
+  if (Bun.argv.includes('--reminders')) return reminders();
   const copy = join(scratch, 'Peer.app');
   cpSync(app, copy, { recursive: true });
   run(['plutil', '-replace', 'CFBundleIdentifier', '-string', peer, join(copy, 'Info.plist')], 'peer id');

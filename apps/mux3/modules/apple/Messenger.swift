@@ -29,7 +29,7 @@ final class Messenger: ObservableObject {
     @Published var scheduledRevision = 0
     @Published var target: String?
     let session = MatrixSession()
-    let alerts = ReminderAlerts.shared
+    let alerts = ReminderAlerts()
     private let contacts = PhoneContacts()
     @Published private(set) var contactNames = false
     @Published private(set) var contactsNote: String?
@@ -85,13 +85,12 @@ final class Messenger: ObservableObject {
 
     func start() {
         guard startup == nil else { return }
-        alerts.open = { [weak self] id in
+        alerts.start { [weak self] id in
             guard let self else { return }
             if let room = self.active?.chat.id, let scope = self.reminderScope,
                ReminderPlan.id(scope: scope, chat: room) == id { return }
             self.openedReminder = id
         }
-        alerts.start()
         try? FileManager.default.removeItem(at: AttachmentDraft.staging)
         startup = Task { [weak self] in await self?.restore() }
     }

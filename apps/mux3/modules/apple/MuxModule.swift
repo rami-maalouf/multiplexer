@@ -3,16 +3,15 @@ import UIKit
 
 let exactModule: ExactModule.Type = MuxModule.self
 
-// notification responses can arrive before exact creates the first native view.
-extension AppDelegate {
-    func application(_ application: UIApplication, willFinishLaunchingWithOptions options: [UIApplication.LaunchOptionsKey: Any]? = nil) -> Bool {
-        ReminderAlerts.shared.install()
-        return true
-    }
-}
-
 final class MuxModule: ExactModule {
     let messenger = Messenger()
+
+    required init(context: ExactModuleContext) {
+        super.init(context: context)
+        if let id = context.takeLocalNotificationLaunch(), id.hasPrefix(ReminderPlan.prefix) {
+            messenger.openedReminder = id
+        }
+    }
 
     override class var views: [String: ExactNativeFactory] {
         Dictionary(uniqueKeysWithValues: ["mux-inbox", "mux-thread", "mux-settings"].map { name in

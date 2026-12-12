@@ -15,3 +15,11 @@ A second run targeted SpringBoard directly. A control tap on empty space left th
 ## What would help
 
 Offer a startup callback for notification responses. Queue the payload until the module and session are ready and deliver it once. Cover both a cold start and a suspended process in the Apple integration suite.
+
+## Local verification
+
+On the local Exact 3 branch, a native view with the delivery grant can call
+`context.takeLocalNotificationLaunch()`. The first call returned the local
+identifier, the second returned nil. Removing the early app delegate
+workaround still let the destination open in a new process and in a suspended
+one. Both tests checked a blank Home Screen tap first.
