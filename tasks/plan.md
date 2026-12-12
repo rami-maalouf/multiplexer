@@ -4,6 +4,10 @@ Mux (formerly Multiplexer) combines many chat networks into one inbox on a serve
 
 ## Status
 
+**iPhone build 12 (2026-12-12).** The [main AppDrop](https://appdrop.app/d/nb2nfrv68c)
+serves revision 10 with recipient signing. The profile improvements and keyboard
+fix shipped from `8e4db52`. See the [release checks](todo.md#iphone-build-12-2026-12-12).
+
 **Composer focus (2026-12-12).** The pressable field around Send keeps keyboard
 focus. A near miss stays in the draft. The button's hit area is unchanged.
 

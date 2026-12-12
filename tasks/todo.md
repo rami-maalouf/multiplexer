@@ -1,5 +1,12 @@
 # Mux: tasks
 
+## iPhone build 12 (2026-12-12)
+
+- [x] Push main at `8e4db52` and match application sources against the simulator run with 16 native passes. All 80 app tests and four publisher tests passed in the release checkout.
+- [x] Pass 13 archive checks on both the preview and published archives. The distribution profile export check does not apply to AppDrop.
+- [x] Confirm build 12, revision 10 and recipient signing on the existing shared link. Device installation was outside this release check.
+- [x] Send only the approved release diary and record its receipt.
+
 ## Composer focus (2026-12-12)
 
 - [x] Record a synthetic iPhone chat with the keyboard open. Taps just left of and above Send moved the composer down about 84 points before it returned. Checking only the final focus would miss the bug.

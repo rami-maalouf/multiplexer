@@ -36,3 +36,6 @@ After the launch parts message, the build log stayed quiet for over a minute
 while the native modules compiled.
 
 On 2026-12-12 a fresh simulator fixture took 103 seconds for the host build before compiling application modules. Reusing the fixture let subsequent view changes skip native compilation.
+
+On 2026-12-12 an iOS archive also stayed quiet for over a minute after Swift
+package completion. Active native compiler processes confirmed work continued.

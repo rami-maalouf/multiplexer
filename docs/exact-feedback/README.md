@@ -283,7 +283,7 @@ it must keep `!/.exact/diary/`.
 |---|---|---|---|
 | data entry tests need native package mocks | about 2 min | P3 | [data tests](issues/20261113-native-package-data-tests.md) |
 | bottom-anchored flights need displayed geometry calibration | recording and iteration | P3 | [keyboard geometry](issues/20261113-frame-omits-keyboard-toolbar-lift.md) |
-| native build stages remain quiet (again 2026-12-12) | several minutes | P3 | [build progress](issues/20261112-native-drive-build-progress.md) |
+| native build stages remain quiet in simulator and archive builds (2026-12-12) | several minutes | P3 | [build progress](issues/20261112-native-drive-build-progress.md) |
 | members resource cannot name root shape | about 1 min | P3 | [shape ownership](issues/20261103-a-members-file-s-rules-leave.md) |
 
 ## Send field width findings (2026-11-13)
@@ -301,6 +301,8 @@ it must keep `!/.exact/diary/`.
 | a temporary native trace rebuilds vendor bindings | several minutes | P2 | [native rebuild](issues/20261027-module-swift-recompiles-vendor-bindings.md) |
 
 ## Sent to the Exact team
+
+iPhone release, 2026-12-12. Receipt `07efac6c-8410-4637-ba32-b24bbe967c8c` covers only the [approved diary](../../apps/multiplexer/.exact/diary/sent/2026-12-12-iphone-release.md), with no command logs or attachments.
 
 Composer focus, 2026-12-12. Receipt `7ed2ff94-36c4-49e9-9cdc-9a3dea09ef2c` covers only the [approved diary](../../apps/multiplexer/.exact/diary/sent/2026-12-12-composer-focus.md), with no command logs or attachments.
 
