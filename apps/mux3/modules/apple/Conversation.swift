@@ -13,6 +13,8 @@ final class Conversation: ObservableObject {
     @Published var paging = false
     @Published var hasOlder = false
     @Published var sending = false
+    @Published var canSchedule = false
+    @Published var scheduledFor: Date?
     @Published var notice: String?
     @Published var firstUnread: String?
     @Published var jump: String?

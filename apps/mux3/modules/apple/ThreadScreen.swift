@@ -1,6 +1,11 @@
 import SwiftUI
 import MatrixCore
 
+private struct TranscriptPosition: Equatable {
+    let atEnd: Bool
+    let height: CGFloat
+}
+
 struct ThreadScreen: View {
     @ObservedObject var thread: Conversation
     @ObservedObject var model: Messenger
@@ -14,6 +19,7 @@ struct ThreadScreen: View {
     @State private var searching = false
     @State private var match: String?
     @State private var atBottom = true
+    @State private var viewportHeight: CGFloat = 0
     @Environment(\.scenePhase) private var scenePhase
     @State private var forward: ChatLine?
     @State private var pendingForward: Chat?
@@ -31,10 +37,20 @@ struct ThreadScreen: View {
                 }
             }
             transcript
+            if let date = thread.scheduledFor {
+                Label("Scheduled for " + date.formatted(), systemImage: "clock.badge.checkmark")
+                    .font(.footnote.weight(.medium)).foregroundStyle(.secondary)
+                    .padding(.horizontal, 14).padding(.vertical, 6)
+                    .accessibilityIdentifier("scheduled-confirmation")
+            }
             composer
         }
         .tint(accent.color)
         .onAppear { thread.start() }
+        .task(id: model.scheduling) {
+            guard model.scheduling, let account = model.account else { thread.canSchedule = false; return }
+            thread.canSchedule = (try? await account.canSendLater(roomId: thread.room)) == true
+        }
         .onChange(of: scenePhase) { _, phase in
             if phase == .background { thread.persist() }
         }
@@ -49,6 +65,11 @@ struct ThreadScreen: View {
                 match = event
                 searching = false
             }
+        }
+        .task(id: thread.scheduledFor) {
+            guard thread.scheduledFor != nil else { return }
+            do { try await Task.sleep(for: .seconds(4)) } catch { return }
+            thread.scheduledFor = nil
         }
         .task(id: thread.highlight) {
             guard thread.highlight != nil else { return }
@@ -123,12 +144,18 @@ struct ThreadScreen: View {
                         .id(item.id)
                     }
                     Color.clear.frame(height: 1).id("latest")
-                        .onGeometryChange(for: Bool.self) { marker in
-                            guard let bounds = marker.bounds(of: .scrollView) else { return false }
-                            return marker.frame(in: .scrollView).maxY <= bounds.height + 32
-                        } action: { visible in
-                            atBottom = visible
-                            if visible { markRead() }
+                        .onGeometryChange(for: TranscriptPosition.self) { marker in
+                            guard let bounds = marker.bounds(of: .scrollView) else { return TranscriptPosition(atEnd: false, height: 0) }
+                            let gap = marker.frame(in: .scrollView).maxY - bounds.height
+                            return TranscriptPosition(atEnd: gap <= 32, height: bounds.height)
+                        } action: { position in
+                            guard position.height > 0 else { return }
+                            let follow = viewportHeight > position.height && atBottom && thread.jump == nil
+                            viewportHeight = position.height
+                            let wasAtBottom = atBottom
+                            atBottom = position.atEnd || follow
+                            if follow { DispatchQueue.main.async { proxy.scrollTo("latest", anchor: .bottom) } }
+                            if atBottom && !wasAtBottom { markRead() }
                         }
                 }
                 .padding(.horizontal, 14).padding(.top, 10)

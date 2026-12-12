@@ -21,6 +21,8 @@ final class Messenger: ObservableObject {
     @Published var network = ""
     @Published var refreshing = false
     @Published var signingOut = false
+    @Published var scheduling = false
+    @Published var scheduledRevision = 0
     @Published var target: String?
     let session = MatrixSession()
     private(set) var account: MatrixAccount?
@@ -120,6 +122,11 @@ final class Messenger: ObservableObject {
     private func connect(_ account: MatrixAccount) {
         self.account = account
         phase = .connected
+        Task {
+            guard let address = try? account.savedSession().homeserverUrl else { return }
+            let supported = await ServerFeatures.supportsScheduling(address)
+            if self.account === account { scheduling = supported }
+        }
         active?.resume()
         account.onChange { [weak self, weak account] change in
             Task { @MainActor in
@@ -130,6 +137,7 @@ final class Messenger: ObservableObject {
                     if self.active?.chat.room == room { self.active?.requestRefresh() }
                     self.requestRefresh()
                 case .bookmarks: await self.loadBookmarks()
+                case .scheduled: self.scheduledRevision += 1
                 default: break
                 }
             }
@@ -277,5 +285,7 @@ final class Messenger: ObservableObject {
         active?.close()
         account?.onChange { _ in }
         account = nil
+        scheduling = false
+        scheduledRevision = 0
     }
 }

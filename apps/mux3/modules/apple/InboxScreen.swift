@@ -15,7 +15,7 @@ struct InboxScreen: View {
     @State private var batch = false
 
     enum InboxSheet: String, Identifiable {
-        case compose, saved, filters, search, labels
+        case compose, saved, filters, search, labels, scheduled
         var id: String { rawValue }
     }
 
@@ -94,6 +94,7 @@ struct InboxScreen: View {
             if let pending { self.pending = nil; open(pending) }
         }) { item in
             switch item {
+            case .scheduled: ScheduledScreen(model: model)
             case .labels:
                 NavigationStack {
                     ManageLabels(model: model, targets: model.chats.filter { selection.contains($0.id) })
@@ -131,6 +132,9 @@ struct InboxScreen: View {
                     Button("Choose inbox", systemImage: "tray.2") { sheet = .filters }
                     if model.phase != .offline {
                         Button("Saved messages", systemImage: "bookmark") { sheet = .saved }
+                        if model.scheduling {
+                            Button("Scheduled messages", systemImage: "clock") { sheet = .scheduled }
+                        }
                         Button("Select chats", systemImage: "checkmark.circle") { selecting = true }
                         Button("Settings", systemImage: "gearshape") { open("/settings") }
                     }

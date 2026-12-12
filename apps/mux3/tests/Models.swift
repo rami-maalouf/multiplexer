@@ -4,6 +4,11 @@ import Foundation
 enum ModelTests {
     static func main() async throws {
         let date = Date(timeIntervalSince1970: 1_800_000_000)
+        for (json, supported) in [(#"{}"#, false), (#"{"unstable_features":{"org.matrix.msc4140":false}}"#, false),
+                                  (#"{"unstable_features":{"org.matrix.msc4140":true}}"#, true)] {
+            let server = try JSONDecoder().decode(ServerFeatures.self, from: Data(json.utf8))
+            precondition(server.delayedMessages == supported)
+        }
         let sample = SampleInbox(now: date)
         let maya = sample.chats[0]
         precondition(maya.matches(.people, box: .inbox, network: "signal", query: "  fErrY  "))

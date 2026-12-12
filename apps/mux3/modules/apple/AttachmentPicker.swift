@@ -5,6 +5,7 @@ import SwiftUI
 struct AttachmentPicker: View {
     @ObservedObject var thread: Conversation
     @State private var picking = false
+    @State private var scheduling = false
     @State private var browsing = false
     @State private var camera = false
     @State private var selection: PhotosPickerItem?
@@ -19,6 +20,9 @@ struct AttachmentPicker: View {
                 Button("Take photo", systemImage: "camera") { camera = true }
             }
             Button("Choose file", systemImage: "folder") { browsing = true }
+            if thread.canSchedule && thread.draft.canSend {
+                Button("Send later", systemImage: "clock") { scheduling = true }
+            }
         } label: {
             Group {
                 if preparing { ProgressView() }
@@ -43,6 +47,7 @@ struct AttachmentPicker: View {
                 if let data { prepare { try AttachmentDraft.photo(data: data) } }
             }.ignoresSafeArea()
         }
+        .sheet(isPresented: $scheduling) { SendLaterScreen(thread: thread) }
         .sheet(isPresented: $reviewing, onDismiss: {
             preview?.remove()
             preview = nil
