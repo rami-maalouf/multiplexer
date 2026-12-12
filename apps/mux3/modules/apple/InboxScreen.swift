@@ -33,7 +33,7 @@ struct InboxScreen: View {
                 } actions: {
                     Button("Retry") { Task { await model.restore() } }
                 }
-            case .sample, .connected: inbox
+            case .sample, .connected, .offline: inbox
             }
         }
         .tint(accent.color)
@@ -49,6 +49,7 @@ struct InboxScreen: View {
         let rows = showPins ? visible.filter { !$0.pinned } : visible
         return VStack(spacing: 0) {
             header
+            if model.phase == .offline { OfflineNotice(model: model) }
             if searching {
                 HStack {
                     SearchField(text: $model.search, placeholder: "Search chats")
@@ -79,7 +80,7 @@ struct InboxScreen: View {
                                     .frame(maxWidth: .infinity).contentShape(Rectangle())
                                 }
                                 .buttonStyle(.plain)
-                                .contextMenu { actions(chat) }
+                                .contextMenu { if model.phase != .offline { actions(chat) } }
                                 .accessibilityLabel(chat.name + (chat.unread ? ", unread" : ""))
                             }
                         }
@@ -126,9 +127,11 @@ struct InboxScreen: View {
             } else {
                 Menu {
                     Button("Choose inbox", systemImage: "tray.2") { sheet = .filters }
-                    Button("Saved messages", systemImage: "bookmark") { sheet = .saved }
-                    Button("Select chats", systemImage: "checkmark.circle") { selecting = true }
-                    Button("Settings", systemImage: "gearshape") { open("/settings") }
+                    if model.phase != .offline {
+                        Button("Saved messages", systemImage: "bookmark") { sheet = .saved }
+                        Button("Select chats", systemImage: "checkmark.circle") { selecting = true }
+                        Button("Settings", systemImage: "gearshape") { open("/settings") }
+                    }
                 } label: {
                     HStack(spacing: 6) {
                         Text(model.box == .inbox && !model.network.isEmpty ? model.network.capitalized : model.box.rawValue)
@@ -144,7 +147,7 @@ struct InboxScreen: View {
                     Text("Sample").font(.caption.weight(.medium)).foregroundStyle(.secondary)
                         .padding(.horizontal, 9).padding(.vertical, 5).background(.thinMaterial, in: Capsule())
                 }
-                CircleAction(icon: "square.and.pencil", label: "New chat") { sheet = .compose }
+                if model.phase != .offline { CircleAction(icon: "square.and.pencil", label: "New chat") { sheet = .compose } }
             }
         }
         .padding(.horizontal, 18).padding(.top, 8).padding(.bottom, 6)
@@ -207,7 +210,7 @@ struct InboxScreen: View {
         } actions: {
             if model.filter != .all || !model.network.isEmpty || model.box != .inbox {
                 Button("Show all chats") { model.select(.inbox) }
-            } else if !searching {
+            } else if !searching && model.phase != .offline {
                 Button("Start a chat") { sheet = .compose }
             }
         }
@@ -252,9 +255,9 @@ struct InboxScreen: View {
         .buttonStyle(.plain)
         .listRowInsets(EdgeInsets(top: 7, leading: 18, bottom: 7, trailing: 16))
         .alignmentGuide(.listRowSeparatorLeading) { _ in 67 }
-        .contextMenu { actions(chat) }
-        .swipeActions(edge: .leading) { mark(chat) }
-        .swipeActions(edge: .trailing) { archive(chat); mute(chat) }
+        .contextMenu { if model.phase != .offline { actions(chat) } }
+        .swipeActions(edge: .leading) { if model.phase != .offline { mark(chat) } }
+        .swipeActions(edge: .trailing) { if model.phase != .offline { archive(chat); mute(chat) } }
     }
 
     @ViewBuilder private func actions(_ chat: Chat) -> some View {

@@ -28,7 +28,7 @@ final class Conversation: ObservableObject {
     init(_ messenger: Messenger, _ chat: Chat) {
         self.messenger = messenger
         self.chat = chat
-        lines = messenger.sample?.messages[chat.room] ?? []
+        lines = messenger.sample?.messages[chat.room] ?? messenger.cachedLines[chat.room] ?? []
         draft = messenger.drafts[chat.room] ?? ComposerDraft()
     }
 
@@ -45,10 +45,14 @@ final class Conversation: ObservableObject {
             Task { await messenger.change(chat, .read) }
             return
         }
-        guard let account else { return }
+        resume(event: event)
+    }
+
+    func resume(event: String? = nil) {
+        guard active, let account, !loading else { return }
         loading = true
         opening = Task {
-            defer { loading = false }
+            defer { loading = false; if dirty { requestRefresh() } }
             do {
                 if let event {
                     _ = try await account.showMessage(roomId: room, eventId: event, limit: 500)
@@ -66,7 +70,8 @@ final class Conversation: ObservableObject {
                         Quote(id: $0.messageId, author: $0.isOwn ? "You" : $0.senderName, text: $0.body)
                     })
                 }
-                if dirty || page.settling { requestRefresh() }
+                if page.settling { dirty = true }
+                persist()
             } catch {
                 if active { notice = "Couldn’t open the conversation. Try again." }
             }
@@ -76,7 +81,7 @@ final class Conversation: ObservableObject {
 
     func requestRefresh() {
         guard active, account != nil else { return }
-        guard changes == nil, !paging else { dirty = true; return }
+        guard changes == nil, !paging, !loading else { dirty = true; return }
         changes = Task { [weak self] in
             guard let self else { return }
             repeat {
@@ -95,6 +100,7 @@ final class Conversation: ObservableObject {
             let items = try await account.messages(roomId: room, limit: limit)
             guard active, !Task.isCancelled else { return }
             lines = items.map(ChatLine.init)
+            persist()
         } catch {
             if active { notice = "Couldn’t refresh messages." }
         }
@@ -119,6 +125,18 @@ final class Conversation: ObservableObject {
         }
     }
 
+    func persist() {
+        guard let cache = messenger.cache, !messenger.isSample else { return }
+        let draft = editing == nil ? draft : oldDraft
+        let room = room
+        let recent = Array(lines.suffix(60))
+        messenger.cachedLines[room] = recent
+        Task {
+            do { try await cache.save(room: room, lines: recent, draft: draft) }
+            catch { notice = "Couldn’t save the offline conversation." }
+        }
+    }
+
     func close() {
         guard active else { return }
         active = false
@@ -127,6 +145,7 @@ final class Conversation: ObservableObject {
         if messenger.active === self { messenger.active = nil }
         let saved = editing == nil ? draft : oldDraft
         messenger.drafts[room] = saved
+        persist()
         guard let account else { return }
         let id = room
         Task { [weak messenger] in

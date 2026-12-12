@@ -130,3 +130,29 @@ struct InlineWarning: View {
         .padding(.vertical, 8).padding(.horizontal, 16)
     }
 }
+
+struct OfflineNotice: View {
+    @ObservedObject var model: Messenger
+
+    var body: some View {
+        HStack {
+            Label(model.reconnecting ? "Reconnecting…" : "Offline · Saved chats", systemImage: "wifi.slash")
+                .font(.subheadline).foregroundStyle(.secondary)
+            Spacer()
+            if !model.reconnecting {
+                Button("Retry") { model.requestRefresh() }.font(.subheadline.bold())
+            }
+        }.padding(.horizontal).padding(.vertical, 8)
+    }
+}
+
+extension View {
+    @ViewBuilder func chatAnchor() -> some View {
+        if #available(iOS 18.0, *) {
+            defaultScrollAnchor(.bottom, for: .initialOffset)
+                .defaultScrollAnchor(.bottom, for: .alignment)
+        } else {
+            defaultScrollAnchor(.bottom)
+        }
+    }
+}

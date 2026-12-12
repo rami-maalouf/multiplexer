@@ -1,0 +1,52 @@
+import Foundation
+
+@main
+enum ModelTests {
+    static func main() async throws {
+        let date = Date(timeIntervalSince1970: 1_800_000_000)
+        let sample = SampleInbox(now: date)
+        let maya = sample.chats[0]
+        precondition(maya.matches(.people, box: .inbox, network: "signal", query: "  fErrY  "))
+        precondition(!maya.matches(.groups, box: .inbox, network: "", query: ""))
+        precondition(!maya.matches(.unread, box: .archive, network: "", query: ""))
+        precondition(!maya.matches(.all, box: .inbox, network: "matrix", query: ""))
+        precondition(!ComposerDraft(text: "  \n ").canSend)
+        precondition(sample.chats.allSatisfy { sample.messages[$0.id]?.last?.date == $0.date })
+        let lines = (1...80).map { ChatLine(id: String($0), sender: "test", text: "synthetic payload", date: date, own: false) }
+        let draft = ComposerDraft(text: "keep this", quote: lines.last!.quoteValue)
+        var recent = RecentChats()
+        recent.remember(inbox: sample.chats)
+        for chat in sample.chats { recent.remember(room: chat.room, lines: lines, draft: draft) }
+        precondition(recent.history.count == 16 && recent.history[maya.room] == nil)
+        precondition(recent.history[sample.chats.last!.room]?.first?.id == "21")
+        recent.remember(inbox: [maya])
+        precondition(recent.history.isEmpty && recent.drafts == [maya.room: draft])
+        let directory = URL.temporaryDirectory.appending(path: UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let id = UUID().uuidString
+        let key = UUID().uuidString
+        let cache = OfflineStore(directory: directory, store: id, secret: key)!
+        precondition(OfflineStore(directory: directory, store: "../escape", secret: key) == nil)
+        precondition(OfflineStore(directory: directory, store: id, secret: nil) == nil)
+        try await cache.save(inbox: sample.chats)
+        try await cache.save(room: maya.room, lines: lines, draft: draft)
+        let sealed = directory.appending(path: id + ".sealed")
+        var contents = try Data(contentsOf: sealed)
+        for value in [maya.name, lines[0].text, draft.text, key] {
+            precondition(contents.range(of: Data(value.utf8)) == nil)
+        }
+        let restored = await OfflineStore(directory: directory, store: id, secret: key)!.read()
+        precondition(restored.history[maya.room] == Array(lines.suffix(60)))
+        precondition(restored.drafts[maya.room] == draft && restored.inbox == sample.chats)
+        let other = await OfflineStore(directory: directory, store: id, secret: UUID().uuidString)!.read()
+        precondition(other.inbox.isEmpty)
+        contents[contents.count - 1] ^= 1
+        try contents.write(to: sealed)
+        let corrupt = await cache.read()
+        precondition(corrupt.inbox.isEmpty)
+        await cache.erase()
+        try await cache.save(inbox: sample.chats)
+        precondition(!FileManager.default.fileExists(atPath: sealed.path))
+        print("passed inbox filters, draft validation, history limits, pruning, encrypted restore, tamper rejection and logout")
+    }
+}

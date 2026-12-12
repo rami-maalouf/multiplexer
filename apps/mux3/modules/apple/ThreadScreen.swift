@@ -13,6 +13,7 @@ struct ThreadScreen: View {
     @State private var searching = false
     @State private var query = ""
     @State private var atBottom = true
+    @Environment(\.scenePhase) private var scenePhase
     @State private var forward: ChatLine?
     @State private var pendingForward: Chat?
     @State private var selected: ChatLine?
@@ -21,6 +22,7 @@ struct ThreadScreen: View {
     var body: some View {
         VStack(spacing: 0) {
             header
+            if model.phase == .offline { OfflineNotice(model: model) }
             if let notice = thread.notice {
                 InlineWarning(text: notice) {
                     thread.notice = nil
@@ -38,6 +40,13 @@ struct ThreadScreen: View {
         }
         .tint(accent.color)
         .onAppear { thread.start() }
+        .onChange(of: scenePhase) { _, phase in
+            if phase == .background { thread.persist() }
+        }
+        .task(id: thread.draft) {
+            do { try await Task.sleep(for: .milliseconds(350)) } catch { return }
+            if !thread.loading { thread.persist() }
+        }
         .sheet(isPresented: $info) { ChatDetailsSheet(thread: thread, model: model) }
         .sheet(item: $forward) { line in
             NewChat(model: model) { chat in selected = line; pendingForward = chat; forward = nil }
@@ -104,18 +113,23 @@ struct ThreadScreen: View {
                         .id(item.id)
                     }
                     Color.clear.frame(height: 1).id("latest")
-                        .onAppear { atBottom = true; markRead() }
-                        .onDisappear { atBottom = false }
+                        .onGeometryChange(for: Bool.self) { marker in
+                            guard let bounds = marker.bounds(of: .scrollView) else { return false }
+                            return marker.frame(in: .scrollView).maxY <= bounds.height + 32
+                        } action: { visible in
+                            atBottom = visible
+                            if visible { markRead() }
+                        }
                 }
                 .padding(.horizontal, 14).padding(.top, 10)
             }
-            .defaultScrollAnchor(.bottom)
+            .chatAnchor()
             .scrollDismissesKeyboard(.interactively)
             .overlay {
                 if shown.isEmpty {
                     if thread.loading { ProgressView() }
                     else {
-                        ContentUnavailableView(query.isEmpty ? "No messages yet" : "No matching messages",
+                        ContentUnavailableView(model.phase == .offline ? "No saved messages here" : query.isEmpty ? "No messages yet" : "No matching messages",
                                                systemImage: query.isEmpty ? "bubble.left" : "magnifyingglass")
                     }
                 }
@@ -132,17 +146,17 @@ struct ThreadScreen: View {
                     DispatchQueue.main.async { proxy.scrollTo(value, anchor: .top); thread.jump = nil }
                 }
             }
-            .onChange(of: thread.lines.last?.id) { _, _ in
-                if thread.jump == nil && (atBottom || thread.lines.last?.own == true) {
+            .onChange(of: thread.lines.last?.id) { old, _ in
+                if thread.jump == nil && !thread.paging && (old == nil || atBottom || thread.lines.last?.own == true) {
                     DispatchQueue.main.async { proxy.scrollTo("latest", anchor: .bottom) }
-                    markRead()
+                    if atBottom { markRead() }
                 }
             }
         }
     }
 
     private func markRead() {
-        guard receipts, let account = model.account, !thread.lines.isEmpty, !searching else { return }
+        guard scenePhase == .active, receipts, let account = model.account, !thread.lines.isEmpty, !searching else { return }
         Task { try? await account.markRead(roomId: thread.room) }
     }
 
@@ -176,7 +190,7 @@ struct ThreadScreen: View {
                 .foregroundStyle(item.own ? Color.white : .primary)
                 .padding(.horizontal, 14).padding(.vertical, 9)
                 .background(item.own ? accent.bubble : Color(uiColor: .secondarySystemFill), in: RoundedRectangle(cornerRadius: 20))
-                .contextMenu { menu(item) }
+                .contextMenu { if model.phase != .offline { menu(item) } }
                 .accessibilityAction(named: "Reply") { quote(item) }
                 if !item.reactions.isEmpty {
                     HStack(spacing: 4) {
@@ -261,7 +275,7 @@ struct ThreadScreen: View {
                         Image(systemName: thread.editing == nil ? "arrow.up.circle.fill" : "checkmark.circle.fill")
                             .font(.system(size: 34, weight: .medium)).frame(width: 43, height: 43)
                     }
-                    .disabled(!thread.draft.canSend || thread.sending).accessibilityLabel("Send")
+                    .disabled(!thread.draft.canSend || thread.sending || model.phase == .offline).accessibilityLabel("Send")
                 }
                 .padding(.leading, 12).padding(.trailing, 1)
                 .background(Color(uiColor: .secondarySystemFill), in: RoundedRectangle(cornerRadius: 23))

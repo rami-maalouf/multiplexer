@@ -5,12 +5,12 @@ enum ChatFilter: String, CaseIterable, Identifiable {
     var id: String { rawValue }
 }
 
-enum Mailbox: String, CaseIterable, Identifiable {
+enum Mailbox: String, CaseIterable, Identifiable, Codable {
     case inbox = "Inbox", archive = "Archive", low = "Low Priority"
     var id: String { rawValue }
 }
 
-struct Chat: Identifiable, Equatable {
+struct Chat: Identifiable, Equatable, Codable {
     let id: String
     var name: String
     var network: String
@@ -45,19 +45,19 @@ struct Chat: Identifiable, Equatable {
     }
 }
 
-struct Quote: Equatable {
+struct Quote: Equatable, Codable {
     var id: String
     var author: String
     var text: String
 }
 
-struct Reaction: Equatable, Identifiable {
+struct Reaction: Equatable, Identifiable, Codable {
     var id: String
     var count: Int
     var mine: Bool
 }
 
-struct ChatLine: Identifiable, Equatable {
+struct ChatLine: Identifiable, Equatable, Codable {
     var id: String
     var sender: String
     var text: String
@@ -74,10 +74,10 @@ struct ChatLine: Identifiable, Equatable {
     var fileName = ""
     var quoteValue: Quote { Quote(id: id, author: own ? "You" : sender, text: summary) }
     var summary: String { text.isEmpty ? (fileName.isEmpty ? attachment?.rawValue ?? "" : fileName) : text }
-    enum Media: String { case photo = "Photo", file = "File", video = "Video", audio = "Audio" }
+    enum Media: String, Codable { case photo = "Photo", file = "File", video = "Video", audio = "Audio" }
 }
 
-struct ComposerDraft: Equatable {
+struct ComposerDraft: Equatable, Codable {
     var text = ""
     var quote: Quote?
     var canSend: Bool { !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }

@@ -5,12 +5,14 @@ import MatrixCore
 @MainActor
 final class Messenger: ObservableObject {
     enum Phase: Equatable {
-        case restoring, signedOut, signingIn, sample, connected, unavailable
+        case restoring, signedOut, signingIn, sample, connected, offline, unavailable
     }
     @Published private(set) var phase: Phase = .restoring
     @Published var chats: [Chat] = []
     @Published var saved: [SavedLine] = []
-    @Published var loading = false
+    @Published var reconnecting = false
+    private(set) var cache: OfflineStore?
+    var cachedLines: [String: [ChatLine]] = [:]
     @Published var notice: String?
     @Published var filter = ChatFilter.all
     @Published var box = Mailbox.inbox
@@ -38,8 +40,24 @@ final class Messenger: ObservableObject {
         startup = Task { [weak self] in await self?.restore() }
     }
 
+    private func openCache() async {
+        guard cache == nil, let stored = try? session.keychain.read(),
+              let cache = OfflineStore(directory: URL.cachesDirectory.appending(path: "mux3-recent"),
+                                       store: stored.store, secret: stored.searchKey) else { return }
+        self.cache = cache
+        let snapshot = await cache.read()
+        cachedLines = snapshot.history
+        drafts = snapshot.drafts
+        chats = snapshot.inbox
+        if !chats.isEmpty { phase = .offline }
+    }
+
     func restore() async {
-        phase = .restoring
+        guard !reconnecting, account == nil, !isSample else { return }
+        reconnecting = true
+        defer { reconnecting = false }
+        if chats.isEmpty { phase = .restoring }
+        await openCache()
         do {
             if let account = try await session.restore() {
                 guard !Task.isCancelled else { return }
@@ -48,7 +66,7 @@ final class Messenger: ObservableObject {
                 phase = .signedOut
             }
         } catch {
-            phase = .unavailable
+            phase = chats.isEmpty ? .unavailable : .offline
         }
     }
 
@@ -58,6 +76,7 @@ final class Messenger: ObservableObject {
         notice = nil
         do {
             let account = try await session.login(server: server, user: user, password: password)
+            await openCache()
             connect(account)
         } catch {
             phase = .signedOut
@@ -82,6 +101,7 @@ final class Messenger: ObservableObject {
     private func connect(_ account: MatrixAccount) {
         self.account = account
         phase = .connected
+        active?.resume()
         account.onChange { [weak self, weak account] change in
             Task { @MainActor in
                 guard let self, let account, self.account === account else { return }
@@ -99,6 +119,10 @@ final class Messenger: ObservableObject {
     }
 
     func requestRefresh() {
+        if phase == .offline {
+            Task { await restore() }
+            return
+        }
         guard account != nil else { return }
         guard update == nil else { refreshAgain = true; return }
         update = Task { [weak self] in
@@ -113,6 +137,7 @@ final class Messenger: ObservableObject {
     }
 
     func refresh() async {
+        if phase == .offline { await restore(); return }
         guard let account, !refreshing else { return }
         refreshing = true
         defer { refreshing = false }
@@ -124,6 +149,8 @@ final class Messenger: ObservableObject {
             let ids = Set(pinned.map(\.id))
             chats = (pinned + visible.filter { !ids.contains($0.id) }).map(Chat.init)
             notice = nil
+            do { try await cache?.save(inbox: chats) }
+            catch { notice = "Couldn’t save the offline inbox." }
         } catch {
             guard account === self.account, !Task.isCancelled else { return }
             notice = "Couldn’t sync the inbox. Pull down to retry."
@@ -148,6 +175,7 @@ final class Messenger: ObservableObject {
     func resolve(_ token: String) -> Chat? { routes[token] }
 
     func change(_ chat: Chat, _ action: MatrixAccount.ChatChange) async {
+        guard phase != .offline else { return }
         if let account {
             do {
                 try await account.change(roomId: chat.id, action)
@@ -197,14 +225,18 @@ final class Messenger: ObservableObject {
     }
 
     func signOut() async -> Bool {
-        guard !signingOut else { return false }
+        guard !signingOut, phase != .offline else { return false }
         signingOut = true
         defer { signingOut = false }
         if let account {
             do { try await session.logout(account) }
             catch { notice = "Couldn’t sign out. Check your connection and retry."; return false }
         }
+        if let account { try? FileManager.default.removeItem(at: mediaFolder(account)) }
         stop()
+        await cache?.erase()
+        cache = nil
+        cachedLines = [:]
         routes = [:]
         drafts = [:]
         sample = nil
