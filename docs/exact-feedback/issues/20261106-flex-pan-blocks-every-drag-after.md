@@ -50,3 +50,9 @@ A phone logged an enabled, stationary list at an interior offset after the eight
 On an iOS simulator at the pinned integration, switching apps mid-drag on an interactive glass search control put a flex pan into the changed state at resignation. A plain button inside passive glass removed that pan in three repeated trials. A presented native menu can still have its own flex interaction. Neither simulator build reproduced a persistent freeze.
 
 The new observer follows the scroll view in the touch ancestry, watches modal mounts, excludes outward boundary drags, keeps a stalled sample beyond the first eight, and checks active recognizers after dispatch. It makes no gesture resets. Physical confirmation remains open.
+
+## Home swipe follow-up (2026-12-12)
+
+A fresh physical reproduction on the instrumented host showed a different failure. A swipe starting 16 points from the bottom reached a row. The system cancelled it during Home. The pan remained failed through background and reactivation, with no active glass recognizer. The observer missed the next attempted drags. This evidence does not support attributing this incident to glass. A failed recognizer during cancellation alone is normal. Its persistence across the next contacts is the concern.
+
+A regular synthetic swipe only scrolled the list. Using a simulator edge contact that went Home and verifying the same process resumed reproduced the initial cancellation in two screens. On the simulator the pan reset, so the sustained physical failure was not reproduced. Restricting the original hit to the window within the bottom indicator strip avoided feeding that contact into scroll views. The first drag moved the rows across twenty returns including a grouped list, a sheet and a transcript with the keyboard open. Add a native test operation that exercises Home and checks the restored process. Physical verification remains open.

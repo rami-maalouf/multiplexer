@@ -1,5 +1,16 @@
 # Mux: tasks
 
+## Home swipe and build 15 (2026-12-12)
+
+- [x] Inspect only the approved numeric scroll log. A fresh build 14 reproduction showed an upward swipe from 16 points above the bottom reaching a swipe row. iOS took the touch for Home. The enabled pan stayed failed through background, return and the next resignation. The observer missed the following attempted drags. No glass pan was active in that sequence.
+- [x] Exercise Home on a dedicated iPhone simulator with synthetic rooms. Standard coordinate swipes from the bottom only moved the list. A simulator edge contact reached the actual Home Screen and generated the same initial cancellation in the inbox and chat. The simulator reset the pan on its own, so it did not reproduce the persistent phone failure.
+- [x] Route touches that start within the last 22 points of the iPhone bottom safe area to the window before content hit testing. Leave ordinary taps, accessibility queries and devices without a bottom inset alone. Two isolated UIKit tests passed. Replay all four patches against the upstream revision and match the new source tree.
+- [x] With the change, the same process resumed through 20 Home swipes. The first drag moved the inbox 7 times, conversation 6 times including the keyboard case, Settings 4 times and sheet 3 times. Taps near the lower edges of Search and the composer worked. Tapping next to Send kept focus.
+- [x] Check the regular app on the pinned host. All 16 native tests passed, with clean light, dark and largest text checks on 18 screens. The release checkout passed 80 app and 37 script tests. The local build 15 archive passed 13 checks. The separate signed App Store export check does not apply to an AppDrop preview.
+- [x] Repeat 10 Home transitions on the final code. All 10 first drags moved rows and the same process resumed. A coordinate tap while the inbox was decelerating stopped it. Waited for settling and selected the visible row by accessibility reference for the chat test. The original fixture had seven cancelled drags in 24 returns. No cancelled drag reached the content observer in 30 returns with the change.
+- [x] Publish build 15 from `b487af06` and confirm revision 13 on the same [shared AppDrop](https://appdrop.app/d/nb2nfrv68c) with recipient signing. The published archive passed the 13 checks again and its debug symbols include the Home indicator code. Restored the verified development build and shut down the dedicated simulator.
+- [ ] R03 needs physical confirmation. Swipe up to Home, reopen directly and drag without navigating away. Repeat inside a conversation and Settings. No interaction with a signed-in phone was performed.
+
 ## iPhone build 14 (2026-12-12)
 
 - [x] Publish main at `d9fdd44` with the validated Apple host tree. All 162 tracked app inputs outside the feedback directory matched the simulator verification checkout. The release checkout passed 80 app tests and 36 script tests.
