@@ -4,7 +4,7 @@ Mux (formerly Multiplexer) combines many chat networks into one inbox on a serve
 
 ## Status
 
-**iPhone build 13 (2026-12-12).** The signed-in phone reports build 13 and the main AppDrop serves revision 11 with recipient signing. The bare WhatsApp sent check renders at 80% in both the inbox and the conversation. See the [measured iPhone screenshots](todo.md#whatsapp-sent-checkmark-2026-12-12).
+**iPhone build 13 (2026-12-12).** The signed-in phone reports build 13 and the main AppDrop serves revision 11 with recipient signing. The bare WhatsApp sent check renders at 80% in both the inbox and the conversation. The [verification record](todo.md#whatsapp-sent-checkmark-2026-12-12) includes the measured screenshots and Exact feedback receipt.
 
 **iPhone build 12 (2026-12-12).** The [main AppDrop](https://appdrop.app/d/nb2nfrv68c)
 served revision 10 with recipient signing. The profile improvements and keyboard

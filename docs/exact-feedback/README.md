@@ -302,6 +302,8 @@ it must keep `!/.exact/diary/`.
 
 ## Sent to the Exact team
 
+Sent symbol size, 2026-12-12. Receipt `52205d5c-6016-49b4-9237-b682dc6c7132` covers one [approved diary](../../apps/multiplexer/.exact/diary/sent/2026-12-12-sent-symbol-size.md), zero command logs and zero attachments.
+
 iPhone release, 2026-12-12. Receipt `07efac6c-8410-4637-ba32-b24bbe967c8c` covers only the [approved diary](../../apps/multiplexer/.exact/diary/sent/2026-12-12-iphone-release.md), with no command logs or attachments.
 
 Composer focus, 2026-12-12. Receipt `7ed2ff94-36c4-49e9-9cdc-9a3dea09ef2c` covers only the [approved diary](../../apps/multiplexer/.exact/diary/sent/2026-12-12-composer-focus.md), with no command logs or attachments.
