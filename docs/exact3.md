@@ -1,7 +1,7 @@
 # Mux on Exact 3 for iPhone
 
 The [experiment](../apps/mux3/app.contract) runs on the local Exact 3 branch
-`feat/ios-package-calls` at `55628e0d`, based on [Expo's b2782ad0](https://github.com/expo/exact3/tree/b2782ad0262898d1ffe9f4c1d704cde351e383dd).
+`feat/ios-package-calls` at `accba8f9`, based on [Expo's 0d6c9046](https://github.com/expo/exact3/tree/0d6c904621e86268b574fd568be8a292511918ec).
 It has separate app identifiers, a separate Keychain entry and its own Matrix stores.
 Build 16 and the Mac app still use the [pinned Exact 2 host](../patches/exact/README.md).
 
@@ -95,7 +95,7 @@ pinned toolchain. The build looks for `../exact3-ios` beside the Mux checkout.
 An explicit `EXACT3` takes precedence.
 
 If you have the local `research/mux3/exact3-ios.patch` instead of the framework
-branch, start with a clean Exact 3 checkout at `b2782ad0`. From the Mux directory,
+branch, start with a clean Exact 3 checkout at `0d6c9046`. From the Mux directory,
 apply it once to that checkout. The resulting source tree should match the
 tested branch, including the Apple archive integration.
 
@@ -127,7 +127,8 @@ export EXACT3=/path/to/exact3
 | `device/Mux.app` | Unsigned arm64 device build, `com.ramimaalouf.multiplexer.exact3`. A provisioning profile and signature are required to install on an iPhone. |
 | `mux3-simulator.zip` | Portable simulator kit with a launcher. |
 | `mux3-iphone-unsigned.zip` | The unsigned device app only. This is not an installable IPA. |
-| `exact3-ios.patch` | Optional local framework changes relative to `b2782ad0`. The app build does not create or apply this file. |
+| `exact3-ios.patch` | Optional local framework changes relative to `0d6c9046`. The app build does not create or apply this file. |
+| `exact3-ios-after-794.patch` | Alternative for [PR 794 at 0e232319](https://github.com/expo/exact3/pull/794/commits/0e2323191ef74be616ff3713ef0e7a3cba1d5c9f) only. Apply one patch, never both. |
 | `simulator/`, `device/` | Per-platform static libraries and JSON plan and build reports. |
 
 The [build script](../scripts/build-mux3.sh) uses the repository's checksum-verified
@@ -144,6 +145,28 @@ checks these settings before signing. It still packages the name, icon,
 URL scheme and separate device identifier.
 The [upstream iOS message fix](https://github.com/expo/exact3/pull/710)
 lets the native views expose their controls directly and pass route messages to Contract.
+
+### Framework checks
+
+Applying the patch to the pinned revision produced the same Git tree as
+`accba8f9`. The Exact gate passed 100 units using an extended build and
+run budget. It reported 16 skips and five timing overruns. The separate
+Apple suites passed 325 tool, 34 session and 11 bundle tests. At the same
+iOS 16 deployment target, the Hello executable and bundle matched the
+upstream sizes. Honoring Hello's declared iOS 17 minimum added 1,328 bytes.
+
+The upstream Apple view applier already measured 9,688 lines against a
+9,500-line limit. The local branch measures 9,694 and takes the documented
+500-line step to 10,000. The total Swift limit stays at 15,000. Two
+[development test patches](exact-feedback/issues/20261212-outdated-test-patches-block-the-ios.md)
+were realigned with the upstream image and keyboard changes.
+
+The spoken app names in PR 794 touch five of the same files. The alternative
+patch keeps that revision's spoken names and reads the deployment target
+and device family from the same manifest. A separate simulator build
+retained the alternative name, pronunciation hint, iOS 17 target, iPhone
+family, status bar choice and camera explanation. Only the main patch
+went into the Mux kits.
 
 ## Repeat the checks
 
@@ -231,8 +254,8 @@ badges use fixture data. No real bridge accounts were connected.
 
 ## Direct import of the shipping app
 
-The full check on `79621c62`, `9a004608` and the local branch based on
-`b2782ad0` produced the same six unavailable imports and eight missing
+The full check on `79621c62`, `9a004608` and the local branch at
+`accba8f9` produced the same six unavailable imports and eight missing
 exports as the earlier experiment below.
 
 The shipping app still uses the [pinned Apple host](../patches/exact/README.md).

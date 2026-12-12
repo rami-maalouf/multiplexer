@@ -8,7 +8,7 @@ Mux (formerly Multiplexer) combines many chat networks into one inbox on a serve
 
 **Older encrypted messages on Exact 3 (2026-12-12).** A fresh Mux install opened an existing Matrix key backup and read the earlier message after its sender signed out. Settings distinguishes a wrong key from a connection failure. A locked row no longer treats its status as message text. The [recovery check](../docs/exact3.md) creates its own local account and backup.
 
-**Standalone iOS build on Exact 3 (2026-12-12).** The local framework branch at `55628e0d` follows the shared Apple archive path from `b2782ad0`. Both Mux builds get iOS 17.0, a visible status bar and four permission explanations from the manifest. The [experiment](../docs/exact3.md) still supplies MatrixCore link inputs locally. The direct migration still reports 14 missing imports or exports.
+**Standalone iOS build on Exact 3 (2026-12-12).** The local framework branch at `accba8f9` includes the shared Apple archive and keyboard changes through `0d6c9046`. Both Mux builds get iOS 17.0, a visible status bar and four permission explanations from the manifest. The [experiment](../docs/exact3.md) still supplies MatrixCore link inputs locally. The direct migration still reports 14 missing imports or exports.
 
 **Reminder navigation on Exact 3 (2026-12-12).** Tapping a reply reminder while Settings was saved used to leave Settings on top. The Apple host now gives the tap priority on launch. The running app replaces its detail route. Both paths opened the requested conversation from a real simulator banner and returned to the inbox in one step.
 
