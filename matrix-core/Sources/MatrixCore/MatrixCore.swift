@@ -50,6 +50,8 @@ public struct RoomSummary: Equatable, Sendable {
     public var name: String
     /// The name everyone in the chat sees.
     public var roomName: String = ""
+    // the original display name when the one on screen came from the local address book.
+    public var nameBeforeContacts: String?
     public var counterpart: String = ""
     public var phones: [String] = []
     public var isDirect: Bool

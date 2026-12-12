@@ -347,7 +347,10 @@ extension MatrixAccount {
         for i in rooms.indices {
             guard let found = linked[rooms[i].id] else { continue }
             rooms[i].phones = found.phones
-            if custom[rooms[i].id] == nil { rooms[i].name = found.name }
+            if custom[rooms[i].id] == nil {
+                rooms[i].nameBeforeContacts = rooms[i].name
+                rooms[i].name = found.name
+            }
         }
     }
 

@@ -4,6 +4,13 @@ Mux (formerly Multiplexer) combines many chat networks into one inbox on a serve
 
 ## Status
 
+**Returning to a chat (2026-12-11).** The iPhone waits for a session decision before
+offering sign-in. Mux can show the last matching inbox and recent conversations from
+the session store during sync. Each of up to 40 chats keeps its latest 40 messages
+independently. Disk copies are eligible for 24 hours after validation. Read receipts
+still require a live timeline. Device contact names stay in memory. See the
+[verification notes](todo.md#returning-to-a-chat-2026-12-11).
+
 **Expo Observe (2026-12-09).** Mux uses its existing EAS project for startup and navigation metrics, feature events, fixed operational errors, Settings ratings and Apple fatal signals. A backport adds upstream feedback to the pinned Exact integration. The Apple and web exporters retain approved route templates and remove concrete paths, bound IDs, startup trace text and exception stacks before queueing records. A signed-out production simulator sent a startup measurement and a Getting Started event that were read back from EAS. Build 9 shipped with the conversation swipe-back fix on the [existing AppDrop](https://appdrop.app/d/nb2nfrv68c) as revision 7 with recipient signing. See the [verification record](todo.md#expo-observe-2026-12-09).
 
 **Interactive conversation back swipe (2026-12-09).** The iPhone inbox now mounts

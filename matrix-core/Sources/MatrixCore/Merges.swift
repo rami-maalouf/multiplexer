@@ -63,6 +63,7 @@ enum MergeStore {
             var row = lead
             row.id = merge.chatId
             row.name = merge.name.isEmpty ? lead.name : merge.name
+            if !merge.name.isEmpty { row.nameBeforeContacts = nil }
             row.roomName = row.name
             row.unreadCount = chats.reduce(0) { $0 + $1.unreadCount }
             row.unreadMentions = chats.reduce(0) { $0 + $1.unreadMentions }

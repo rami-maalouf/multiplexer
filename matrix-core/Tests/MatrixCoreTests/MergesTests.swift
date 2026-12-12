@@ -25,6 +25,16 @@ final class MergesTests: XCTestCase {
                        "a default not in the merge is its first room")
     }
 
+    func testOnlyAnInheritedMergeNameNeedsThePreContactName() {
+        var lead = chat("w", "whatsapp", last: 10, own: false, unread: 0)
+        lead.nameBeforeContacts = "Original"
+        let rooms = [lead, chat("i", "instagram", last: 5, own: true, unread: 0)]
+        var merge = ChatMerge(id: "m", name: "", rooms: ["w", "i"], defaultRoom: "w")
+        XCTAssertEqual(MergeStore.fold(rooms, [merge]).first { $0.id == merge.chatId }?.nameBeforeContacts, "Original")
+        merge.name = "Custom"
+        XCTAssertNil(MergeStore.fold(rooms, [merge]).first { $0.id == merge.chatId }?.nameBeforeContacts)
+    }
+
     /// The list folds a merge's rooms into one chat: the newest message, the unread counts added,
     /// both networks; it opens the room of the other person's newest message, else the default. The
     /// folded rooms are in no list; the merged chat shows under each of its networks.

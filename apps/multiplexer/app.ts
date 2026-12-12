@@ -59,7 +59,7 @@ type SignInAnswer = { ok: boolean; problem: string; detail: string };
 // chats' ids in pin order, and the filter sheet's networks and each list's unread chats.
 // oneToOne: a chat with one other person.
 type RoomsAnswer = {
-  rooms: (Omit<Result<'loadRoomsByRecency'>['rooms'][number], 'initials'> & { oneToOne: boolean })[];
+  rooms: (Omit<Result<'loadRoomsByRecency'>['rooms'][number], 'initials'> & { oneToOne: boolean; nameBeforeContacts?: string })[];
   pinned: string[];
   networks: Result<'loadRoomsByRecency'>['networks'];
   communities: Result<'loadRoomsByRecency'>['communities'];
@@ -297,62 +297,42 @@ async function prepare(f: Chosen, photo: boolean, storage: Storage) {
   };
 }
 
-// R04: each chat's last native answer, the most recently used last, so a chat opened again shows
-// its messages in its first frame. At most THREAD_COPIES chats, kept across launches in one file in
-// the session's store folder, which the native side protects and keeps out of backups (Matrix.swift,
-// threadCopiesFile): read once when its chat list first loads; written when a chat gets its first
-// copy, else from the chat list's next answer, which comes with each change. Sign Out deletes them. servedCopy: the chats just answered
-// from their copy, by screen, whose next ask goes to the native side. showingLive: the chat each
-// screen (thread, peek) shows from a live answer; a change on it asks again, and that ask is live
-// too, so only an opening shows the copy (a copy behind a live answer still filling flickered).
-// the native module, as every source receives it.
+// the store changes even when the same user signs in again. never reuse an old
+// request or copy across that boundary. only the native module resolves paths.
 type Native = NonNullable<Parameters<Answer>[4]>;
-const THREAD_COPIES = 40;
 const threadCopies = new Map<string, MessagesAnswer>();
-// the link previews this launch knows, by link (R11): threadOf joins each message's (a kept copy
-// shows its cards at once); loadMessages and loadLinkPreviews fill it from the module.
 const cards = new Map<string, Card>();
-const servedCopy = new Set<string>();
 const showingLive = new Map<string, string>();
-let copiesOwner = '';
-let copiesRead: Promise<void> | undefined;
-let copiesDirty = false;
-function keepThreadCopy(roomId: string, answer: MessagesAnswer, native: Native) {
-  // a first answer still filling holds only the newest messages: it is kept only for a chat with no copy.
-  const before = threadCopies.get(roomId);
-  if (answer.settling && before) return;
-  const first = before === undefined || (before.settling && !answer.settling);
-  threadCopies.delete(roomId);
-  threadCopies.set(roomId, answer);
-  if (threadCopies.size > THREAD_COPIES) threadCopies.delete(threadCopies.keys().next().value!);
-  copiesDirty = true;
-  if (first) saveThreadCopies(native);
-}
-/** Reads the account's kept copies once; a copy the session already has is newer and stays. */
-function readThreadCopies(userId: string, native: Native): Promise<void> {
-  if (copiesRead && copiesOwner === userId) return copiesRead;
-  copiesOwner = userId;
+const threadRequests = new Map<string, object>();
+let snapshotStore = '';
+let triedInbox = false;
+function useStore(store: string) {
+  if (store === snapshotStore) return;
+  snapshotStore = store;
+  triedInbox = false;
+  latestRoomSnapshot = ++roomRequest;
   threadCopies.clear();
   cards.clear();
-  servedCopy.clear();
   showingLive.clear();
-  copiesRead = native.later({ op: 'readCopies' }).then((answer) => {
-    const text = (answer as { text: string }).text;
-    if (text === '') return;
-    const kept = JSON.parse(text) as { owner: string; rooms: [string, MessagesAnswer][] };
-    if (kept.owner !== userId || copiesOwner !== userId) return;
-    const live = new Map(threadCopies);
-    threadCopies.clear();
-    for (const [id, answer] of kept.rooms) threadCopies.set(id, answer);
-    for (const [id, answer] of live) { threadCopies.delete(id); threadCopies.set(id, answer); }
-  }, () => { /* none yet, or unreadable: the session's answers make new ones */ });
-  return copiesRead;
+  threadRequests.clear();
 }
-function saveThreadCopies(native: Native) {
-  if (!copiesDirty || copiesOwner === '') return;
-  copiesDirty = false;
-  const kept = { owner: copiesOwner, rooms: [...threadCopies] };
-  native.later({ op: 'saveCopies', text: JSON.stringify(kept) }).catch(() => { copiesDirty = true; });
+
+async function readSnapshot<T>(native: Native, store: string, roomId: string): Promise<T | undefined> {
+  try {
+    const { text } = await native.later({ op: 'readSnapshot', store, roomId }) as { text: string };
+    if (text && store === snapshotStore) return JSON.parse(text) as T;
+  } catch { /* missing or corrupt snapshots fall through to the live request */ }
+}
+
+function saveSnapshot(native: Native, store: string, roomId: string, answer: unknown) {
+  if (!store || store !== snapshotStore) return;
+  void native.later({ op: 'saveSnapshot', store, roomId, text: JSON.stringify(answer) }).catch(() => {});
+}
+
+function rememberThread(roomId: string, answer: MessagesAnswer) {
+  threadCopies.delete(roomId);
+  threadCopies.set(roomId, answer);
+  if (threadCopies.size > 40) threadCopies.delete(threadCopies.keys().next().value!);
 }
 
 /** While the first answer still fills (it holds the newest messages only), the copy's older
@@ -467,8 +447,10 @@ const sources: Sources = {
   ...infoSources,
   ...appLinkSources,
   currentSession: (_args, _store, _storage, native): Result<'currentSession'> => {
-    if (!native?.available) return { userId: '' };
-    return native.call({ op: 'session' }) as Result<'currentSession'>;
+    const session = native?.available ? native.call({ op: 'session' }) as { userId: string; store: string }
+      : { userId: '', store: '' };
+    useStore(session.store);
+    return { userId: session.userId, resolved: true };
   },
   // matrixcore answers every capsule list under the filter (list: "" scoped); network: one
   // network's chats, or "" for every network; community: one community's chats instead, a space's
@@ -476,15 +458,22 @@ const sources: Sources = {
   // inbox+all: pinned chats leave the rows for the grid (listedRooms).
   loadRoomsByRecency: async ([userId, filter, network, community, label], _store, storage, native): Promise<Result<'loadRoomsByRecency'>> => {
     if (userId === '' || !native?.available) {
-      return { owner: userId, filter, network, community, list: '', label, rooms: [], pinned: [], networks: [], communities: [], unread: 0,
+      return { cached: false, owner: userId, filter, network, community, list: '', label, rooms: [], pinned: [], networks: [], communities: [], unread: 0,
         archiveUnread: 0, lowPriorityUnread: 0, reminders: 0 };
     }
     native.watch('rooms'); // Matrix.swift says when a room's last message or the list changes
-    // the chats' kept copies, read while the list loads (not awaited), and a write held back.
-    void readThreadCopies(userId, native);
-    saveThreadCopies(native);
     const snapshot = ++roomRequest;
+    const store = snapshotStore;
+    if (store && !triedInbox) {
+      triedInbox = true;
+      const saved = await readSnapshot<Result<'loadRoomsByRecency'>>(native, store, '');
+      if (saved && saved.owner === userId && saved.filter === filter && saved.network === network &&
+          saved.community === community && saved.label === label && Array.isArray(saved.rooms) && saved.rooms.length) {
+        return { ...saved, cached: true };
+      }
+    }
     const answer = (await native.later({ op: 'rooms', filter, network, community, list: '', label })) as RoomsAnswer;
+    if (store !== snapshotStore) throw new Error('session changed');
     // a 411-chat answer exceeded the phone's 100 ms turn budget. split row construction
     // across turns, including pin lookups and reminder selection.
     latestRoomSnapshot = Math.max(snapshot, latestRoomSnapshot);
@@ -494,9 +483,11 @@ const sources: Sources = {
     const pins = new Map<string, Result<'loadRoomsByRecency'>['pinned'][number]>();
     const rooms: Result<'loadRoomsByRecency'>['rooms'] = [];
     const wanted = new Map<string, ReminderChat>();
+    const originalNames = new Map<string, string>();
     for (let i = 0; i < answer.rooms.length; i++) {
       if (i > 0 && i % 40 === 0) await breathe();
-      const { oneToOne, ...room } = answer.rooms[i];
+      const { oneToOne, nameBeforeContacts, ...room } = answer.rooms[i];
+      if (nameBeforeContacts) originalNames.set(room.id, nameBeforeContacts);
       // only the merged chat schedules a reminder for its component rooms.
       if (room.reminder > 0 && (room.merge === '' || room.id.startsWith('merge:'))) wanted.set(room.id, room);
       const avatarInitials = initials(room.name);
@@ -510,12 +501,28 @@ const sources: Sources = {
     }
     // a newer native answer may finish its batches first.
     if (snapshot === latestRoomSnapshot) syncReminders(wanted, storage).catch((e) => console.log(`reminders: ${e}`));
-    return {
-      owner: userId, filter, network, community, list: '', label, networks: answer.networks, communities: answer.communities, unread: answer.unread,
+    const result = {
+      cached: false, owner: userId, filter, network, community, list: '', label, networks: answer.networks, communities: answer.communities, unread: answer.unread,
       archiveUnread: answer.archiveUnread, lowPriorityUnread: answer.lowPriorityUnread, reminders: answer.reminders,
       rooms,
       pinned: answer.pinned.flatMap((id) => pins.get(id) ?? []),
     };
+    if (snapshot === latestRoomSnapshot && !label && store) {
+      // device contacts are memory-only, including the lead name of a merged chat.
+      const safe = originalNames.size === 0 ? result : {
+        ...result,
+        rooms: rooms.map(row => {
+          const name = originalNames.get(row.id);
+          return name ? { ...row, name, roomName: name, initials: initials(name) } : row;
+        }),
+        pinned: result.pinned.map(pin => {
+          const name = originalNames.get(pin.id);
+          return name ? { ...pin, name, shortName: shortName(name, true), initials: initials(name) } : pin;
+        }),
+      };
+      saveSnapshot(native, store, '', safe);
+    }
+    return result;
   },
   loadLabels: async ([userId], _store, _storage, native): Promise<Result<'loadLabels'>> => {
     if (userId === '' || !native?.available) return { owner: userId, labels: [] };
@@ -691,16 +698,25 @@ const sources: Sources = {
   // this session answers at once from its last answer (R04: no spinner while the native side
   // answers); that answer says `cached`, and the screen asks again at once for the live one.
   // screen: which screen asks ("thread" or "peek"); a change on the chat it shows asks live.
-  loadMessages: ([roomId, isDirect, roomName, utcOffset, network, screen], _store, _storage, native) => {
+  loadMessages: async ([roomId, isDirect, roomName, utcOffset, network, screen], _store, _storage, native) => {
     if (roomId === '' || !native?.available) {
       showingLive.delete(screen);
       return { room: roomId, atStart: true, group: false, firstUnread: '', settling: false, cached: false, messages: [] };
     }
     native.watch(`thread:${roomId}`);
-    const copy = threadCopies.get(roomId);
-    const served = `${screen} ${roomId}`;
-    if (copy && showingLive.get(screen) !== roomId && !servedCopy.has(served)) {
-      servedCopy.add(served);
+    const store = snapshotStore;
+    const opening = showingLive.get(screen) !== roomId;
+    showingLive.set(screen, roomId);
+    let copy = threadCopies.get(roomId);
+    if (opening && !copy && store) {
+      const saved = await readSnapshot<MessagesAnswer>(native, store, roomId);
+      if (saved && Array.isArray(saved.messages) && saved.messages.length && !threadCopies.has(roomId)) {
+        rememberThread(roomId, saved);
+      }
+      copy = threadCopies.get(roomId);
+    }
+    if (store !== snapshotStore) throw new Error('session changed');
+    if (opening && copy) {
       // its "New" line is the live answer's to say; its start is the copy's (it shows the same first
       // message), so a chat that shows all of itself opens on "Start of the chat", not a spinner.
       const thread = threadOf({ ...copy, firstUnread: '', settling: true }, roomId, isDirect, roomName, utcOffset, network, true);
@@ -711,25 +727,38 @@ const sources: Sources = {
       for (const c of kept.items) cards.set(c.url, c);
       return { ...thread, messages: thread.messages.map((m) => ({ ...m, card: cards.get(m.previewUrl) ?? noCard })) };
     }
-    servedCopy.delete(served);
-    showingLive.set(screen, roomId);
-    return (async (): Promise<Result<'loadMessages'>> => {
-      // a chat with no kept copy waits for its full first screen (early: false), under the loading
-      // spinner: a new device's first answer held only the newest message, which then jumped up.
-      const kept = threadCopies.get(roomId);
-      const answer = (await native.later({ op: 'messages', roomId, limit: MESSAGE_COUNT, early: kept !== undefined })) as MessagesAnswer;
-      const shown = withKeptOlder(answer, kept);
-      keepThreadCopy(roomId, answer, native);
-      const thread = threadOf(shown, roomId, isDirect, roomName, utcOffset, network, false);
-      // the chat's links' kept previews join their messages (cards); the module says when a fetch
-      // adds one (topic links). Fetching is links-members.contract's, for the rows on screen.
-      const links = [...new Set(thread.messages.map((m) => m.previewUrl).filter((u) => u !== ''))];
-      if (links.length === 0) return thread;
-      native.watch('links');
-      const previews = (await native.later({ op: 'linkPreviews', known: links, fetch: [] })) as { items: Card[] };
-      for (const c of previews.items) cards.set(c.url, c);
-      return { ...thread, messages: thread.messages.map((m) => ({ ...m, card: cards.get(m.previewUrl) ?? noCard })) };
-    })();
+    const request = {};
+    threadRequests.set(roomId, request);
+    let answer: MessagesAnswer;
+    let current: boolean;
+    try {
+      answer = await native.later({ op: 'messages', roomId, limit: MESSAGE_COUNT, early: !!copy }) as MessagesAnswer;
+    } finally {
+      current = request === threadRequests.get(roomId);
+      if (current) threadRequests.delete(roomId);
+    }
+    if (store !== snapshotStore) throw new Error('session changed');
+    if (answer.settling && !answer.messages.length && copy) {
+      return threadOf({ ...copy, firstUnread: '', settling: true }, roomId, isDirect, roomName, utcOffset, network, true);
+    }
+    const shown = withKeptOlder(answer, copy);
+    if (current && !(answer.settling && copy)) {
+      // paging through history should not expand every future launch.
+      const recent = answer.messages.length > 2 * MESSAGE_COUNT
+        ? { ...answer, atStart: false, messages: answer.messages.slice(-2 * MESSAGE_COUNT) } : answer;
+      rememberThread(roomId, recent);
+      saveSnapshot(native, store, roomId, recent);
+    }
+    const thread = threadOf(shown, roomId, isDirect, roomName, utcOffset, network, false);
+    // the chat's links' kept previews join their messages (cards); the module says when a fetch
+    // adds one (topic links). Fetching is links-members.contract's, for the rows on screen.
+    const links = [...new Set(thread.messages.map((m) => m.previewUrl).filter((u) => u !== ''))];
+    if (links.length === 0) return thread;
+    native.watch('links');
+    const previews = (await native.later({ op: 'linkPreviews', known: links, fetch: [] })) as { items: Card[] };
+    if (store !== snapshotStore) throw new Error('session changed');
+    for (const c of previews.items) cards.set(c.url, c);
+    return { ...thread, messages: thread.messages.map((m) => ({ ...m, card: cards.get(m.previewUrl) ?? noCard })) };
   },
   // link previews (R11): a fetch on the phone of the links on screen that have no kept preview
   // yet; their previews join their messages in loadMessages (cards).
@@ -959,15 +988,8 @@ const sources: Sources = {
     return { userId: p.userId, name: p.name, avatar: p.avatar, initials: initials(p.name), version: p.version };
   },
   signOut: async (_args, _store, _storage, native): Promise<Result<'signOut'>> => {
-    // the native side deletes the session's store folder, the kept copies' file with it.
-    threadCopies.clear();
-    servedCopy.clear();
-    showingLive.clear();
-    latestRoomSnapshot = ++roomRequest;
-    copiesOwner = '';
-    copiesRead = undefined;
-    copiesDirty = false;
     await native!.later({ op: 'signOut' });
+    useStore('');
     return { ok: true };
   },
 };

@@ -1,5 +1,14 @@
 # Mux: tasks
 
+## Returning to a chat (2026-12-11)
+
+- [x] Reproduce sign-in followed by a spinning inbox on an isolated iPhone 17 simulator. With 180 synthetic rooms and a three-second pause before live answers, a cold chat showed progress and a previously saved chat could already reopen without waiting.
+- [x] Distinguish unresolved, signed-out and signed-in sessions. Restore a matching inbox and individual recent timelines from protected, backup-excluded files. Keep live refreshes, notification reconciliation and read receipts separate from the saved presentation. The initial visit after upgrading needs live data to populate the new format.
+- [x] Inspect relaunch frames and light/dark inbox and conversation screenshots. In dark mode, backdate the two files by six hours and show both before the delayed answers. The fixture substitutes session discovery, the session directory and live Matrix replies. The draft request has no connected account and reports an error in this fixture.
+- [x] Pass 78 Bun app tests, the native storage test and ten focused MatrixCore simulator tests. Xcode stalled fetching the SDK binary, so the focused suite used an isolated copy with the matching local 26.10.27 archive verified by SHA-256.
+- [x] Verify the ordinary app against pinned Exact 3b1ec00f3 after rebuilding the stale receipt. All 16 iOS tests passed. No findings in light or dark mode or at largest text on 18 screens. Shut down the dedicated simulator.
+- [ ] Confirm on a signed-in phone with a large bridged inbox and normal network changes. No test credentials were available here. The recording measures a development simulator with synthetic data, not physical cold launch or live sync time.
+
 ## Expo Observe (2026-12-09)
 
 - [x] Enable the launch module for the existing Mux project and mark the inbox and conversation loading indicators for time to interactive. Emit fixed event names for user actions across authentication, inbox, messaging, media, search, organization, notifications, settings and recovery.

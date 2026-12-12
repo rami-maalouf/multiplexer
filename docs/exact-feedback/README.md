@@ -221,7 +221,8 @@ Later-lane evidence (2026-11-04): communities and Requests, finding 122; New Spa
 | 188 | A simulator CLI launch can block the image workers opening capture assets, leaving remote thumbnails blank. | About seven minutes | P2 | [simulator capture asset path](issues/20261207-simulator-capture-asset-path.md) |
 | 189 | A windowed iOS list with a fixed header and scrolling pins needs an independently measured header and a synthetic first row. | About ten minutes | P3 | [windowed list header](issues/20261209-windowed-list-header.md) |
 | 190 | Observe includes full URLs and route parameters in navigation metrics. | Two exporter filters and a payload regression test | P1 | [private route values](issues/20261209-observe-private-route-values.md) |
-| 191 | A release compile invalidates the verifier’s development receipt through generated Rust files. | One repeated iOS verify run | P3 | [cross-profile staleness](issues/20261209-generated-release-inputs-invalidate-development-verify.md) |
+| 191 | Generated outputs invalidate the verifier’s development receipt, including after a development-only build (2026-12-11). | One repeated iOS verify run | P3 | [cross-profile staleness](issues/20261209-generated-release-inputs-invalidate-development-verify.md) |
+| 192 | A mismatched installed clipboard package produces an origin schema error. | About two minutes | P3 | [package mismatch](issues/20261211-native-package-schema-mismatch.md) |
 
 ## What worked well
 

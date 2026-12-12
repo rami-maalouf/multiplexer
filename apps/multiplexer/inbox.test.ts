@@ -13,9 +13,9 @@ test('a large inbox keeps native row and pin order across batch boundaries', asy
   }));
   const native = {
     available: true, watch: () => {},
-    later: async ({ op }: { op: string }) => op === 'readCopies' ? { text: '' } : {
+    later: async () => ({
       rooms, pinned: ['410', 'missing', '40'], networks: [], communities: [], unread: 0, archiveUnread: 0, lowPriorityUnread: 0, reminders: 0,
-    },
+    }),
   };
   const list = await answer('loadRoomsByRecency', ['owner', '', '', '', ''], {} as never, {} as never, native as never);
   expect(list.rooms.map((room) => room.id)).toEqual(rooms.map((room) => room.id));
@@ -35,7 +35,7 @@ test('an older inbox answer arriving last cannot reconcile reminders again', asy
   const empty = { rooms: [], pinned: [], networks: [], communities: [], unread: 0, archiveUnread: 0, lowPriorityUnread: 0, reminders: 0 };
   const native = {
     available: true, watch: () => {},
-    later: async ({ op }: { op: string }) => op === 'readCopies' ? { text: '' } : (++requests === 1 ? older : empty),
+    later: async () => (++requests === 1 ? older : empty),
   };
   const storage = { fs: { readFile: async () => { reconciliations++; return new TextEncoder().encode('{}'); } } };
   const load = () => answer('loadRoomsByRecency', ['owner', '', '', '', ''], {} as never, storage as never, native as never);
@@ -44,4 +44,123 @@ test('an older inbox answer arriving last cannot reconcile reminders again', asy
   resolveOlder(empty);
   await first;
   expect(reconciliations).toBe(1);
+});
+
+test('a restart shows the saved inbox and the last message before asking Matrix again', async () => {
+  const disk = new Map<string, string>();
+  let revision = 0, requests = 0;
+  const native = {
+    available: true, watch: () => {},
+    call: () => ({ userId: 'returning', store: 'device' }),
+    later: async ({ op, roomId = '', text }: { op: string; roomId?: string; text: string }) => {
+      if (op === 'readSnapshot') return { text: disk.get(roomId) ?? '' };
+      if (op === 'saveSnapshot') disk.set(roomId, text);
+      if (op === 'rooms') {
+        requests++;
+        return { rooms: [{ id: 'chat', name: 'Device Contact', roomName: 'Device Contact', nameBeforeContacts: 'First Last', lastMessage: 'hello' }], pinned: ['chat'], networks: [],
+          communities: [], unread: 0, archiveUnread: 0, lowPriorityUnread: 0, reminders: 0 };
+      }
+      if (op === 'messages') return { atStart: true, settling: false, firstUnread: 'live', messages: [{
+        id: 'message', senderName: 'First', body: String(++revision), time: 1234, video: {}, audio: {}, file: {}, reply: {}, readers: [],
+      }] };
+      return { text: '' };
+    },
+  };
+  const params = [{} as never, {} as never, native as never] as const;
+  const inbox = (filter = 'all') => answer('loadRoomsByRecency', ['returning', filter, '', '', ''], ...params);
+  const chat = () => answer('loadMessages', ['chat', true, 'First Last', 0, 'matrix', 'thread'], ...params);
+  await answer('currentSession', [], ...params);
+  expect((await inbox()).rooms[0].name).toBe('Device Contact');
+  expect(disk.get('')).not.toContain('Device Contact');
+  await chat();
+  await chat();
+  // reset in-memory state, retaining a simulated disk as on process termination.
+  await answer('signOut', [], ...params);
+  await answer('currentSession', [], ...params);
+  const first = await inbox();
+  expect(requests).toBe(1);
+  expect(first.rooms[0].lastMessage).toBe('hello');
+  expect(first.cached).toBe(true);
+  expect(first.rooms[0].name).toBe('First Last');
+  expect(first.pinned[0].initials).toBe('FL');
+  const kept = await chat();
+  expect(kept.cached).toBe(true);
+  expect(kept.firstUnread).toBe('');
+  expect(kept.messages[0].body).toBe('2');
+  expect((await chat()).messages[0].body).toBe('3');
+  expect((await inbox()).cached).toBe(false);
+  expect(requests).toBe(2);
+  await answer('signOut', [], ...params);
+  await answer('currentSession', [], ...params);
+  expect((await inbox('unread')).cached).toBe(false);
+  expect(requests).toBe(3);
+});
+
+test('a late reply cannot repopulate the cache after a session change', async () => {
+  let started!: () => void;
+  const requested = new Promise<void>(resolve => { started = resolve; });
+  let finish!: (reply: unknown) => void;
+  const pending = new Promise(resolve => { finish = resolve; });
+  let store = 'first';
+  const writes: string[] = [];
+  const native = {
+    available: true, watch: () => {},
+    call: () => ({ userId: 'same', store }),
+    later: async ({ op, store }: { op: string; store: string }) => {
+      if (op === 'readSnapshot') return { text: '{broken' };
+      if (op === 'saveSnapshot') writes.push(store);
+      if (op === 'messages') { started(); return pending; }
+      return {};
+    },
+  };
+  const params = [{} as never, {} as never, native as never] as const;
+  await answer('currentSession', [], ...params);
+  const result = answer('loadMessages', ['chat', true, 'Test', 0, 'matrix', 'thread'], ...params);
+  await requested;
+  store = 'second';
+  await answer('currentSession', [], ...params);
+  finish({ messages: [], settling: false, atStart: true, firstUnread: '' });
+  await expect(result).rejects.toThrow('session changed');
+  expect(writes).toEqual([]);
+  await answer('signOut', [], ...params);
+});
+
+test('a partial or older timeline cannot overwrite the newest complete screen', async () => {
+  const writes: string[] = [];
+  let release!: (reply: unknown) => void;
+  const older = new Promise(resolve => { release = resolve; });
+  let request = 0;
+  const complete = { firstUnread: '', atStart: false, settling: false, messages: Array.from({ length: 80 }, (_, i) => ({
+    id: String(i), event: String(i), time: i, body: 'hello', senderName: 'First', video: {}, audio: {}, file: {}, reply: {}, readers: [],
+  })) };
+  const native = {
+    available: true, watch: () => {},
+    call: () => ({ userId: 'owner', store: 'recent' }),
+    later: async ({ op, text }: { op: string; text: string }) => {
+      if (op === 'readSnapshot') return { text: '' };
+      if (op === 'saveSnapshot') writes.push(text);
+      if (op === 'messages') {
+        request++;
+        if (request === 2) return older;
+        if (request === 4) return { ...complete, settling: true, messages: [] };
+        return complete;
+      }
+      return {};
+    },
+  };
+  const params = [{} as never, {} as never, native as never] as const;
+  await answer('currentSession', [], ...params);
+  const chat = () => answer('loadMessages', ['room', true, 'First', 0, 'matrix', 'thread'], ...params);
+  expect((await chat()).messages).toHaveLength(80);
+  const old = chat();
+  await chat();
+  release({ ...complete, messages: [] });
+  await old;
+  const partial = await chat();
+  expect(partial.cached).toBe(true);
+  expect(partial.messages[0].id).toBe('40');
+  expect(partial.messages.at(-1)?.id).toBe('79');
+  expect(writes).toHaveLength(2);
+  expect(JSON.parse(writes[1]).messages).toHaveLength(40);
+  await answer('signOut', [], ...params);
 });

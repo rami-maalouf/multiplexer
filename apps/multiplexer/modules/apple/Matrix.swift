@@ -1,4 +1,5 @@
 import Foundation
+import CryptoKit
 #if os(macOS)
 import AppKit
 #else
@@ -109,7 +110,8 @@ final class Matrix: ExactModule {
             return ["id": UUID().uuidString]
         case "session":
             defer { signOutPending() }
-            return ["userId": try stored()?.session.session.userId ?? ""]
+            let current = try stored()?.session
+            return ["userId": current?.session.userId ?? "", "store": current?.store ?? ""]
         case "keptLinkPreviews":
             // a kept copy of a chat shows its links' cards at once: the kept previews, read now.
             return ["items": ((request["known"] as? [String]) ?? []).compactMap { Self.keptLinkPreview(Self.linkPreviewName($0), in: media) }]
@@ -438,12 +440,21 @@ final class Matrix: ExactModule {
                     // permission no longer granted: stop the server pushing to this device.
                     try await unregisterPush()
                     reply.send(["ok": true])
-                case "readCopies":
-                    // the chats' kept last answers (R04), "" for none (app.ts's threadCopies).
-                    reply.send(["text": try readThreadCopies()])
-                case "saveCopies":
-                    try saveThreadCopies(request["text"] as? String ?? "")
-                    reply.send(["ok": true])
+                case "readSnapshot", "saveSnapshot":
+                    guard let current = try stored(), current.session.store == request["store"] as? String else {
+                        throw ExactNativeRefusal("the session changed")
+                    }
+                    let directory = current.directory
+                    let room = request["roomId"] as? String ?? ""
+                    let text = request["text"] as? String
+                    snapshots.async {
+                        do {
+                            let result = try Self.snapshot(in: directory, room: room, saving: text)
+                            reply.send(["text": result])
+                        } catch {
+                            reply.fail("snapshot unavailable")
+                        }
+                    }
                 case "signOut":
                     try await signOut()
                     reply.send(["ok": true])
@@ -522,26 +533,46 @@ final class Matrix: ExactModule {
         return result
     }
 
-    /// The chats' kept last answers (R04: a chat opened again shows them in its first frame): message
-    /// text, names, and the file names of pictures in the media cache (no picture itself). They live in
-    /// the session's store folder, which Sign Out deletes, with the file protection the app can still
-    /// write under in the background (until the phone's first unlock), and are never in a backup. The
-    /// sdk's own store there has no passphrase; this is kept no less safely.
-    private func threadCopiesFile() throws -> URL? {
-        try stored()?.directory.appendingPathComponent("thread-copies.json")
-    }
+    // serialize reads and atomic replacements off main. never recreate a signed-out store.
+    private let snapshots = DispatchQueue(label: "mux.snapshots", qos: .userInitiated)
 
-    private func readThreadCopies() throws -> String {
-        guard let file = try threadCopiesFile(), let data = try? Data(contentsOf: file) else { return "" }
-        return String(decoding: data, as: UTF8.self)
-    }
-
-    private func saveThreadCopies(_ text: String) throws {
-        guard var file = try threadCopiesFile() else { return }
-        try Data(text.utf8).write(to: file, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
+    private static func snapshot(in directory: URL, room: String, saving text: String?) throws -> String {
+        let digest = SHA256.hash(data: Data(room.utf8)).map { String(format: "%02x", $0) }.joined()
+        let name = room.isEmpty ? "inbox-v1.json" : "thread-v1-\(digest).json"
+        var file = directory.appendingPathComponent(name)
+        let files = FileManager.default
+        guard let text else {
+            guard let modified = try? file.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate,
+                  Date().timeIntervalSince(modified) < 24 * 3600 else { return "" }
+            return try String(contentsOf: file, encoding: .utf8)
+        }
+        let bytes = Data(text.utf8)
+        let existed = files.fileExists(atPath: file.path)
+        if existed, (try? Data(contentsOf: file)) == bytes {
+            // revalidated unchanged data stays eligible without rewriting a large inbox.
+            if let modified = try? file.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate,
+               Date().timeIntervalSince(modified) > 3600 {
+                try files.setAttributes([.modificationDate: Date()], ofItemAtPath: file.path)
+            }
+            return ""
+        }
+        try bytes.write(to: file, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
         var values = URLResourceValues()
         values.isExcludedFromBackup = true
         try file.setResourceValues(values)
+        if !room.isEmpty && !existed {
+            let copies = try files.contentsOfDirectory(at: directory, includingPropertiesForKeys: [.contentModificationDateKey])
+                .filter { $0.lastPathComponent.hasPrefix("thread-v1-") && $0.pathExtension == "json" }
+            if copies.count > 40 {
+                func modified(_ url: URL) -> Date {
+                    (try? url.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate) ?? .distantPast
+                }
+                for old in copies.sorted(by: { modified($0) > modified($1) }).dropFirst(40) {
+                    try? files.removeItem(at: old)
+                }
+            }
+        }
+        return ""
     }
 
     /// unavailable shared stores stay in the keychain. only a confirmed missing store
@@ -686,7 +717,7 @@ final class Matrix: ExactModule {
         ["id": room.id, "name": room.name, "roomName": room.roomName, "isDirect": room.isDirect, "lastMessage": room.lastMessage,
          "lastSender": room.lastSenderName, "lastIsOwn": room.lastIsOwn, "lastStatus": room.lastStatus, "lastTime": Double(room.lastTimestamp),
          "unread": room.unreadCount, "network": room.network, "markedUnread": room.isMarkedUnread,
-         "oneToOne": room.isOneToOne, "listed": listed,
+         "oneToOne": room.isOneToOne, "listed": listed, "nameBeforeContacts": room.nameBeforeContacts ?? "",
          "muted": room.isMuted, "mentions": room.unreadMentions, "lowPriority": room.isLowPriority,
          "archived": room.isArchived, "reminder": Double(room.reminderAt ?? 0),
          // Merge Chats: every network, the room a merged chat opens, its merge (a folded room's too) and its rooms.

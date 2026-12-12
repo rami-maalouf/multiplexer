@@ -60,6 +60,7 @@ shape ComposerSurface
   desktop: bool
 
 shape Session
+  resolved: bool
   userId: string
 
 // avatar: the room's picture once it is downloaded (""), else its initials show. network: the
@@ -107,6 +108,7 @@ shape Room
 // sheet's rows; community the sheet's community ("" for none), communities its rows; unread,
 // archiveUnread, lowPriorityUnread: each list's unread chats on every network.
 shape RoomList
+  cached: bool
   owner: string
   filter: string
   network: string
@@ -440,6 +442,8 @@ component Multiplexer
   // chatList is not a key: the native answer spans every capsule list under the filter, and
   // listedRooms picks among them instantly when the capsule flips (no rooms round-trip).
   resource roomList = loadRoomsByRecency(session.userId, filter, network, community, labelFilter) as shape RoomList else empty()
+  task freshenInbox when roomList.cached and roomList.owner == session.userId key=session.userId
+    after(1, reloadRooms)
   resource uploadLimit = loadUploadLimit(session.userId) as shape UploadLimit else empty()
   resource frequentEmojis = loadFrequentEmojis(session.userId) as shape EmojiList else empty()
   resource profile = loadProfile(session.userId) as shape Profile else empty()
@@ -589,6 +593,16 @@ component Multiplexer
   // a chat shown from its kept copy asks for the live answer at once (R04).
   task freshenThread when threadShown and thread.cached key=openRoom
     after(1, reloadThread)
+  state slowInbox = false
+  state slowThread = ""
+  task waitingForInbox when session.userId != "" and not roomsShown key=session.userId
+    after(350, showInboxProgress)
+  task waitingForThread when openRoom != "" and not threadShown key=openRoom
+    after(350, showThreadProgress)
+  action showInboxProgress
+    slowInbox = true
+  action showThreadProgress
+    slowThread = `${top(nav).id}`
   task tick mount
     every(60000, step)
   // as Excord does, what the reader sees at the end is read a second after it shows; leaving
@@ -756,6 +770,8 @@ component Multiplexer
     if not pending(push)
       refresh push
 
+  action retrySession
+    refresh session
   action reloadRooms
     refresh roomList
   action retryDraft
@@ -1239,7 +1255,14 @@ component Multiplexer
       width="100%" height="100%" keycapture=desktopShortcut
       for e in stack(nav) key=e.id
         if e.name == "home"
-          if session.userId == ""
+          if failed(session) and not session.resolved
+            column navigationKey=`${e.id}` navigationBar="none" position="absolute" inset=0 justify-content="center" align-items="center" gap=12
+              text "Couldn’t open your session." color="-exact-secondary-label"
+              button press=retrySession buttonStyle="bordered"
+                text "Try Again"
+          else if not session.resolved
+            column navigationKey=`${e.id}` navigationBar="none" position="absolute" inset=0
+          else if session.userId == ""
             column navigationKey=`${e.id}` navigationScroll="sign-in-form" position="absolute" inset=0 display="flex" flex-direction="column"
               header display="flex" align-items="center"
                 text "Mux" role="heading" aria-level=1 flex=1
@@ -1336,7 +1359,7 @@ component Multiplexer
                     overscroll-lights scroller="room-list" bottom-padding="98" reduced=(viewport.prefersReducedMotion ? "true" : "false")
                       position="absolute" inset=0 testId="overscroll-lights"
                   column flex=1 min-height=0 margin-bottom=(composerSurface.desktop ? 0 : -34) margin-top=(composerSurface.desktop ? 0 : -62)
-                    list id="rooms" virtualized=true refresh=reloadRooms refreshing=pending(roomList) flex=1 min-height=0 padding-bottom=(composerSurface.desktop ? 8 : 98) testId="room-list"
+                    list id="rooms" virtualized=true refresh=reloadRooms refreshing=(pending(roomList) and not roomList.cached) flex=1 min-height=0 padding-bottom=(composerSurface.desktop ? 8 : 98) testId="room-list"
                       overflow-x="hidden" scroll=roomsScrolledTo -exact-scroll-edge-effect="none"
                       inert=searching opacity=(searching ? 0 : 1) transition="opacity 180ms ease"
                       for entry in inboxRows key=(match entry { case some(r) => r.id, case none => "~inbox-top" })
@@ -1409,7 +1432,8 @@ component Multiplexer
                       text "Try Again"
                 else
                   column flex=1 justify-content="center" align-items="center"
-                    progress aria-busy=true aria-label="Loading chats" testId="rooms-loading"
+                    if slowInbox
+                      progress aria-busy=true aria-label="Loading chats" testId="rooms-loading"
               if searching
                 SearchResults(desktop=composerSurface.desktop, appearance=appearance, found=found, shown=foundShown, loading=pending(found), query=searchQuery, kind=searchKind,
                   recentSearches=recentSearches, now=shown, offset=time.utcOffset, largeText=viewport.accessibilityTextSize,
@@ -1865,7 +1889,8 @@ component Multiplexer
                     text "Try Again"
               else
                 column flex=1 justify-content="center" align-items="center"
-                  progress aria-busy=true aria-label="Loading messages" testId="thread-loading"
+                  if slowThread == `${e.id}`
+                    progress aria-busy=true aria-label="Loading messages" testId="thread-loading"
             if flightPhase > 0 and flightRoom == openRoom
               match flightMessage
                 case some(m)
