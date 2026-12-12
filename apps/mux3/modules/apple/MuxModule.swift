@@ -41,7 +41,7 @@ final class MuxScreen: ExactNativeInstance {
             conversation = nil
             root = AnyView(Button("Return to inbox", action: back))
         }
-        container = ScreenContainer(root: root)
+        container = ScreenContainer(root: root, back: name == "mux-inbox" ? nil : back)
         super.init(events: events)
         model.start()
     }
@@ -53,13 +53,51 @@ final class MuxScreen: ExactNativeInstance {
 }
 
 // mount the child on the controller that owns this exact route, including after a back swipe.
-final class ScreenContainer: UIView {
+final class ScreenContainer: UIView, UIGestureRecognizerDelegate {
     private let host: UIHostingController<AnyView>
 
-    init(root: AnyView) {
+    private let back: (() -> Void)?
+
+    init(root: AnyView, back: (() -> Void)?) {
+        self.back = back
         host = UIHostingController(rootView: root)
         super.init(frame: .zero)
         backgroundColor = .systemBackground
+        if back != nil {
+            let edge = UIPanGestureRecognizer(target: self, action: #selector(swiped(_:)))
+            edge.delegate = self
+            edge.maximumNumberOfTouches = 1
+            addGestureRecognizer(edge)
+        }
+    }
+
+    // keep contract in charge of the stack even when the host disables interactive pop.
+    override func gestureRecognizerShouldBegin(_ gesture: UIGestureRecognizer) -> Bool {
+        guard let pan = gesture as? UIPanGestureRecognizer else { return true }
+        let start = pan.location(in: self).x - pan.translation(in: self).x
+        let speed = pan.velocity(in: self)
+        return start < 30 && speed.x > abs(speed.y) && host.presentedViewController == nil
+    }
+
+    func gestureRecognizer(_ gesture: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer) -> Bool {
+        other.view is UIScrollView
+    }
+
+    @objc private func swiped(_ gesture: UIPanGestureRecognizer) {
+        guard host.navigationController?.transitionCoordinator?.isInteractive != true else { return }
+        let offset = max(0, gesture.translation(in: self).x)
+        switch gesture.state {
+        case .changed:
+            if !UIAccessibility.isReduceMotionEnabled {
+                host.view.transform = CGAffineTransform(translationX: offset * 0.35, y: 0)
+            }
+        case .ended where offset > bounds.width / 3 || (offset > 35 && gesture.velocity(in: self).x > 500):
+            endEditing(true)
+            back?()
+        case .ended, .cancelled, .failed:
+            UIView.animate(withDuration: 0.15) { self.host.view.transform = .identity }
+        default: break
+        }
     }
 
     @available(*, unavailable)
