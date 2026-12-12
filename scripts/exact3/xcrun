@@ -4,9 +4,8 @@ set -euo pipefail
 if [[ "${1:-} ${2:-} ${3:-}" == "--sdk $MUX3_SDK swiftc" ]]; then
   for source in "$@"; do
     if [[ "$source" == "$MUX3_MODULE" ]]; then
-      exec /usr/bin/xcrun "$@" "$MUX3_PHOTO_VIEW" "$MUX3_LIB/PhoneContacts.swift" -I "$MUX3_LIB" -I "$MUX3_FFI/Headers" \
-        "$MUX3_LIB/libMatrixCore.a" "$MUX3_LIB/libMatrixRustSDK.a" "$MUX3_FFI/libmatrix_sdk_ffi.a" \
-        -framework Security -framework SystemConfiguration -lsqlite3 -lz -lc++
+      exec "$(dirname "$0")/link-matrix.sh" "$MUX3_LIB" "$MUX3_FFI" "$@" \
+        "$MUX3_PHOTO_VIEW" "$MUX3_LIB/PhoneContacts.swift"
     fi
   done
 fi

@@ -41,13 +41,13 @@ function nodes(): Node[] {
   return JSON.parse(json).data?.nodes ?? [];
 }
 
-async function find(label: string, kind?: string, exact = false) {
+async function find(label: string, kind?: string, exact = false, timeout?: number) {
   let match: Node | undefined;
   await waitFor(label, async () => {
     match = nodes().find(n => (!kind || n.kind === kind) && n.enabled !== false &&
       [n.label, n.placeholder].some(value => exact ? value === label : value?.includes(label)));
     return !!match;
-  });
+  }, timeout);
   return match!;
 }
 
@@ -60,6 +60,14 @@ async function press(label: string, kind = 'button', exact = false) {
 async function type(field: string, text: string, kind = field === 'Message' ? 'text-view' : 'text-field') {
   await press(field, kind);
   drive('type', text);
+}
+
+async function fillSecret(field: string, text: string) {
+  const input = await find(field, 'securetextfield');
+  const fill = Bun.spawnSync(args('fill', '@' + input.ref, '--text-stdin', '--no-record'), {
+    env, stdin: Buffer.from(text), timeout: 60_000,
+  });
+  if (fill.exitCode !== 0) throw Error('failed to enter ' + field + ' (' + fill.exitCode + ')');
 }
 
 function launch(id: string) {
@@ -80,9 +88,10 @@ async function signIn(name: 'test1' | 'test2') {
   await press('Sign in with Matrix');
   await type('Homeserver', server);
   await type('Username', user);
-  await type('Password', password, 'securetextfield');
+  await fillSecret('Password', password);
   await press('Sign in', 'button', true);
-  await find('Ferry plans', 'button');
+  // a new matrix device also has to initialize encryption and finish its first sync.
+  await find('Ferry plans', 'button', false, 120_000);
 }
 
 async function openChat(name: string) {
@@ -93,6 +102,16 @@ async function openChat(name: string) {
   });
   await press(name);
   await find('Chat info, ' + name, 'button');
+}
+
+async function restartOffline(name: string) {
+  // let ios save the scene with this conversation on top before killing the process.
+  run(args('open', 'com.apple.springboard'), 'open');
+  sim('terminate', phone, bundle);
+  await fixture.stop();
+  await open(bundle);
+  await find('Chat info, ' + name, 'button');
+  await find('Retry', 'button', true);
 }
 
 async function copyFromMenu(label: string, action: string, offline = false) {
@@ -115,7 +134,8 @@ async function copyFromMenu(label: string, action: string, offline = false) {
   });
   await waitFor('copy menu to dismiss', async () => {
     const tree = nodes();
-    return tree.some(n => n.label === 'Chat info, Ferry plans') && !tree.some(n => n.kind === 'button' && n.label === action);
+    return tree.some(n => n.label?.startsWith('Chat info, ')) &&
+      !tree.some(n => n.kind === 'button' && n.label === action);
   });
 }
 
@@ -280,6 +300,69 @@ async function reminders() {
   await waitFor('session revoked', async () => await fixture.sessionCount() === 2);
 }
 
+// the old installation lives only on the disposable simulator. pass both secrets by pipe.
+async function backupFromAnotherDevice(): Promise<string> {
+  const binary = join(scratch, 'RecoverySeed');
+  const sdk = run(['xcrun', '--sdk', 'iphonesimulator', '--show-sdk-path'], 'simulator sdk');
+  const minimum = run(['plutil', '-extract', 'MinimumOSVersion', 'raw', join(app, 'Info.plist')], 'simulator version');
+  run([join(import.meta.dir, 'link-matrix.sh'), resolve(app, '../simulator'),
+    resolve(import.meta.dir, '../../apps/multiplexer/modules/apple/MatrixSDKFFI.xcframework/ios-arm64-simulator'),
+    '--sdk', 'iphonesimulator', 'swiftc', '-parse-as-library', '-swift-version', '5', '-sdk', sdk,
+    '-target', 'arm64-apple-ios' + minimum + '-simulator',
+    resolve(import.meta.dir, '../../apps/mux3/tests/RecoverySeed.swift'), '-o', binary], 'compile recovery test');
+  const seed = Bun.spawnSync(['xcrun', 'simctl', '--set', devices, 'spawn', phone, binary], {
+    env, stdin: Buffer.from(JSON.stringify(fixture.login('test1'))), timeout: 240_000,
+  });
+  if (seed.exitCode !== 0) {
+    const step = seed.stderr.toString().match(/recovery setup failed during [a-z ]+/)?.[0];
+    throw Error(step ?? 'recovery device failed (' + seed.exitCode + ')');
+  }
+  let key: unknown;
+  try { key = JSON.parse(seed.stdout.toString()).key; }
+  catch { throw Error('invalid recovery device response'); }
+  if (typeof key !== 'string' || !key.trim()) throw Error('no recovery key');
+  await waitFor('older device signed out', async () => await fixture.sessionCount() === 2);
+  console.log('The old device backed up an encrypted message and signed out.');
+  return key;
+}
+
+async function recover() {
+  const key = await backupFromAnotherDevice();
+  const original = 'Tickets are under the blue hat';
+  await open(bundle);
+  await signIn('test1');
+  await openChat('Earlier plans');
+  const locked = await find('Waiting for encryption keys', undefined, false, 90_000);
+  if (nodes().some(n => n.label?.includes(original))) throw Error('message appeared before recovery');
+  drive('longpress', '@' + locked.ref, '650', '--settle');
+  const actions = ['Copy', 'Reply', 'React', 'Save message', 'Forward', 'Delete'];
+  const tree = nodes();
+  if (!tree.some(n => n.label?.includes('Waiting for encryption keys')) ||
+      tree.some(n => n.kind === 'button' && actions.includes(n.label ?? '')))
+    throw Error('locked placeholder offered message actions');
+  await press('Back', 'button', true);
+  await press('Inbox menu', 'popupbutton');
+  await press('Settings');
+  await fillSecret('Recovery key', '   ');
+  if (!nodes().some(n => n.label === 'Restore message keys' && n.enabled === false))
+    throw Error('blank recovery key was accepted');
+  await fillSecret('Recovery key', 'invalid test key');
+  await press('Restore message keys');
+  await find('That key doesn’t match this account');
+  await fillSecret('Recovery key', key);
+  await find('Restore message keys', 'button');
+  drive('keyboard', 'return');
+  await find('This iPhone can use your backup', undefined, false, 90_000);
+  if (nodes().some(n => n.kind === 'securetextfield')) throw Error('key input remained after recovery');
+  await press('Back', 'button', true);
+  await openChat('Earlier plans');
+  await find(original, undefined, false, 60_000);
+  await copyMessage(original);
+  await signOut();
+  await waitFor('session revoked', async () => await fixture.sessionCount() === 2);
+  console.log('The fresh install rejected the wrong key and restored the encrypted message. Copy and sign-out passed.');
+}
+
 async function exercise() {
   if (run(['plutil', '-extract', 'CFBundleIdentifier', 'raw', join(app, 'Info.plist')], 'bundle id') !== bundle)
     throw Error('expected the dedicated development bundle');
@@ -290,6 +373,7 @@ async function exercise() {
   sim('bootstatus', phone, '-b');
   sim('install', phone, app);
   if (Bun.argv.includes('--reminders')) return reminders();
+  if (Bun.argv.includes('--recovery')) return recover();
   const copy = join(scratch, 'Peer.app');
   cpSync(app, copy, { recursive: true });
   run(['plutil', '-replace', 'CFBundleIdentifier', '-string', peer, join(copy, 'Info.plist')], 'peer id');
@@ -315,13 +399,7 @@ async function exercise() {
   drive('type', 'A draft to keep');
   await waitFor('saved draft text', async () => nodes().some(n => n.value === 'A draft to keep'));
   await Bun.sleep(1100);
-  // let ios save the scene with the thread on top before killing the process.
-  run(args('open', 'com.apple.springboard'), 'open');
-  sim('terminate', phone, bundle);
-  await fixture.stop();
-  await open(bundle);
-  await find('Chat info, Ferry plans', 'button');
-  await find('Retry', 'button', true);
+  await restartOffline('Ferry plans');
   await find('Meet me by the lighthouse');
   await waitFor('offline draft', async () => nodes().some(n => n.value === 'A draft to keep'));
   await copyMessage('See you at the pier', true);

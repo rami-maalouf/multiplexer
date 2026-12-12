@@ -25,6 +25,8 @@ final class Messenger: ObservableObject {
     @Published var network = ""
     @Published var refreshing = false
     @Published var signingOut = false
+    @Published private(set) var keyBackup: RecoveryStatus?
+    @Published private(set) var restoringKeys = false
     @Published var scheduling = false
     @Published var scheduledRevision = 0
     @Published var target: String?
@@ -376,8 +378,26 @@ final class Messenger: ObservableObject {
         await loadBookmarks()
     }
 
+    func checkKeyBackup() async {
+        guard let account, !signingOut, !restoringKeys else { return }
+        let status = await account.recoveryStatus()
+        if !Task.isCancelled, self.account === account, !restoringKeys { keyBackup = status }
+    }
+
+    // settings can be replaced by a reminder while the sdk is restoring the backup.
+    func restoreMessageKeys(_ key: String, for account: MatrixAccount) async throws {
+        guard self.account === account, !signingOut, !restoringKeys, keyBackup == .incomplete,
+              !key.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { throw CancellationError() }
+        restoringKeys = true
+        defer { restoringKeys = false }
+        try await account.recover(recoveryKey: key)
+        let status = await account.recoveryStatus()
+        guard self.account === account else { throw CancellationError() }
+        keyBackup = status
+    }
+
     func signOut() async -> Bool {
-        guard !signingOut, phase != .offline else { return false }
+        guard !signingOut, !restoringKeys, phase != .offline else { return false }
         signingOut = true
         defer { signingOut = false }
         if let account {
@@ -433,6 +453,7 @@ final class Messenger: ObservableObject {
         active?.close()
         account?.onChange { _ in }
         account = nil
+        keyBackup = nil
         scheduling = false
         scheduledRevision = 0
     }

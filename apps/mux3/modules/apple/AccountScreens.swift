@@ -119,10 +119,49 @@ struct SettingsScreen: View {
     @State private var confirm = false
     @Environment(\.dynamicTypeSize) private var type
     @State private var profile: OwnProfile?
-    @State private var security: RecoveryStatus?
     @State private var key = ""
-    @State private var recoveryProblem = false
-    @State private var restoring = false
+    @FocusState private var enteringKey: Bool
+    @State private var recoveryProblem: String?
+
+    private var canRestore: Bool {
+        !model.signingOut && !model.restoringKeys && !key.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+    }
+
+    private func restore(_ account: MatrixAccount) {
+        guard canRestore else { return }
+        let secret = key
+        enteringKey = false
+        key = ""
+        recoveryProblem = nil
+        Task {
+            do {
+                try await model.restoreMessageKeys(secret, for: account)
+            } catch RecoveryKeyError.wrongKey {
+                recoveryProblem = "That key doesn’t match this account. Check your recovery key and try again."
+            } catch is CancellationError {
+                return
+            } catch {
+                recoveryProblem = "Couldn’t restore message keys. Check your connection and try again."
+            }
+        }
+    }
+
+    @ViewBuilder private var backupNote: some View {
+        switch model.keyBackup {
+        case .incomplete:
+            if let recoveryProblem {
+                Text(recoveryProblem).foregroundStyle(.red)
+            } else if !model.restoringKeys {
+                Text("To read older encrypted messages, enter the recovery key you saved in Element or another Matrix app.")
+            }
+        case .enabled:
+            Text("This iPhone can use your backup to read older encrypted messages.")
+        case .disabled:
+            Text("This account has no key backup. Older encrypted messages may be unavailable on this iPhone.")
+        case nil, .unknown:
+            EmptyView()
+        }
+    }
 
     var body: some View {
         VStack(spacing: 0) {
@@ -165,46 +204,67 @@ struct SettingsScreen: View {
                 }
                 if let account = model.account {
                     Section {
+                        Toggle("Send read receipts", isOn: $receipts)
                         Toggle("Use names from Contacts", isOn: Binding(
                             get: { model.contactNames },
                             set: { model.updateContacts($0) }
                         )).disabled(model.updatingContacts || model.signingOut)
+                    } header: {
+                        Text("Privacy")
                     } footer: {
                         Text(model.contactsNote ?? "Match phone numbers to chats on this iPhone. Your address book stays on this device.")
                     }
-                    Section("Privacy") {
-                        Toggle("Send read receipts", isOn: $receipts)
-                        if let security { LabeledContent("Key backup", value: security.rawValue.capitalized) }
-                        if security == .incomplete {
-                            SecureField("Recovery key", text: $key).textInputAutocapitalization(.never)
-                            Button(restoring ? "Restoring…" : "Restore message keys") {
-                                restoring = true
-                                let secret = key
-                                key = ""
-                                Task {
-                                    do {
-                                        try await account.recover(recoveryKey: secret)
-                                        security = await account.recoveryStatus()
-                                        recoveryProblem = false
-                                    } catch { recoveryProblem = true }
-                                    restoring = false
+                    Section {
+                        switch model.keyBackup {
+                        case .incomplete:
+                            LabeledContent("Key backup", value: model.restoringKeys ? "Restoring…" : "Needs your key")
+                            if !model.restoringKeys {
+                                HStack(spacing: 12) {
+                                    SecureField("Recovery key", text: $key)
+                                        .textInputAutocapitalization(.never).autocorrectionDisabled()
+                                        .focused($enteringKey).submitLabel(.done)
+                                        .onSubmit { restore(account) }
+                                        .onChange(of: key) { _, value in
+                                            if !value.isEmpty { recoveryProblem = nil }
+                                        }
+                                        .disabled(model.signingOut)
+                                    Button { restore(account) } label: {
+                                        Group {
+                                            if type.isAccessibilitySize {
+                                                Image(systemName: "key.fill")
+                                            } else {
+                                                Text("Restore").fontWeight(.medium)
+                                            }
+                                        }
+                                        .frame(minWidth: 44, minHeight: 44)
+                                        .contentShape(Rectangle())
+                                    }
+                                    .buttonStyle(.borderless)
+                                    .accessibilityLabel("Restore message keys")
+                                    .disabled(!canRestore)
                                 }
-                            }.disabled(restoring || key.isEmpty)
-                            if recoveryProblem { Text("Couldn’t restore the keys.").foregroundStyle(.red) }
+                            }
+                        case .enabled:
+                            LabeledContent("Key backup", value: "On")
+                        case .disabled:
+                            LabeledContent("Key backup", value: "Off")
+                        case nil, .unknown:
+                            EmptyView()
                         }
+                    } footer: {
+                        backupNote
                     }
-                }
-                Section {
-                    LabeledContent("Framework", value: "Exact 3")
-                    LabeledContent("Matrix SDK", value: String(MatrixCore.sdkCommit().prefix(8)))
                 }
                 Section {
                     Button(model.isSample ? "Leave sample inbox" : "Sign out", role: .destructive) {
                         confirm = true
-                    }.disabled(model.signingOut || model.updatingContacts || restoring)
+                    }.disabled(model.signingOut || model.updatingContacts || model.restoringKeys)
                     if let notice = model.notice { Text(notice).foregroundStyle(.secondary) }
+                } footer: {
+                    Text("Exact 3 · Matrix SDK \(MatrixCore.sdkCommit().prefix(8))")
                 }
             }
+            .safeAreaPadding(.bottom, enteringKey ? 36 : 0)
         }
         .tint(accent.color)
         .confirmationDialog(model.isSample ? "Discard sample changes?" : "Sign out of Mux?", isPresented: $confirm, titleVisibility: .visible) {
@@ -212,9 +272,10 @@ struct SettingsScreen: View {
                 Task { if await model.signOut() { back() } }
             }
         }
-        .task {
+        .task(id: model.account.map(ObjectIdentifier.init)) {
             profile = try? await model.account?.ownProfile()
-            security = await model.account?.recoveryStatus()
         }
+        .task(id: model.account.map(ObjectIdentifier.init)) { await model.checkKeyBackup() }
+        .onDisappear { key = "" }
     }
 }

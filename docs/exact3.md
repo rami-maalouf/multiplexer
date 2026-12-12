@@ -30,6 +30,12 @@ Every fresh install can create another Matrix device. Sign out in Settings when 
 This removes the server session and clears local stores on success. Forgetting an
 unavailable session clears the device only.
 
+For an account with an existing key backup, open **Settings** from the inbox
+menu. When **Key backup** says **Needs your key**, enter the saved recovery
+key and tap **Restore** or press **Done** on the keyboard. The key field
+clears on submission. The app uses MatrixCore to open the existing backup.
+Locked messages have a lock icon. Their actions appear once the message is readable.
+
 `./scripts/run-mux3.sh --build` rebuilds first. An explicit simulator UDID selects
 that phone. `--headless` suppresses the window. For a separate CoreSimulator set,
 set `MUX3_SIMULATOR_SET` to its existing directory. That mode is always headless.
@@ -81,6 +87,19 @@ build cache and tools. Use a separate checkout at the revision above and its
 pinned toolchain. The build looks for `../exact3-ios` beside the Mux checkout.
 An explicit `EXACT3` takes precedence.
 
+If you have the local `research/mux3/exact3-ios.patch` instead of the framework
+branch, start with a clean Exact 3 checkout at `b2782ad0`. From the Mux directory,
+apply it once to that checkout. The resulting source tree should match the
+tested branch, including the Apple archive integration.
+
+```sh
+export EXACT3=/path/to/exact3
+git -C "$EXACT3" apply --check "$PWD/research/mux3/exact3-ios.patch"
+git -C "$EXACT3" apply "$PWD/research/mux3/exact3-ios.patch"
+```
+
+Build the local tools and the two app bundles with the following commands.
+
 ```sh
 export EXACT3=/path/to/exact3
 (
@@ -101,6 +120,7 @@ export EXACT3=/path/to/exact3
 | `device/Mux.app` | Unsigned arm64 device build, `com.ramimaalouf.multiplexer.exact3`. A provisioning profile and signature are required to install on an iPhone. |
 | `mux3-simulator.zip` | Portable simulator kit with a launcher. |
 | `mux3-iphone-unsigned.zip` | The unsigned device app only. This is not an installable IPA. |
+| `exact3-ios.patch` | Optional local framework changes relative to `b2782ad0`. The app build does not create or apply this file. |
 | `simulator/`, `device/` | Per-platform static libraries and JSON plan and build reports. |
 
 The [build script](../scripts/build-mux3.sh) uses the repository's checksum-verified
@@ -124,6 +144,7 @@ lets the native views expose their controls directly and pass route messages to 
 ./scripts/test-mux3.sh
 bun scripts/exact3/smoke.ts
 bun scripts/exact3/smoke.ts --reminders
+bun scripts/exact3/smoke.ts --recovery
 ```
 
 The model tests run locally. The [iOS test](../scripts/exact3/smoke.ts) uses a
@@ -144,6 +165,14 @@ process on the second run. Back must return to the inbox in one step.
 A third tap switches from an encrypted conversation while the keyboard
 is visible. The draft must stay in its original conversation.
 
+The recovery test builds an [older Matrix device](../apps/mux3/tests/RecoverySeed.swift)
+using the same MatrixCore libraries as the simulator app. It creates a backup
+on the disposable server, sends an encrypted message, waits for the upload
+and signs out. A fresh Mux login must initially show a locked message.
+The test tries a blank key, a wrong key and the saved key. It then checks
+the original message and the system clipboard. The test passes credentials
+and the temporary key through pipes, with driver recording disabled.
+
 ## Verification on 2026-12-12
 
 | Area | Result |
@@ -152,7 +181,8 @@ is visible. The draft must stay in its original conversation.
 | Clipboard | Copied a multiline received message containing quotes, accented text and Arabic. Reopened offline, copied a sent message, checked the draft and reconnected. The test reads the simulator clipboard after each action. |
 | Photos | Sent a captioned photo through Synapse. Copied the caption as text and pasted the image into another app with the system Paste control. It decoded the 120 by 120 PNG. The model test covers metadata removal, size limits and unreadable data. |
 | Interruption and restoration | The clean simulator run switched away mid-drag, resumed the same process and moved the inbox on the first drag. It sent and received messages in a 52-message chat, stopped the server and the app, reopened the cached chat with its draft, then reconnected. A separate run also exercised a search sheet and reading older messages during an incoming event. |
-| Encryption | Two independent app installs exchanged and decrypted messages in a private Megolm room. The server had ciphertext events and neither test string in its timeline. Both app sessions were removed on sign-out. This does not test recovery of old keys from another device. |
+| Encryption | Two independent app installs exchanged and decrypted messages in a private Megolm room. The server had ciphertext events and neither test string in its timeline. Both app sessions were removed on sign-out. |
+| Key recovery | On a fresh install, the locked message had no copy or forward actions. Blank input kept Restore disabled. A wrong key showed a specific error. Submitting the saved key with Done unlocked the message. Copy returned the original text. The test used a disposable local backup. |
 | Chat actions | Verified a swipe reply, edit, reaction from the searchable 1,906-entry catalog, text forwarding, a bookmark jump and a link opening in the in-app browser. Searched older indexed messages and a chat's photos. Read receipts default off. With them enabled the peer saw Read after the latest messages were visible. |
 | Organization | Exercised labels, pin and mute, merging and unmerging chats, separate drafts and destinations, accepting an invitation, creating a space and adding a chat. Created an encrypted group, invited a test user, changed a local nickname and updated the shared group name and picture. |
 | Reminders and scheduling | A local reply reminder uses a generic notification and a session-specific hashed identifier. Tapping opened the right chat from suspension and after termination. The device schedules the next 60 reminders. Delayed messages are separate. A test server with delayed events enabled accepted cancellation and delivered a scheduled message while Mux was stopped. The disabled server hid scheduling. |

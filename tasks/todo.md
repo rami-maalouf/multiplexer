@@ -2,6 +2,7 @@
 
 ## Exact 3 iPhone experiment (2026-12-12)
 
+- [x] Restore an older encrypted message on a fresh iPhone simulator after the original device has signed out. Verify a long press cannot copy the locked status, reject blank and wrong keys, submit the saved key with Done, copy the original message and sign out. Check the error in both appearances and with the largest text setting.
 - [x] Check the shared Apple archive changes on `b2782ad0`. Drop the Swift target rewrite and the post-build edits for iOS version, status bar and device purposes. Verify both raw and packaged binaries and all seven plist settings for simulator and device. Recheck all 56 Contract files against the branch.
 - [x] Reproduce a reminder hidden by Settings on both paths. Wait for the updated inbox, open Settings and terminate or suspend Mux before tapping the banner. Verify the new message in the intended chat and return to the inbox in one step. Repeat from another chat with a draft and verify the draft stays there.
 - [x] Reproduce the blank “Return to inbox” screen after switching apps. Background a chat with a draft, terminate Mux and stop the server. Verify the saved chat reopens without a manual selection and keeps the draft through reconnect. Test the selected tab, a removed room, a wrong key and an unknown token.
@@ -15,7 +16,7 @@
 - [x] Exercise reply, edit, forward, reaction, search, read receipt, bookmark, label, request, merge, space, group name and picture, invitation, reminders and scheduled delivery. Test the reminder with the app suspended and after termination. An empty SpringBoard tap must leave the process stopped before the banner tap counts.
 - [x] Verify photo, video, animated GIF, document and voice transfers, zoomable pictures, web links, the media grid and denied or revoked contact access. Check light, dark, compact and large-text layouts. Run the model suite, 80 existing app tests and 41 script tests. Seven archive checks need separate release artifacts.
 - [x] Send only the [approved Exact 3 diary](../docs/exact-feedback/README.md#sent-to-the-exact-team). Leave the 22 other pending diaries local.
-- [ ] Before a release, verify a separately signed iPhone build, the affected phone’s foreground gestures, recovery keys, live bridges, physical capture, speech and the push extension. The experiment has no distributor signature or production APNs integration.
+- [ ] Before a release, verify a separately signed iPhone build, the affected phone’s foreground gestures, recovery on a designated live test account, live bridges, physical capture, speech and the push extension. The experiment has no distributor signature or production APNs integration.
 
 ## iPhone media viewer (2026-12-12)
 
