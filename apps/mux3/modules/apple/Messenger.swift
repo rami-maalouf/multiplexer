@@ -37,6 +37,7 @@ final class Messenger: ObservableObject {
 
     func start() {
         guard startup == nil else { return }
+        try? FileManager.default.removeItem(at: AttachmentDraft.staging)
         startup = Task { [weak self] in await self?.restore() }
     }
 
@@ -232,7 +233,8 @@ final class Messenger: ObservableObject {
             do { try await session.logout(account) }
             catch { notice = "Couldn’t sign out. Check your connection and retry."; return false }
         }
-        if let account { try? FileManager.default.removeItem(at: mediaFolder(account)) }
+        try? FileManager.default.removeItem(at: URL.cachesDirectory.appending(path: "mux3-media"))
+        try? FileManager.default.removeItem(at: AttachmentDraft.staging)
         stop()
         await cache?.erase()
         cache = nil

@@ -180,17 +180,19 @@ struct ThreadScreen: View {
                             .background(.primary.opacity(0.1), in: RoundedRectangle(cornerRadius: 10))
                         }.buttonStyle(.plain)
                     }
-                    if let media = item.attachment {
-                        Label(item.fileName.isEmpty ? media.rawValue : item.fileName, systemImage: "paperclip")
-                            .font(.subheadline.weight(.medium))
+                    if item.attachment != nil {
+                        MessageMedia(line: item, room: thread.room, account: model.account)
+                        if let progress = item.uploadProgress {
+                            ProgressView(value: progress).tint(item.own ? Color.white : accent.color).frame(maxWidth: 185)
+                        }
                     }
                     if !item.text.isEmpty { Text(item.text).fixedSize(horizontal: false, vertical: true) }
-                    if item.text.isEmpty && item.attachment == nil { Text("Message unavailable").italic() }
+                    if item.text.isEmpty && item.attachment == nil { Text(item.deleted == true ? "Message deleted" : "Message unavailable").italic() }
                 }
                 .foregroundStyle(item.own ? Color.white : .primary)
                 .padding(.horizontal, 14).padding(.vertical, 9)
                 .background(item.own ? accent.bubble : Color(uiColor: .secondarySystemFill), in: RoundedRectangle(cornerRadius: 20))
-                .contextMenu { if model.phase != .offline { menu(item) } }
+                .contextMenu { if model.phase != .offline && item.deleted != true { menu(item) } }
                 .accessibilityAction(named: "Reply") { quote(item) }
                 if !item.reactions.isEmpty {
                     HStack(spacing: 4) {
@@ -264,8 +266,11 @@ struct ThreadScreen: View {
                 }.padding(.horizontal, 4)
             }
             HStack(alignment: .bottom, spacing: 8) {
+                AttachmentPicker(thread: thread)
                 HStack(alignment: .bottom, spacing: 9) {
-                    NetworkMark(network: thread.chat.network, size: 22).padding(.vertical, 10)
+                    if !type.isAccessibilitySize {
+                        NetworkMark(network: thread.chat.network, size: 22).padding(.vertical, 10)
+                    }
                     TextField("Message", text: $thread.draft.text, axis: .vertical)
                         .focused($typing).lineLimit(1...6).padding(.vertical, 10)
                         .accessibilityLabel("Message")

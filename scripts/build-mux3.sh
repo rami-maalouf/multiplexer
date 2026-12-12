@@ -7,6 +7,7 @@ export EXACT_ROOT="$(cd "${EXACT3:?set EXACT3 to the Exact 3 checkout}" && pwd -
 bin="$EXACT_ROOT/target/debug"
 sdk="$root/apps/multiplexer/modules/apple"
 export MUX3_FFI="$sdk/MatrixSDKFFI.xcframework/ios-arm64-simulator"
+export MUX3_PHOTO_VIEW="$sdk/PhotoScrollView.swift"
 export MUX3_MODULE="$app/modules/apple/MuxModule.swift"
 export MUX3_LIB="$root/research/mux3/simulator"
 if [[ ! -f "$MUX3_FFI/libmatrix_sdk_ffi.a" ]]; then "$root/scripts/setup-matrix-sdk.sh"; fi

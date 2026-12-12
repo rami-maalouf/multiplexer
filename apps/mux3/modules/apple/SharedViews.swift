@@ -1,3 +1,4 @@
+import CryptoKit
 import SwiftUI
 import MatrixCore
 
@@ -93,8 +94,9 @@ struct Avatar: View {
     }
 }
 
-func mediaFolder(_ account: MatrixAccount) -> URL {
-    URL.cachesDirectory.appending(path: "mux3-media/\(ObjectIdentifier(account).hashValue)")
+func mediaFolder(_ account: MatrixAccount) throws -> URL {
+    let key = SHA256.hash(data: Data(try account.userId.utf8)).map { String(format: "%02x", $0) }.joined()
+    return URL.cachesDirectory.appending(path: "mux3-media/\(key)")
 }
 
 struct SearchField: View {
