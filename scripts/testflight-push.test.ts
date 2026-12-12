@@ -3,6 +3,7 @@ import { describe, expect, test } from "bun:test";
 import { existsSync, readdirSync, readFileSync, rmSync, mkdtempSync, mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { packagePreview, previewIOS } from './preview-ios.ts';
+import appManifest from '../apps/multiplexer/app.json';
 
 const root = resolve(import.meta.dir, "..");
 const bundle = "com.ramimaalouf.multiplexer";
@@ -185,8 +186,17 @@ test('custom preview refuses a missing or mismatched runtime gateway before sign
     const app = join(work, 'Products/Applications/Mux.app');
     const ext = join(app, 'PlugIns/MultiplexerNotifications.appex');
     mkdirSync(ext, { recursive: true });
-    const main = { CFBundleIdentifier: bundle, CFBundleVersion: '1', NSUserActivityTypes: ['INSendMessageIntent'] };
-    writeFileSync(join(ext, 'Info.plist'), JSON.stringify({ ...main, CFBundleIdentifier: `${bundle}.notifications`, MultiplexerAppGroup: `group.${bundle}`, MultiplexerKeychainGroup: `${team}.${bundle}`, MultiplexerSessionService: `${bundle}.session` }));
+    const service = join(app, 'Frameworks/ExactObserveService.framework');
+    mkdirSync(service, { recursive: true });
+    writeFileSync(join(service, 'ExactObserveService'), 'safeRoutePatterns');
+    writeFileSync(join(app, 'PrivacyInfo.xcprivacy'), readFileSync(join(root, 'apps/multiplexer/PrivacyInfo.xcprivacy')));
+    const main = {
+      CFBundleIdentifier: bundle, CFBundleVersion: '1', NSUserActivityTypes: ['INSendMessageIntent'],
+      ExactModuleConfig: appManifest.moduleConfig,
+      MultiplexerAppGroup: `group.${bundle}`, MultiplexerKeychainGroup: `${team}.${bundle}`,
+      MultiplexerSessionService: `${bundle}.session`,
+    };
+    writeFileSync(join(ext, 'Info.plist'), JSON.stringify({ ...main, CFBundleIdentifier: `${bundle}.notifications` }));
     for (const gateway of [undefined, 'https://wrong.example.org/_matrix/push/v1/notify']) {
       writeFileSync(join(app, 'Info.plist'), JSON.stringify({ ...main, MultiplexerPushGateway: gateway }));
       expect(() => packagePreview(work)).toThrow('runtime configuration');
