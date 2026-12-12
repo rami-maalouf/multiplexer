@@ -235,6 +235,7 @@ Later-lane evidence (2026-11-04): communities and Requests, finding 122; New Spa
 | 202 | The iOS planner selects a build for a standard package command that the runtime cannot execute. | About 5 min to isolate | P2 | [package commands](issues/20261212-ios-package-commands.md) |
 | 203 | The standalone Swift target stays on iOS 16 when the manifest requests iOS 17. | About 2 min | P2 | [deployment target](issues/20261212-ios-deployment-target.md) |
 | 204 | The standalone Apple bundle drops the native view’s device purpose strings. | About 2 min | P2 | [device purposes](issues/20261212-ios-device-purposes.md) |
+| 205 | Outdated test patches block the iOS development build before Swift compilation. | About 2 min | P2 | [development build](issues/20261212-outdated-test-patches-block-the-ios.md) |
 
 2026-12-12 added interrupted-drag evidence to 151 and a copied build directory reproduction to 30.
 
