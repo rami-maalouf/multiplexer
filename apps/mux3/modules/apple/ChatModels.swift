@@ -74,6 +74,7 @@ struct ChatLine: Identifiable, Equatable, Codable {
     var fileName = ""
     var deleted: Bool?
     var uploadProgress: Double?
+    var waveform: [Double]?
     var quoteValue: Quote { Quote(id: id, author: own ? "You" : sender, text: summary) }
     var summary: String { text.isEmpty ? (fileName.isEmpty ? attachment?.rawValue ?? "" : fileName) : text }
     enum Media: String, Codable { case photo = "Photo", file = "File", video = "Video", audio = "Audio" }

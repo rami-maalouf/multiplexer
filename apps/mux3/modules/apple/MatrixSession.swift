@@ -81,6 +81,6 @@ extension ChatLine {
                   reactions: item.reactions.map { Reaction(id: $0.key, count: $0.count, mine: $0.isMine) },
                   attachment: item.image != nil ? .photo : item.video != nil ? .video : item.audio != nil ? .audio : item.file != nil ? .file : nil,
                   fileName: item.file?.name ?? (item.audio?.isVoice == true ? "Voice message" : ""),
-                  deleted: item.isDeleted, uploadProgress: item.uploadProgress)
+                  deleted: item.isDeleted, uploadProgress: item.uploadProgress, waveform: item.audio?.waveform)
     }
 }

@@ -75,6 +75,12 @@ private struct MediaViewer: View {
             Group {
                 if let picture {
                     ZoomPhoto(image: picture, label: line.summary).background(.black)
+                } else if let player, line.attachment == .audio {
+                    VStack(spacing: 28) {
+                        Image(systemName: "waveform").font(.system(size: 54)).foregroundStyle(.tint).accessibilityHidden(true)
+                        Text(line.sender).font(.title2.bold())
+                        AudioControls(player: player, waveform: line.waveform ?? [])
+                    }.padding(26)
                 } else if let player {
                     VideoPlayer(player: player)
                 } else if let file, QLPreviewController.canPreview(file as NSURL) {

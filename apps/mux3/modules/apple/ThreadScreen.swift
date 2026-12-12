@@ -10,6 +10,7 @@ struct ThreadScreen: View {
     @FocusState private var typing: Bool
     @State private var deleting: ChatLine?
     @State private var info = false
+    @State private var voice = false
     @State private var searching = false
     @State private var query = ""
     @State private var atBottom = true
@@ -47,6 +48,7 @@ struct ThreadScreen: View {
             do { try await Task.sleep(for: .milliseconds(350)) } catch { return }
             if !thread.loading { thread.persist() }
         }
+        .sheet(isPresented: $voice) { VoiceNoteScreen(thread: thread) }
         .sheet(isPresented: $info) { ChatDetailsSheet(thread: thread, model: model) }
         .sheet(item: $forward) { line in
             NewChat(model: model) { chat in selected = line; pendingForward = chat; forward = nil }
@@ -274,13 +276,17 @@ struct ThreadScreen: View {
                     TextField("Message", text: $thread.draft.text, axis: .vertical)
                         .focused($typing).lineLimit(1...6).padding(.vertical, 10)
                         .accessibilityLabel("Message")
-                    Button {
-                        Task { await thread.send() }
-                    } label: {
-                        Image(systemName: thread.editing == nil ? "arrow.up.circle.fill" : "checkmark.circle.fill")
-                            .font(.system(size: 34, weight: .medium)).frame(width: 43, height: 43)
+                    if thread.editing == nil && !thread.draft.canSend {
+                        Button { typing = false; voice = true } label: {
+                            Image(systemName: "mic.fill").font(.system(size: 21)).frame(width: 44, height: 44)
+                        }.disabled(thread.sending || model.phase == .offline).accessibilityLabel("Voice message")
+                    } else {
+                        Button { Task { await thread.send() } } label: {
+                            Image(systemName: thread.editing == nil ? "arrow.up.circle.fill" : "checkmark.circle.fill")
+                                .font(.system(size: 34, weight: .medium)).frame(width: 44, height: 44)
+                        }
+                        .disabled(!thread.draft.canSend || thread.sending || model.phase == .offline).accessibilityLabel("Send")
                     }
-                    .disabled(!thread.draft.canSend || thread.sending || model.phase == .offline).accessibilityLabel("Send")
                 }
                 .padding(.leading, 12).padding(.trailing, 1)
                 .background(Color(uiColor: .secondarySystemFill), in: RoundedRectangle(cornerRadius: 23))
