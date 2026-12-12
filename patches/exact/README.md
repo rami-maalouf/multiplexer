@@ -10,9 +10,11 @@ behavior. It includes the existing focused framework tests.
 
 `mux-scroll-return.patch` follows the touched scroll view through a drag, including in presented sheets. It records the first stalled vertical drag on each scroller after a foreground return, even after the first eight ordinary samples, and checks active gestures again after dispatch. It leaves UIKit gesture state alone.
 
+`mux-home-indicator.patch` keeps an iPhone touch that begins in the bottom 22 points of the Home indicator safe area at the window. This prevents an outgoing Home gesture from starting row and scroll recognizers underneath it. The strip shrinks with the actual bottom inset and disappears on phones without that inset. Other touches, accessibility hit tests and iPad behavior are unchanged.
+
 Prepare a fresh source checkout with `bun scripts/setup-exact.ts <new-directory>`.
 The command checks the patched Git tree against
-`ad269996bf50d1229b674c7ab29093138470013f`, so it does not depend on the local
+`4f29c3ac1b7aa884726dbc62da261b0f1407bc44`, so it does not depend on the local
 integration commit being published upstream. It refuses an existing destination.
 The integration remains an uncommitted patch for inspection; the shared maintainer
 checkout is not modified. Run Exact's setup in the resulting directory afterward.

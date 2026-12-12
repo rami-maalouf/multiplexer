@@ -1,0 +1,84 @@
+diff --git a/host/apple/Sources/ExactKit/IOS/HomeIndicatorIOS.swift b/host/apple/Sources/ExactKit/IOS/HomeIndicatorIOS.swift
+new file mode 100644
+index 000000000..8e039ae2b
+--- /dev/null
++++ b/host/apple/Sources/ExactKit/IOS/HomeIndicatorIOS.swift
+@@ -0,0 +1,12 @@
++#if os(iOS)
++import UIKit
++
++// the home swipes in device traces start up to 21 points above the bottom.
++// cap the strip at half a standard 44-point target so controls that extend
++// into the rest of the safe area keep their full hit regions.
++func isHomeIndicatorContact(_ point: CGPoint, in bounds: CGRect, bottomInset: CGFloat,
++                            idiom: UIUserInterfaceIdiom, event: UIEvent.EventType?) -> Bool {
++    guard event == .touches, idiom == .phone, bottomInset > 0, bounds.contains(point) else { return false }
++    return bounds.maxY - point.y <= min(bottomInset, 22)
++}
++#endif
+diff --git a/host/apple/Sources/ExactKit/IOS/TouchIOS.swift b/host/apple/Sources/ExactKit/IOS/TouchIOS.swift
+index 03b077ee2..74a790a11 100644
+--- a/host/apple/Sources/ExactKit/IOS/TouchIOS.swift
++++ b/host/apple/Sources/ExactKit/IOS/TouchIOS.swift
+@@ -9,9 +9,22 @@
+ #if os(iOS) || os(tvOS)
+ import UIKit
+ 
+-/// The app's window: an ordinary `UIWindow` that, under the agent only,
+-/// logs the touches it dispatched.
++/// the app's window keeps home gestures outside the content touch chain.
+ public final class ExactWindow: UIWindow {
++    #if os(iOS)
++    // the home swipe starts over content drawn below the bottom controls.
++    // routing that first contact into a row also starts its native swipe and
++    // scroll recognizers. on some returns those stay failed after ios takes
++    // the touch. give only the indicator strip to the window from the outset.
++    public override func hitTest(_ point: CGPoint, with event: UIEvent?) -> UIView? {
++        if isHomeIndicatorContact(point, in: bounds, bottomInset: safeAreaInsets.bottom,
++                                  idiom: traitCollection.userInterfaceIdiom, event: event?.type) {
++            return self
++        }
++        return super.hitTest(point, with: event)
++    }
++    #endif
++
+     public override func sendEvent(_ event: UIEvent) {
+         // Read before UIKit delivers the event: which lifts lost the view their touch began on (`TouchLog.viewGone`),
+         // and when the window had the event, on the mach clock of `UITouch.timestamp`
+diff --git a/host/apple/tests/ExactKitTests/HomeIndicatorIOSTests.swift b/host/apple/tests/ExactKitTests/HomeIndicatorIOSTests.swift
+new file mode 100644
+index 000000000..24a3b8564
+--- /dev/null
++++ b/host/apple/tests/ExactKitTests/HomeIndicatorIOSTests.swift
+@@ -0,0 +1,31 @@
++#if os(iOS)
++import UIKit
++import XCTest
++@testable import ExactKit
++
++final class HomeIndicatorIOSTests: XCTestCase {
++    private let bounds = CGRect(x: 0, y: 0, width: 402, height: 874)
++
++    func testHomeStartsStayOutsideRowsWithoutTakingTheBottomControls() {
++        for y: CGFloat in [852, 853.7, 858, 862.7, 873] {
++            XCTAssertTrue(isHomeIndicatorContact(CGPoint(x: 217, y: y), in: bounds, bottomInset: 34,
++                                                 idiom: .phone, event: .touches))
++        }
++        for y: CGFloat in [510, 820, 839, 844, 851, 874] {
++            XCTAssertFalse(isHomeIndicatorContact(CGPoint(x: 217, y: y), in: bounds, bottomInset: 34,
++                                                  idiom: .phone, event: .touches))
++        }
++    }
++
++    func testInsetAndEventScope() {
++        let point = CGPoint(x: 210, y: 858)
++        XCTAssertFalse(isHomeIndicatorContact(point, in: bounds, bottomInset: 0, idiom: .phone, event: .touches))
++        XCTAssertFalse(isHomeIndicatorContact(point, in: bounds, bottomInset: 12, idiom: .phone, event: .touches))
++        XCTAssertFalse(isHomeIndicatorContact(point, in: bounds, bottomInset: 34, idiom: .pad, event: .touches))
++        XCTAssertFalse(isHomeIndicatorContact(point, in: bounds, bottomInset: 34, idiom: .phone, event: nil))
++        XCTAssertFalse(isHomeIndicatorContact(point, in: bounds, bottomInset: 34, idiom: .phone, event: .presses))
++        XCTAssertTrue(isHomeIndicatorContact(CGPoint(x: 40, y: 389), in: CGRect(x: 0, y: 0, width: 874, height: 402),
++                                             bottomInset: 21, idiom: .phone, event: .touches))
++    }
++}
++#endif
