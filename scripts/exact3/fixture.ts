@@ -37,15 +37,7 @@ export class Fixture {
       rc_message: { per_second: 50, burst_count: 100 },
     };
     await Bun.write(join(this.directory, 'test.yaml'), JSON.stringify(config));
-    this.server = Bun.spawn(['uv', 'run', '--no-project', '--python', '3.12', '--with', 'matrix-synapse==1.143.0',
-      '--with', 'prometheus-client==0.21.1', '-m', 'synapse.app.homeserver', '-c', 'test.yaml'], {
-      cwd: this.directory, stdout: 'ignore', stderr: Bun.file(join(this.directory, 'homeserver.log')),
-      detached: true,
-    });
-    await waitFor('Synapse startup', async () => {
-      if (this.server?.exitCode !== null) throw Error('local Synapse exited at startup');
-      return await fetch(this.base + '/_matrix/client/versions', { redirect: 'error' }).then(r => r.ok, () => false);
-    }, 120_000);
+    await this.start();
     const register = (username: string) => this.api('register', '', {
       username, password: this.password, auth: { type: 'm.login.dummy' },
     });
@@ -59,6 +51,18 @@ export class Fixture {
     this.room = 'rooms/' + encodeURIComponent(room.room_id);
     await this.api(this.room + '/join', this.owner, {});
     for (let i = 1; i <= 52; i++) await this.send('Island trip note ' + i);
+  }
+
+  async start() {
+    this.server = Bun.spawn(['uv', 'run', '--no-project', '--python', '3.12', '--with', 'matrix-synapse==1.143.0',
+      '--with', 'prometheus-client==0.21.1', '-m', 'synapse.app.homeserver', '-c', 'test.yaml'], {
+      cwd: this.directory, stdout: 'ignore', stderr: Bun.file(join(this.directory, 'homeserver.log')),
+      detached: true,
+    });
+    await waitFor('Synapse startup', async () => {
+      if (this.server?.exitCode !== null) throw Error('local Synapse exited at startup');
+      return await fetch(this.base + '/_matrix/client/versions', { redirect: 'error' }).then(r => r.ok, () => false);
+    }, 120_000);
   }
 
   login(user: 'test1' | 'test2') {

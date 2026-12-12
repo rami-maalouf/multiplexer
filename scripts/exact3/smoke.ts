@@ -149,11 +149,21 @@ async function exercise() {
   await type('Message', 'A draft to keep');
   await Bun.sleep(1100);
   sim('terminate', phone, bundle);
+  await fixture.stop();
   await open(bundle);
-  await openChat('Ferry plans');
+  await find('Retry', 'button', true);
+  await press('Ferry plans');
+  await find('Chat info, Ferry plans', 'button');
+  await find('Meet me by the lighthouse');
+  await waitFor('offline draft', async () => nodes().some(n => n.value === 'A draft to keep'));
+  if (nodes().some(n => n.kind === 'button' && n.label === 'Send' && n.enabled !== false))
+    throw Error('send was available in a cached conversation');
+  await fixture.start();
+  await press('Retry', 'button', true);
+  await find('Send', 'button', true);
   await waitFor('restored draft', async () => nodes().some(n => n.value === 'A draft to keep'));
   await press('Back', 'button', true);
-  console.log('Two-way delivery and draft restoration passed.');
+  console.log('Two-way delivery, cold offline history, draft restoration and reconnect passed.');
 
   await fixture.encryptedChat();
   await open(peer);
@@ -174,8 +184,13 @@ async function exercise() {
   await press('Send', 'button', true);
   await waitFor('encrypted answer', async () => {
     const stored = (await fixture.messages(true)).filter(e => e.type === 'm.room.encrypted');
-    return stored.length >= 2 && stored.every(e => e.content.algorithm === 'm.megolm.v1.aes-sha2' &&
-      !!e.content.ciphertext && !e.content.body);
+    if (stored.length < 2) return false;
+    if (stored.some(e => e.content.algorithm !== 'm.megolm.v1.aes-sha2' ||
+      !e.content.ciphertext || e.content.body)) throw Error('unexpected encrypted event');
+    const events = JSON.stringify(await fixture.messages(true));
+    if (events.includes('The lighthouse is in view') || events.includes('I see the ferry too'))
+      throw Error('plaintext in the private room');
+    return true;
   });
   await open(bundle);
   await find('I see the ferry too');
