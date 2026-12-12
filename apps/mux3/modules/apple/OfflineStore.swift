@@ -11,12 +11,22 @@ struct RecentChats: Codable, Equatable {
     private struct Route: Codable, Equatable {
         let token: String
         let room: String
+        // older caches kept a mapping even after back. only resume a known open chat.
+        let presented: Bool?
     }
     private var route: Route?
 
-    // ios can restore a route saved before termination. keep its opaque token inside this account.
+    var resumeToken: String? {
+        guard let route, route.presented == true, resolve(route.token) != nil else { return nil }
+        return route.token
+    }
+
     mutating func remember(token: String, room: String) {
-        route = inbox.contains { $0.rooms.contains(room) } ? Route(token: token, room: room) : nil
+        route = inbox.contains { $0.rooms.contains(room) } ? Route(token: token, room: room, presented: true) : nil
+    }
+
+    mutating func dismiss(_ token: String) {
+        if route?.token == token { route = nil }
     }
 
     func resolve(_ token: String) -> Chat? {

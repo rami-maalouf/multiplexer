@@ -15,6 +15,7 @@ final class ThreadRoute: ObservableObject {
 
     func resume(in model: Messenger) {
         guard thread == nil, let chat = model.resolve(token) else { return }
+        model.rememberRoute(token, chat: chat)
         thread = Conversation(model, chat)
     }
 

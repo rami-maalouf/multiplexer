@@ -55,6 +55,7 @@ final class Messenger: ObservableObject {
     var sampleMerges: [String: [Chat]] = [:]
     @Published var drafts: [String: ComposerDraft] = [:]
     private var routes: [String: Chat] = [:]
+    private var launchToken: String?
     private var startup: Task<Void, Never>?
     private var update: Task<Void, Never>?
     private var refreshAgain = false
@@ -106,6 +107,9 @@ final class Messenger: ObservableObject {
         let snapshot = await cache.read()
         guard self.cache === cache, !Task.isCancelled else { return }
         recent = snapshot
+        if phase == .restoring, detailOwner == nil, openedReminder == nil {
+            launchToken = snapshot.resumeToken
+        }
         drafts = snapshot.drafts
         chats = snapshot.inbox
         if !chats.isEmpty { phase = .offline }
@@ -310,14 +314,27 @@ final class Messenger: ObservableObject {
            let room = destination.rooms.first(where: space.members.contains) {
             destination = destination.opening(room)
         }
-        rememberRoute(token, chat: destination)
+        routes = [token: destination]
         target = event
+        return "/chat/" + token
+    }
+
+    // ios may not supply a saved scene. never push over a restored detail or a reminder.
+    func takeLaunchPath() -> String? {
+        defer { launchToken = nil }
+        guard let token = launchToken, token == recent.resumeToken,
+              detailOwner == nil, openedReminder == nil else { return nil }
         return "/chat/" + token
     }
 
     func rememberRoute(_ token: String, chat: Chat) {
         routes = [token: chat]
         remember { $0.remember(token: token, room: chat.room) }
+    }
+
+    func dismissRoute(_ token: String) {
+        routes[token] = nil
+        remember { $0.dismiss(token) }
     }
 
     func chat(for room: String) -> Chat? {
@@ -431,6 +448,7 @@ final class Messenger: ObservableObject {
         await cache?.erase()
         cache = nil
         recent = RecentChats()
+        launchToken = nil
         routes = [:]
         labels = []
         communities = []

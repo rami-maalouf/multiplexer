@@ -38,6 +38,10 @@ struct InboxScreen: View {
             }
         }
         .tint(accent.color)
+        .onChange(of: model.phase, initial: true) { _, phase in
+            guard phase == .offline || phase == .connected, let path = model.takeLaunchPath() else { return }
+            open(path)
+        }
         .onChange(of: model.detailOwner == nil ? model.reminderDestination?.id : nil, initial: true) { _, id in
             guard id != nil, let chat = model.reminderDestination else { return }
             model.openedReminder = nil

@@ -34,7 +34,10 @@ final class MuxScreen: ExactNativeInstance {
 
     init(_ name: String, model: Messenger, props: [String: String], events: ExactNativeEvents) {
         // the thread reserves an empty message for back. every nonempty string is literal copy text.
-        let back = { events.message("") }
+        let back = {
+            if name == "mux-thread", let token = props["room"] { model.dismissRoute(token) }
+            events.message("")
+        }
         detail = name == "mux-inbox" ? nil : model
         detail?.detailOwner = ObjectIdentifier(events)
         let root: AnyView

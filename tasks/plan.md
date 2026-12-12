@@ -10,7 +10,7 @@ Mux (formerly Multiplexer) combines many chat networks into one inbox on a serve
 
 **Reminder navigation on Exact 3 (2026-12-12).** Tapping a reply reminder while Settings was saved used to leave Settings on top. The Apple host now gives the tap priority on launch. The running app replaces its detail route. Both paths opened the requested conversation from a real simulator banner and returned to the inbox in one step.
 
-**Restoring a chat on Exact 3 (2026-12-12).** Switching to another app let iOS save a chat URL. After a restart Mux only had its random token. The encrypted cache now remembers the corresponding room in the same account. The simulator reopened the chat and its draft without a server, then reconnected in place.
+**Restoring a chat on Exact 3 (2026-12-12).** The encrypted account cache maps the opaque chat route to the room actually opened. If iOS has no saved scene, Mux can resume that room. Back removes the mapping. The simulator reopened a chat after foreground termination, copied a recovered message offline, then stayed in the inbox across a second launch after Back.
 
 **Photo copying on Exact 3 (2026-12-12).** A long press on a photo can copy the picture or its caption. A [second app](../apps/mux3/tests/PasteCheck.swift) on the test simulator decoded the pasted PNG. Text goes through the Exact package. The Swift view owns the image data until the package can accept bytes from this app.
 

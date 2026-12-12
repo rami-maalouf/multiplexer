@@ -170,8 +170,10 @@ using the same MatrixCore libraries as the simulator app. It creates a backup
 on the disposable server, sends an encrypted message, waits for the upload
 and signs out. A fresh Mux login must initially show a locked message.
 The test tries a blank key, a wrong key and the saved key. It then checks
-the original message and the system clipboard. The test passes credentials
-and the temporary key through pipes, with driver recording disabled.
+the original message and the system clipboard after a foreground termination
+with the server offline. It goes Back, relaunches again and checks the inbox
+before reconnecting. The test passes credentials and the temporary key
+through pipes, with driver recording disabled.
 
 ## Verification on 2026-12-12
 
@@ -193,8 +195,10 @@ and the temporary key through pipes, with driver recording disabled.
 The encrypted offline snapshot holds at most 300 chats, 16 recent histories
 of up to 60 messages, the associated drafts and one mapping from a random
 route token to a room. When iOS restores the previous screen, Mux resolves
-that token against the saved inbox before showing a conversation. A missing
-token or room returns to the inbox. Switching tabs in a merged chat updates
+that token against the saved inbox before showing a conversation. Without
+a saved scene, Mux resumes the chat marked open in that account. Back removes
+the mapping. Older caches require an explicit iOS route. A missing room
+returns to the inbox. Switching tabs in a merged chat updates
 the saved destination. The snapshot uses AES-GCM with a
 session-specific Keychain secret. The model suite checks wrong keys, tampering,
 out-of-order saves, eviction and sign-out. Cached chats stay read-only for

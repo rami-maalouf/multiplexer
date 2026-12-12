@@ -104,9 +104,9 @@ async function openChat(name: string) {
   await find('Chat info, ' + name, 'button');
 }
 
-async function restartOffline(name: string) {
-  // let ios save the scene with this conversation on top before killing the process.
-  run(args('open', 'com.apple.springboard'), 'open');
+async function restartOffline(name: string, from: 'background' | 'foreground') {
+  // a foreground termination gives ios no opportunity to save a scene.
+  if (from === 'background') run(args('open', 'com.apple.springboard'), 'open');
   sim('terminate', phone, bundle);
   await fixture.stop();
   await open(bundle);
@@ -357,7 +357,22 @@ async function recover() {
   await press('Back', 'button', true);
   await openChat('Earlier plans');
   await find(original, undefined, false, 60_000);
-  await copyMessage(original);
+  await restartOffline('Earlier plans', 'foreground');
+  await copyMessage(original, true);
+  await press('Back', 'button', true);
+  await find('Inbox menu', 'popupbutton');
+  sim('terminate', phone, bundle);
+  await open(bundle);
+  await find('Retry', 'button', true);
+  await find('Inbox menu', 'popupbutton');
+  await press('Earlier plans');
+  await find('Chat info, Earlier plans', 'button');
+  await find(original);
+  console.log('Recovered text was available offline. Back kept the inbox open across another launch.');
+  await fixture.start();
+  await press('Retry', 'button', true);
+  await find('Voice message', 'button', false, 90_000);
+  await find(original);
   await signOut();
   await waitFor('session revoked', async () => await fixture.sessionCount() === 2);
   console.log('The fresh install rejected the wrong key and restored the encrypted message. Copy and sign-out passed.');
@@ -399,7 +414,7 @@ async function exercise() {
   drive('type', 'A draft to keep');
   await waitFor('saved draft text', async () => nodes().some(n => n.value === 'A draft to keep'));
   await Bun.sleep(1100);
-  await restartOffline('Ferry plans');
+  await restartOffline('Ferry plans', 'background');
   await find('Meet me by the lighthouse');
   await waitFor('offline draft', async () => nodes().some(n => n.value === 'A draft to keep'));
   await copyMessage('See you at the pier', true);
