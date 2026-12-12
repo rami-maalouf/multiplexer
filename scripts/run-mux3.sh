@@ -43,8 +43,12 @@ fi
 "${sim[@]}" bootstatus "$udid" -b
 "${sim[@]}" install "$udid" "$bundle"
 "${sim[@]}" launch --terminate-running-process "$udid" "$identifier"
-if [[ "$headless" == false ]] && ! open -b com.apple.iphonesimulator --args -CurrentDeviceUDID "$udid" 2>/dev/null; then
-  echo "Simulator.app is unavailable. The headless simulator is running." >&2
+if [[ "$headless" == false ]]; then
+  # device hub uses a per-device url, including when its main window is already open.
+  if ! open -b com.apple.dt.Devices "devices://device/open?id=$udid" 2>/dev/null &&
+     ! open -b com.apple.iphonesimulator --args -CurrentDeviceUDID "$udid" 2>/dev/null; then
+    echo "Couldn’t open Device Hub or Simulator. The simulator is running headlessly." >&2
+  fi
 fi
 "${sim[@]}" spawn "$udid" launchctl list | grep -F "$identifier" >/dev/null
 echo "Mux 3 is running on $udid"
