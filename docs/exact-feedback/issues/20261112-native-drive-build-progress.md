@@ -41,3 +41,7 @@ On 2026-12-12 an iOS archive also stayed quiet for over a minute after Swift
 package completion. Active native compiler processes confirmed work continued.
 
 A second simulator build on December 12 also paused after the package completion message. The native compiler was still active, and the final timing attributed 113 seconds to the arms stage.
+
+## Release archive follow-up (2026-12-12)
+
+The optimized Rust build reported 95 seconds and the Swift package reported 116.58 seconds. Compiler processes continued running after both completion messages, with the archive still pending. Showing the active native compilation stage would distinguish progress from a stalled build.

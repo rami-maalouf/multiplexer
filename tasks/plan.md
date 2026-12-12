@@ -4,7 +4,9 @@ Mux (formerly Multiplexer) combines many chat networks into one inbox on a serve
 
 ## Status
 
-**Scroll return and Exact 3 (2026-12-12).** The local inbox uses passive glass around its controls. The [return tests](todo.md#scroll-return-and-exact-3-2026-12-12) isolate a window pan on Search and improve failure traces in the inbox and presented sheets. R03 still needs physical confirmation. The framework team received the [approved diary](../docs/exact-feedback/README.md#sent-to-the-exact-team). Build 13 remains published. The [Exact 3 import check](../docs/exact3.md) stages all Contract sources separately. Missing device capabilities and differences in the Apple host keep the shipped app on the pinned integration.
+**iPhone build 14 (2026-12-12).** The [shared AppDrop](https://appdrop.app/d/nb2nfrv68c) now serves revision 12 with recipient signing. It includes the scroll changes and diagnostic improvements on the pinned host. See [release checks](todo.md#iphone-build-14-2026-12-12).
+
+**Scroll return and Exact 3 (2026-12-12).** The local inbox uses passive glass around its controls. The [return tests](todo.md#scroll-return-and-exact-3-2026-12-12) isolate a window pan on Search and improve failure traces in the inbox and presented sheets. R03 still needs physical confirmation. The framework team received the [approved diary](../docs/exact-feedback/README.md#sent-to-the-exact-team). The [Exact 3 import check](../docs/exact3.md) stages all Contract sources separately. Missing device capabilities and differences in the Apple host keep the shipped app on the pinned integration.
 
 **iPhone build 13 (2026-12-12).** The signed-in phone reports build 13 and the main AppDrop serves revision 11 with recipient signing. The bare WhatsApp sent check renders at 80% in both the inbox and the conversation. The [verification record](todo.md#whatsapp-sent-checkmark-2026-12-12) includes the measured screenshots and Exact feedback receipt.
 
