@@ -178,6 +178,8 @@ struct AudioControls: View {
     @State private var duration = 0.0
     @State private var playing = false
     @State private var seeking = false
+    @AppStorage("voiceSpeed") private var speed = 1.0
+    private let speeds = [0.75, 1.0, 1.25, 1.5, 2.0]
     @State private var failed = false
 
     var body: some View {
@@ -209,6 +211,7 @@ struct AudioControls: View {
                         if playing { player.pause() }
                         else {
                             if duration > 0, position + 0.05 >= duration { player.seek(to: .zero) }
+                            player.defaultRate = Float(speed)
                             player.play()
                         }
                         playing.toggle()
@@ -219,6 +222,23 @@ struct AudioControls: View {
                     Spacer()
                     Text(time(duration))
                 }.monospacedDigit()
+                Menu {
+                    Picker("Playback speed", selection: $speed) {
+                        ForEach(speeds, id: \.self) { value in
+                            Text(value.formatted() + "×").tag(value)
+                        }
+                    }
+                } label: {
+                    Text(speed.formatted() + "×").font(.subheadline.weight(.semibold))
+                        .frame(minWidth: 60, minHeight: 44)
+                        .background(Color(uiColor: .secondarySystemFill), in: Capsule())
+                }
+                .accessibilityLabel("Playback speed")
+                .accessibilityValue(speed.formatted() + " times")
+                .onChange(of: speed) { _, rate in
+                    player.defaultRate = Float(rate)
+                    if playing { player.rate = Float(rate) }
+                }
             }
         }
         .onReceive(Timer.publish(every: 0.1, on: .main, in: .common).autoconnect()) { _ in

@@ -14,6 +14,9 @@ struct AttachmentDraft: Identifiable, Transferable, Sendable {
     static let staging = URL.temporaryDirectory.appending(path: "mux3-composer", directoryHint: .isDirectory)
 
     static var transferRepresentation: some TransferRepresentation {
+        FileRepresentation(importedContentType: .gif) { incoming in
+            try photo(from: incoming.file)
+        }
         FileRepresentation(importedContentType: .image) { incoming in
             try photo(from: incoming.file)
         }
@@ -21,7 +24,7 @@ struct AttachmentDraft: Identifiable, Transferable, Sendable {
 
     static func photo(from url: URL) throws -> Self {
         guard let source = CGImageSourceCreateWithURL(url as CFURL, nil) else { throw CocoaError(.fileReadCorruptFile) }
-        return try photo(source: source)
+        return try photo(source: source, original: url)
     }
 
     static func photo(data: Data) throws -> Self {
@@ -29,7 +32,7 @@ struct AttachmentDraft: Identifiable, Transferable, Sendable {
         return try photo(source: source)
     }
 
-    private static func photo(source: CGImageSource) throws -> Self {
+    private static func photo(source: CGImageSource, original: URL? = nil) throws -> Self {
         try staged { folder in
             // rotate into pixel space and leave the original camera and location metadata behind.
             func jpeg(_ name: String, side: Int) throws -> Attachment.Thumbnail {
@@ -45,8 +48,15 @@ struct AttachmentDraft: Identifiable, Transferable, Sendable {
                 return Attachment.Thumbnail(file: output, mimetype: "image/jpeg", size: try size(output),
                                             width: image.width, height: image.height)
             }
-            let picture = try jpeg("Photo.jpg", side: 4096)
             let small = try jpeg("Thumbnail.jpg", side: 640)
+            if let original, let canvas = GIFCanvas(source) {
+                let file = folder.appending(component: "Animation.gif")
+                try FileManager.default.copyItem(at: original, to: file)
+                let gif = Attachment(file: file, mimetype: "image/gif", size: try size(file),
+                                     kind: .photo(width: canvas.width, height: canvas.height), thumbnail: small)
+                return Self(attachment: gif, kind: .photo)
+            }
+            let picture = try jpeg("Photo.jpg", side: 4096)
             let attachment = Attachment(file: picture.file, mimetype: picture.mimetype, size: picture.size,
                                         kind: .photo(width: picture.width, height: picture.height), thumbnail: small)
             return Self(attachment: attachment, kind: .photo)

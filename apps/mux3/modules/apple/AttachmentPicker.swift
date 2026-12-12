@@ -85,14 +85,22 @@ struct AttachmentPreview: View {
     @State var caption: String
     let sent: () -> Void
     @State private var failed = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
         NavigationStack {
             ScrollView {
                 VStack(spacing: 18) {
+                    Text("To " + thread.chat.destination).font(.headline).multilineTextAlignment(.center)
                     if item.kind == .photo, let picture = UIImage(contentsOfFile: item.attachment.thumbnail?.file.path ?? "") {
                         Image(uiImage: picture).resizable().scaledToFit().frame(maxHeight: 390)
+                            .overlay {
+                                if !reduceMotion, item.attachment.mimetype == "image/gif",
+                                   let source = AnimatedPhoto.source(item.file) {
+                                    GIFSurface(file: source)
+                                }
+                            }
                             .clipShape(RoundedRectangle(cornerRadius: 18)).accessibilityLabel("Photo preview")
                     } else {
                         Image(systemName: "doc.fill").font(.system(size: 65)).foregroundStyle(.tint)
@@ -109,7 +117,7 @@ struct AttachmentPreview: View {
                     if failed { Text("Couldn’t send. Check your connection and try again.").foregroundStyle(.red) }
                 }.padding()
             }
-            .navigationTitle("Send to " + thread.chat.destination).navigationBarTitleDisplayMode(.inline)
+            .navigationTitle("Send attachment").navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() }.disabled(thread.sending) }
                 ToolbarItem(placement: .confirmationAction) {

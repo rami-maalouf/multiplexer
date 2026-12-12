@@ -10,6 +10,8 @@ struct MessageMedia: View {
     @State private var picture: UIImage?
     @State private var viewing = false
     @State private var visible = false
+    @State private var animation: URL?
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         Button { viewing = true } label: {
@@ -17,13 +19,16 @@ struct MessageMedia: View {
                 Group {
                     if let picture {
                         Image(uiImage: picture).resizable().scaledToFill()
+                            .overlay {
+                                if let animation, !reduceMotion && !viewing { GIFSurface(file: animation) }
+                            }
                     } else {
                         Image(systemName: "photo").font(.title).frame(maxWidth: .infinity, maxHeight: .infinity)
                             .background(.primary.opacity(0.12))
                     }
                 }
                 .frame(maxWidth: 224).frame(height: 164).clipShape(RoundedRectangle(cornerRadius: 12))
-                .accessibilityLabel("View photo")
+                .accessibilityLabel(animation == nil ? "View photo" : "View GIF")
             } else {
                 Label(line.fileName.isEmpty ? line.attachment?.rawValue ?? "File" : line.fileName, systemImage: symbol)
                     .font(.subheadline.weight(.semibold)).lineLimit(3).frame(minHeight: 32)
@@ -38,7 +43,7 @@ struct MessageMedia: View {
         } action: { visible = $0 }
         .task(id: "\(visible)-\(line.event)-\(account != nil)") {
             guard visible, line.attachment == .photo, picture == nil else {
-                if !visible { picture = nil }
+                if !visible { picture = nil; animation = nil }
                 return
             }
             var url = line.localFile
@@ -46,7 +51,10 @@ struct MessageMedia: View {
                 url = try? await account.imageFile(roomId: room, messageId: line.id, full: false, directory: mediaFolder(account))
             }
             guard !Task.isCancelled, let url else { return }
-            picture = await UIImage(contentsOfFile: url.path)?.byPreparingThumbnail(ofSize: CGSize(width: 680, height: 500))
+            let thumbnail = await UIImage(contentsOfFile: url.path)?.byPreparingThumbnail(ofSize: CGSize(width: 680, height: 500))
+            guard !Task.isCancelled else { return }
+            picture = thumbnail
+            animation = AnimatedPhoto.source(url)
         }
     }
 
@@ -68,19 +76,30 @@ private struct MediaViewer: View {
     @State private var player: AVPlayer?
     @State private var failed = false
     @State private var attempt = 0
+    @State private var hideControls = false
+    @State private var animation: URL?
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
         NavigationStack {
             Group {
                 if let picture {
-                    ZoomPhoto(image: picture, label: line.summary).background(.black)
+                    ZoomPhoto(image: picture, label: line.summary, animation: reduceMotion ? nil : animation) {
+                        withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.18)) { hideControls.toggle() }
+                    }.background(.black).ignoresSafeArea(edges: hideControls ? .all : [])
                 } else if let player, line.attachment == .audio {
-                    VStack(spacing: 28) {
-                        Image(systemName: "waveform").font(.system(size: 54)).foregroundStyle(.tint).accessibilityHidden(true)
-                        Text(line.sender).font(.title2.bold())
-                        AudioControls(player: player, waveform: line.waveform ?? [])
-                    }.padding(26)
+                    GeometryReader { frame in
+                        ScrollView {
+                            VStack(spacing: 24) {
+                                Image(systemName: "waveform").font(.system(size: 54)).foregroundStyle(.tint).accessibilityHidden(true)
+                                Text(line.sender).font(.title2.bold())
+                                AudioControls(player: player, waveform: line.waveform ?? [])
+                                if let file { TranscriptControls(file: file) }
+                            }
+                            .padding(26).frame(maxWidth: .infinity, minHeight: frame.size.height)
+                        }
+                    }
                 } else if let player {
                     VideoPlayer(player: player)
                 } else if let file, QLPreviewController.canPreview(file as NSURL) {
@@ -99,6 +118,7 @@ private struct MediaViewer: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .navigationTitle(line.fileName.isEmpty ? line.attachment?.rawValue ?? "Attachment" : line.fileName)
             .navigationBarTitleDisplayMode(.inline)
+            .toolbar(hideControls ? .hidden : .visible, for: .navigationBar)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Done") { dismiss() } }
                 if let file {
@@ -108,6 +128,7 @@ private struct MediaViewer: View {
                 }
             }
         }
+        .statusBarHidden(hideControls)
         .task(id: attempt) { await load() }
         .onDisappear { player?.pause() }
     }
@@ -123,6 +144,7 @@ private struct MediaViewer: View {
             try Task.checkCancellation()
             switch line.attachment {
             case .photo:
+                animation = AnimatedPhoto.source(url)
                 picture = UIImage(contentsOfFile: url.path)
             case .video, .audio:
                 let asset = AVURLAsset(url: url)
@@ -139,13 +161,23 @@ private struct MediaViewer: View {
 private struct ZoomPhoto: UIViewRepresentable {
     let image: UIImage
     let label: String
+    let animation: URL?
+    let toggle: () -> Void
+    func makeCoordinator() -> AnimatedPhoto.Playback { AnimatedPhoto.Playback() }
     func makeUIView(context: Context) -> PhotoScrollView {
         let scroll = PhotoScrollView(frame: .zero)
         scroll.accessibilityLabel = label
         scroll.show(image)
         return scroll
     }
-    func updateUIView(_ scroll: PhotoScrollView, context: Context) {}
+    func updateUIView(_ scroll: PhotoScrollView, context: Context) {
+        scroll.tapped = toggle
+        context.coordinator.show(animation, in: scroll.picture)
+    }
+    static func dismantleUIView(_ scroll: PhotoScrollView, coordinator: AnimatedPhoto.Playback) {
+        coordinator.show(nil, in: scroll.picture)
+        scroll.tapped = nil
+    }
 }
 
 private struct DocumentPreview: UIViewControllerRepresentable {

@@ -3,5 +3,5 @@ set -euo pipefail
 cd "$(dirname "$0")/../apps/mux3"
 work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
-xcrun swiftc -parse-as-library modules/apple/{ChatModels,OfflineStore,ServerFeatures}.swift tests/Models.swift -o "$work/check"
+xcrun swiftc -parse-as-library modules/apple/{ChatModels,GIFCanvas,OfflineStore,ServerFeatures}.swift tests/Models.swift -o "$work/check"
 "$work/check"

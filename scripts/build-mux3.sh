@@ -93,6 +93,7 @@ plutil -replace CFBundleDisplayName -string "Mux 3" Info.plist
 plutil -replace CFBundleIconFiles -json '["Mux120.png","Mux180.png"]' Info.plist
 plutil -replace MinimumOSVersion -string 17.0 Info.plist
 plutil -replace NSMicrophoneUsageDescription -string "Record voice messages for your chats." Info.plist
+plutil -replace NSSpeechRecognitionUsageDescription -string "Transcribe a voice message on this device when you choose to." Info.plist
 plutil -replace NSCameraUsageDescription -string "Take a photo for a conversation." Info.plist
 if [[ "$platform" == simulator ]]; then
   codesign --force --sign - --preserve-metadata=entitlements . >&2

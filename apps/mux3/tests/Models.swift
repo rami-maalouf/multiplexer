@@ -1,8 +1,27 @@
 import Foundation
+import ImageIO
+import UniformTypeIdentifiers
 
 @main
 enum ModelTests {
+    static func animation(frames: Int) -> CGImageSource {
+        let data = NSMutableData()
+        let output = CGImageDestinationCreateWithData(data, UTType.gif.identifier as CFString, frames, nil)!
+        let context = CGContext(data: nil, width: 32, height: 16, bitsPerComponent: 8, bytesPerRow: 128,
+                                space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
+        for frame in 0..<frames {
+            context.setFillColor(red: CGFloat(frame), green: 0.4, blue: 0.7, alpha: 1)
+            context.fill(CGRect(x: 0, y: 0, width: 32, height: 16))
+            CGImageDestinationAddImage(output, context.makeImage()!, nil)
+        }
+        precondition(CGImageDestinationFinalize(output))
+        return CGImageSourceCreateWithData(data, nil)!
+    }
+
     static func main() async throws {
+        precondition(GIFCanvas(animation(frames: 1)) == nil)
+        let canvas = GIFCanvas(animation(frames: 2))
+        precondition(canvas?.width == 32 && canvas?.height == 16 && canvas?.autoplay == true)
         let date = Date(timeIntervalSince1970: 1_800_000_000)
         for (json, supported) in [(#"{}"#, false), (#"{"unstable_features":{"org.matrix.msc4140":false}}"#, false),
                                   (#"{"unstable_features":{"org.matrix.msc4140":true}}"#, true)] {
@@ -61,6 +80,6 @@ enum ModelTests {
         await cache.erase()
         try await cache.save(inbox: sample.chats)
         precondition(!FileManager.default.fileExists(atPath: sealed.path))
-        print("passed inbox filters, draft validation, history limits, pruning, encrypted restore, tamper rejection and logout")
+        print("passed animated gif detection, inbox filters, draft validation, history limits, pruning, encrypted restore, tamper rejection and logout")
     }
 }
