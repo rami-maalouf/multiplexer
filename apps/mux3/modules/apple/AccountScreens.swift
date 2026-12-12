@@ -137,8 +137,12 @@ struct SettingsScreen: View {
                 Section {
                     let layout = type.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 12)) : AnyLayout(HStackLayout(spacing: 14))
                     layout {
-                        Image(uiImage: UIImage(named: "MuxMark.png") ?? UIImage()).resizable().frame(width: 56, height: 56)
-                            .clipShape(RoundedRectangle(cornerRadius: 14))
+                        if let profile, !profile.avatarUrl.isEmpty, let account = model.account {
+                            ProfilePhoto(account: account, name: profile.displayName, url: profile.avatarUrl, size: 56)
+                        } else {
+                            Image(uiImage: UIImage(named: "MuxMark.png") ?? UIImage()).resizable().frame(width: 56, height: 56)
+                                .clipShape(RoundedRectangle(cornerRadius: 14))
+                        }
                         VStack(alignment: .leading, spacing: 3) {
                             Text(model.isSample ? "Sample inbox" : profile?.displayName ?? "Matrix").font(.headline)
                             Text(model.isSample ? "Changes stay in this preview." : profile?.userId ?? "Signed in")

@@ -163,7 +163,7 @@ struct MediaViewer: View {
     }
 }
 
-private struct ZoomPhoto: UIViewRepresentable {
+struct ZoomPhoto: UIViewRepresentable {
     let image: UIImage
     let label: String
     let animation: URL?
@@ -177,6 +177,7 @@ private struct ZoomPhoto: UIViewRepresentable {
     }
     func updateUIView(_ scroll: PhotoScrollView, context: Context) {
         scroll.tapped = toggle
+        if animation == nil && scroll.picture.image !== image { scroll.show(image) }
         context.coordinator.show(animation, in: scroll.picture)
     }
     static func dismantleUIView(_ scroll: PhotoScrollView, coordinator: AnimatedPhoto.Playback) {

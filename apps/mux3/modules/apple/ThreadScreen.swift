@@ -378,7 +378,11 @@ struct ChatDetailsSheet: View {
         NavigationStack {
             List {
                 VStack(spacing: 12) {
-                    Avatar(chat: chat, size: 94, account: model.account)
+                    if let account = model.account, let picture = details?.pictureUrl, !picture.isEmpty {
+                        ProfilePhoto(account: account, name: chat.name, url: picture)
+                    } else {
+                        Avatar(chat: chat, size: 94, account: model.account)
+                    }
                     Text(chat.name).font(.title2.bold())
                     Text(chat.network.capitalized).foregroundStyle(.secondary)
                     if let topic = details?.topic, !topic.isEmpty { Text(topic) }
@@ -415,9 +419,26 @@ struct ChatDetailsSheet: View {
                 if !members.isEmpty {
                     Section("Members") {
                         ForEach(members, id: \.userId) { member in
-                            VStack(alignment: .leading) {
-                                Text(member.name)
-                                Text(member.userId).font(.footnote).foregroundStyle(.secondary)
+                            NavigationLink {
+                                VStack(spacing: 14) {
+                                    if let account = model.account, !member.pictureUrl.isEmpty {
+                                        ProfilePhoto(account: account, name: member.name, url: member.pictureUrl, size: 124)
+                                    }
+                                    Text(member.name).font(.title2.bold())
+                                    Text(member.userId).textSelection(.enabled).foregroundStyle(.secondary)
+                                    Button("Copy Matrix ID", systemImage: "doc.on.doc") {
+                                        UIPasteboard.general.string = member.userId
+                                    }.buttonStyle(.bordered)
+                                }
+                                .multilineTextAlignment(.center).padding()
+                                .navigationTitle(member.isOwn ? "Your profile" : "Member")
+                            } label: {
+                                VStack(alignment: .leading) {
+                                    Text(member.name)
+                                    if member.name != member.userId {
+                                        Text(member.userId).font(.footnote).foregroundStyle(.secondary)
+                                    }
+                                }
                             }
                         }
                     }
