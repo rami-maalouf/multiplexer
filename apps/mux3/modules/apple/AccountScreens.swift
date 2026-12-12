@@ -117,6 +117,7 @@ struct SettingsScreen: View {
     @AppStorage("accent") private var accent = Accent.blue
     @AppStorage("receipts") private var receipts = false
     @State private var confirm = false
+    @Environment(\.dynamicTypeSize) private var type
     @State private var profile: OwnProfile?
     @State private var security: RecoveryStatus?
     @State private var key = ""
@@ -134,7 +135,8 @@ struct SettingsScreen: View {
             }.padding(.horizontal).padding(.vertical, 6)
             List {
                 Section {
-                    HStack(spacing: 14) {
+                    let layout = type.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 12)) : AnyLayout(HStackLayout(spacing: 14))
+                    layout {
                         Image(uiImage: UIImage(named: "MuxMark.png") ?? UIImage()).resizable().frame(width: 56, height: 56)
                             .clipShape(RoundedRectangle(cornerRadius: 14))
                         VStack(alignment: .leading, spacing: 3) {
@@ -149,7 +151,7 @@ struct SettingsScreen: View {
                         ForEach(Accent.allCases, id: \.self) { value in
                             Button { accent = value } label: {
                                 Circle().fill(value.color).frame(width: 34, height: 34)
-                                    .overlay { if accent == value { Image(systemName: "checkmark").bold().foregroundStyle(.white) } }
+                                    .overlay { if accent == value { Image(systemName: "checkmark").font(.system(size: 16, weight: .bold)).foregroundStyle(.white) } }
                                     .frame(minHeight: 44)
                             }
                             .buttonStyle(.plain).accessibilityLabel(value.rawValue)

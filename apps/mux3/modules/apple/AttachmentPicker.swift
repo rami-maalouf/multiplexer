@@ -26,7 +26,7 @@ struct AttachmentPicker: View {
         } label: {
             Group {
                 if preparing { ProgressView() }
-                else { Image(systemName: "plus").font(.body.weight(.semibold)) }
+                else { Image(systemName: "plus").font(.system(size: 21, weight: .semibold)) }
             }.frame(width: 44, height: 44).background(Color(uiColor: .secondarySystemFill), in: Circle())
         }
         .foregroundStyle(.primary)

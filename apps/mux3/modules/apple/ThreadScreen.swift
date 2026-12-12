@@ -48,7 +48,7 @@ struct ThreadScreen: View {
                     .padding(.horizontal, 14).padding(.vertical, 6)
                     .accessibilityIdentifier("scheduled-confirmation")
             }
-            composer
+            composer.layoutPriority(1)
         }
         .tint(accent.color)
         .onAppear { thread.start() }
@@ -112,9 +112,9 @@ struct ThreadScreen: View {
             CircleAction(icon: "chevron.left", label: "Back") { typing = false; back() }
             Button { info = true } label: {
                 HStack(spacing: 10) {
-                    Avatar(chat: thread.chat, size: 40, account: model.account)
+                    if !type.isAccessibilitySize { Avatar(chat: thread.chat, size: 40, account: model.account) }
                     VStack(alignment: .leading, spacing: 2) {
-                        Text(model.chats.first { $0.id == thread.chat.id }?.name ?? thread.chat.name).font(.headline).lineLimit(1)
+                        Text(model.chats.first { $0.id == thread.chat.id }?.name ?? thread.chat.name).font(.headline).lineLimit(type.isAccessibilitySize && !typing ? 2 : 1).minimumScaleFactor(0.75)
                         if !type.isAccessibilitySize {
                             Text(thread.chat.network.capitalized).foregroundStyle(.secondary).font(.caption)
                         }
@@ -310,13 +310,17 @@ struct ThreadScreen: View {
                 HStack {
                     Image(systemName: thread.editing == nil ? "arrowshape.turn.up.left" : "pencil")
                     VStack(alignment: .leading) {
-                        Text(thread.editing == nil ? "Replying to " + (thread.draft.quote?.author ?? "") : "Editing message").bold()
-                        Text(thread.editing?.text ?? thread.draft.quote?.text ?? "").lineLimit(1)
+                        let author = thread.draft.quote?.author ?? ""
+                        let action = thread.editing == nil ? "Replying to " + author : "Editing message"
+                        Text(action).bold().lineLimit(1)
+                        if !type.isAccessibilitySize || !typing {
+                            Text(thread.editing?.text ?? thread.draft.quote?.text ?? "").lineLimit(1)
+                        }
                     }.font(.subheadline)
                     Spacer()
                     Button {
                         if thread.editing != nil { thread.cancelEdit() } else { thread.draft.quote = nil }
-                    } label: { Image(systemName: "xmark.circle.fill").frame(width: 44, height: 44) }.accessibilityLabel("Cancel")
+                    } label: { Image(systemName: "xmark.circle.fill").font(.system(size: 20)).frame(width: 44, height: 44) }.accessibilityLabel("Cancel")
                 }.padding(.horizontal, 4)
             }
             HStack(alignment: .bottom, spacing: 8) {
@@ -326,7 +330,9 @@ struct ThreadScreen: View {
                         NetworkMark(network: thread.chat.network, size: 22).padding(.vertical, 10)
                     }
                     TextField("Message", text: $thread.draft.text, axis: .vertical)
-                        .focused($typing).lineLimit(1...6).padding(.vertical, 10)
+                        .focused($typing).lineLimit(1...(type.isAccessibilitySize ? 2 : 6))
+                        .fixedSize(horizontal: false, vertical: true)
+                        .padding(.vertical, 10)
                         .accessibilityLabel("Message")
                     if thread.editing == nil && !thread.draft.canSend {
                         Button { typing = false; voice = true } label: {

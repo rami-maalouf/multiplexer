@@ -52,7 +52,7 @@ struct InboxScreen: View {
 
     private var inbox: some View {
         let visible = model.visible
-        let showPins = model.customList == nil && model.box == .inbox && model.filter == .all && !selecting
+        let showPins = !type.isAccessibilitySize && model.customList == nil && model.box == .inbox && model.filter == .all && !selecting
         let pinned = showPins ? visible.filter(\.pinned) : []
         let rows = showPins ? visible.filter { !$0.pinned } : visible
         return VStack(spacing: 0) {
@@ -70,7 +70,7 @@ struct InboxScreen: View {
             } else {
                 List {
                     if !pinned.isEmpty {
-                        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 10), count: type.isAccessibilitySize ? 2 : 3), spacing: 14) {
+                        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 10), count: 3), spacing: 14) {
                             ForEach(pinned) { chat in
                                 Button { open(model.path(for: chat)) } label: {
                                     VStack(spacing: 7) {
@@ -139,11 +139,11 @@ struct InboxScreen: View {
     private var header: some View {
         HStack(spacing: 10) {
             if selecting {
-                Button("Done") { selecting = false; selection = [] }
+                Button("Done") { selecting = false; selection = [] }.lineLimit(1).minimumScaleFactor(0.6)
                 Spacer()
-                Text("\(selection.count) selected").font(.headline)
+                Text(type.isAccessibilitySize ? "\(selection.count)" : "\(selection.count) selected").font(.headline).lineLimit(1)
                 Spacer()
-                Button("Merge") { sheet = .merge }
+                Button("Merge") { sheet = .merge }.lineLimit(1).minimumScaleFactor(0.6)
                     .disabled(selection.count < 2 || chosen.contains { $0.destinations != nil })
             } else {
                 Menu {
@@ -161,7 +161,7 @@ struct InboxScreen: View {
                         Text(model.listTitle)
                             .font(.largeTitle.bold()).lineLimit(1).minimumScaleFactor(0.62)
                         Image(systemName: "chevron.down.circle.fill")
-                            .symbolRenderingMode(.hierarchical).font(.title3).foregroundStyle(.secondary)
+                            .symbolRenderingMode(.hierarchical).font(.system(size: 21)).foregroundStyle(.secondary)
                     }.foregroundStyle(.primary)
                 }
                 .tint(.primary)
@@ -185,19 +185,22 @@ struct InboxScreen: View {
                 }
             } label: {
                 Image(systemName: model.filter == .all ? "line.3.horizontal.decrease" : "line.3.horizontal.decrease.circle.fill")
+                    .font(.system(size: 21, weight: .semibold))
                     .foregroundStyle(model.filter == .all ? Color.primary : accent.color)
                     .frame(width: 48, height: 48).background(.thinMaterial, in: Circle())
             }.accessibilityLabel("Filter")
             Spacer(minLength: 0)
             Button { sheet = .filters } label: {
                 HStack(spacing: 8) {
-                    Image(systemName: model.box == .archive ? "archivebox.fill" : "tray.fill")
-                    Text(model.filter == .all ? model.listTitle : model.filter.rawValue)
-                        .lineLimit(1).minimumScaleFactor(0.75)
+                    Image(systemName: model.box == .archive ? "archivebox.fill" : "tray.fill").font(.system(size: 20))
+                    if !type.isAccessibilitySize {
+                        Text(model.filter == .all ? model.listTitle : model.filter.rawValue)
+                            .lineLimit(1).minimumScaleFactor(0.75)
+                    }
                 }
-                .font(.headline).frame(minWidth: 110, minHeight: 48)
+                .font(.headline).frame(minWidth: type.isAccessibilitySize ? 42 : 110, minHeight: 48)
                 .padding(.horizontal, 16).background(.thinMaterial, in: Capsule())
-            }.buttonStyle(.plain).accessibilityLabel("Choose inbox")
+            }.buttonStyle(.plain).accessibilityLabel("Choose inbox").accessibilityValue(model.listTitle)
             Spacer(minLength: 0)
             CircleAction(icon: "magnifyingglass", label: "Search chats") { sheet = .search }
         }
@@ -210,13 +213,14 @@ struct InboxScreen: View {
         HStack {
             Button("Labels", systemImage: "tag") { sheet = .labels }.labelStyle(.iconOnly)
             Spacer()
-            Button("Mark read") { apply(.read) }
+            Button("Mark read", systemImage: "envelope.open") { apply(.read) }
             Spacer()
-            Button("Mute") { apply(.mute) }
+            Button("Mute", systemImage: "bell.slash") { apply(.mute) }
             Spacer()
-            Button(model.box == .archive ? "Unarchive" : "Archive") { apply(model.box == .archive ? .unarchive : .archive) }
+            Button(model.box == .archive ? "Unarchive" : "Archive", systemImage: "archivebox") { apply(model.box == .archive ? .unarchive : .archive) }
         }
-        .disabled(selection.isEmpty || batch).padding()
+        .labelStyle(.iconOnly).font(.system(size: 22))
+        .disabled(selection.isEmpty || batch).padding(.horizontal, 25).frame(minHeight: 54)
     }
 
     private func apply(_ action: MatrixAccount.ChatChange) {
@@ -254,25 +258,36 @@ struct InboxScreen: View {
                 if selecting {
                     Image(systemName: selection.contains(chat.id) ? "checkmark.circle.fill" : "circle").foregroundStyle(accent.color)
                 }
-                Avatar(chat: chat, account: model.account)
+                if !type.isAccessibilitySize { Avatar(chat: chat, account: model.account) }
                 VStack(alignment: .leading, spacing: 4) {
-                    HStack(spacing: 5) {
-                        Text(chat.name).font(.headline).lineLimit(1)
-                        if chat.destinations != nil {
-                            Image(systemName: "square.stack.fill").font(.caption2).foregroundStyle(.secondary)
-                                .accessibilityLabel("Merged chats")
+                    if type.isAccessibilitySize {
+                        HStack {
+                            NetworkMark(network: chat.network, size: 25)
+                            if chat.pinned { Image(systemName: "pin.fill").font(.system(size: 19)).accessibilityLabel("Pinned") }
+                            if chat.muted { Image(systemName: "bell.slash.fill").font(.system(size: 18)) }
+                            Spacer()
+                            UnreadBadge(chat: chat, accent: accent)
                         }
-                        if let date = chat.reminder {
-                            Image(systemName: "clock.fill").font(.caption).foregroundStyle(date <= .now ? Color.orange : .secondary)
-                                .accessibilityLabel("Reminder " + date.formatted())
+                        Text(chat.name).font(.headline).fixedSize(horizontal: false, vertical: true)
+                    } else {
+                        HStack(spacing: 5) {
+                            Text(chat.name).font(.headline).lineLimit(1)
+                            if chat.destinations != nil {
+                                Image(systemName: "square.stack.fill").font(.caption2).foregroundStyle(.secondary)
+                                    .accessibilityLabel("Merged chats")
+                            }
+                            if let date = chat.reminder {
+                                Image(systemName: "clock.fill").font(.caption).foregroundStyle(date <= .now ? Color.orange : .secondary)
+                                    .accessibilityLabel("Reminder " + date.formatted())
+                            }
+                            if chat.muted { Image(systemName: "bell.slash.fill").font(.caption2).foregroundStyle(.secondary) }
+                            Spacer(minLength: 0)
+                            if chat.date.timeIntervalSince1970 > 0 {
+                                Text(chat.date, format: Calendar.current.isDateInToday(chat.date) ? .dateTime.hour().minute() : .dateTime.month(.abbreviated).day())
+                                    .font(.caption).foregroundStyle(.secondary)
+                            }
+                            Image(systemName: "chevron.right").font(.caption2.weight(.bold)).foregroundStyle(.tertiary)
                         }
-                        if chat.muted { Image(systemName: "bell.slash.fill").font(.caption2).foregroundStyle(.secondary) }
-                        Spacer(minLength: 0)
-                        if !type.isAccessibilitySize, chat.date.timeIntervalSince1970 > 0 {
-                            Text(chat.date, format: Calendar.current.isDateInToday(chat.date) ? .dateTime.hour().minute() : .dateTime.month(.abbreviated).day())
-                                .font(.caption).foregroundStyle(.secondary)
-                        }
-                        Image(systemName: "chevron.right").font(.caption2.weight(.bold)).foregroundStyle(.tertiary)
                     }
                     if model.customList == .reminders, let reminder = chat.reminder {
                         Text(reminder.formatted()).font(.caption).foregroundStyle(reminder <= .now ? Color.orange : .secondary)
@@ -284,7 +299,7 @@ struct InboxScreen: View {
                             Text((chat.own ? "You: " : "") + chat.preview).lineLimit(2)
                         }
                         Spacer(minLength: 0)
-                        UnreadBadge(chat: chat, accent: accent)
+                        if !type.isAccessibilitySize { UnreadBadge(chat: chat, accent: accent) }
                     }
                     .foregroundStyle(.secondary).font(.subheadline)
                 }
@@ -293,7 +308,7 @@ struct InboxScreen: View {
         }
         .buttonStyle(.plain)
         .listRowInsets(EdgeInsets(top: 7, leading: 18, bottom: 7, trailing: 16))
-        .alignmentGuide(.listRowSeparatorLeading) { _ in 67 }
+        .alignmentGuide(.listRowSeparatorLeading) { _ in type.isAccessibilitySize ? 0 : 67 }
         .contextMenu { if model.phase != .offline { actions(chat) } }
         .swipeActions(edge: .leading) { if model.phase != .offline { mark(chat) } }
         .swipeActions(edge: .trailing) { if model.phase != .offline { archive(chat); mute(chat) } }

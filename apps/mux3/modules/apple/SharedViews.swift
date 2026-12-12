@@ -33,7 +33,7 @@ struct CircleAction: View {
     var action: () -> Void
     var body: some View {
         Button(action: action) {
-            Image(systemName: icon).font(.body.weight(.semibold))
+            Image(systemName: icon).font(.system(size: 21, weight: .semibold))
                 .frame(width: 44, height: 44)
                 .background(.thinMaterial, in: Circle())
         }
@@ -105,15 +105,15 @@ struct SearchField: View {
     @FocusState var focused: Bool
     var body: some View {
         HStack(spacing: 8) {
-            Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
+            Image(systemName: "magnifyingglass").font(.system(size: 18)).foregroundStyle(.secondary)
             TextField(placeholder, text: $text).focused($focused)
                 .autocorrectionDisabled().submitLabel(.search)
             if !text.isEmpty {
-                Button { text = "" } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(.secondary) }
+                Button { text = "" } label: { Image(systemName: "xmark.circle.fill").font(.system(size: 19)).foregroundStyle(.secondary) }
                     .accessibilityLabel("Clear search")
             }
         }
-        .padding(.horizontal, 12).frame(minHeight: 43)
+        .padding(.horizontal, 12).padding(.vertical, 6).frame(minHeight: 44)
         .background(Color(uiColor: .secondarySystemFill), in: Capsule())
         .onAppear { focused = true }
     }
