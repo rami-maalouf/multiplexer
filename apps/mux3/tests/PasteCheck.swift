@@ -31,7 +31,19 @@ final class PhotoReceiver: UIViewController {
         pasteConfiguration = UIPasteConfiguration(acceptableTypeIdentifiers: [UTType.png.identifier, UTType.image.identifier])
         let paste = UIPasteControl(configuration: UIPasteControl.Configuration())
         paste.target = self
-        let stack = UIStackView(arrangedSubviews: [preview, label, paste])
+        let document = UIButton(type: .system, primaryAction: UIAction(title: "Copy document") { _ in
+            let pdf = UIGraphicsPDFRenderer(bounds: CGRect(x: 0, y: 0, width: 210, height: 150)).pdfData { context in
+                context.beginPage()
+                ("Return ferry" as NSString).draw(at: CGPoint(x: 12, y: 12), withAttributes: nil)
+            }
+            let provider = NSItemProvider(item: pdf as NSData, typeIdentifier: UTType.pdf.identifier)
+            provider.suggestedName = "Ticket.pdf"
+            UIPasteboard.general.setItemProviders([provider], localOnly: true, expirationDate: nil)
+        })
+        let link = UIButton(type: .system, primaryAction: UIAction(title: "Copy link") { _ in
+            UIPasteboard.general.url = URL(string: "https://example.org/ferry")
+        })
+        let stack = UIStackView(arrangedSubviews: [preview, label, paste, document, link])
         stack.axis = .vertical
         stack.alignment = .center
         stack.spacing = 16

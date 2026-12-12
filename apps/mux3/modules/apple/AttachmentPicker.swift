@@ -5,6 +5,7 @@ import SwiftUI
 
 struct AttachmentPicker: View {
     @ObservedObject var thread: Conversation
+    @Binding var pasted: [NSItemProvider]
     @State private var picking = false
     @State private var scheduling = false
     @State private var browsing = false
@@ -34,6 +35,17 @@ struct AttachmentPicker: View {
         .foregroundStyle(.primary)
         .accessibilityLabel("Attach")
         .disabled(preparing || thread.sending || thread.editing != nil || thread.messenger.phase == .offline)
+        .onChange(of: pasted) { _, providers in
+            guard let provider = providers.first else { return }
+            pasted = []
+            guard providers.count == 1 else {
+                thread.notice = "Paste one attachment at a time."
+                return
+            }
+            guard !preparing, !reviewing, !thread.sending, thread.editing == nil,
+                  thread.messenger.phase != .offline else { return }
+            review { try await AttachmentDraft.pasted(provider) }
+        }
         .photosPicker(isPresented: $picking, selection: $selection, matching: .any(of: [.images, .videos]), preferredItemEncoding: .current)
         .onChange(of: selection) { _, item in
             guard let item else { return }
@@ -85,17 +97,22 @@ struct AttachmentPicker: View {
     }
 
     private func prepare(_ make: @escaping @Sendable () async throws -> AttachmentDraft?) {
+        review { try await Task.detached(priority: .userInitiated, operation: make).value }
+    }
+
+    private func review(_ make: @escaping @MainActor () async throws -> AttachmentDraft?) {
         preparing = true
         Task {
             defer { preparing = false }
             do {
-                let result = try await Task.detached(priority: .userInitiated, operation: make).value
+                let result = try await make()
                 guard let result else { throw CocoaError(.fileReadCorruptFile) }
-                guard thread.messenger.active === thread else { result.remove(); return }
+                guard thread.messenger.active === thread, !thread.sending, thread.editing == nil,
+                      thread.messenger.phase != .offline else { result.remove(); return }
                 preview = result
                 reviewing = true
             } catch {
-                thread.notice = "Couldn’t open the attachment. Try another file."
+                thread.notice = "Couldn’t open this attachment. Try selecting it in Files."
             }
         }
     }

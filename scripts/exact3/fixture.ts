@@ -89,7 +89,22 @@ export class Fixture {
 
   async messages(encrypted = false) {
     const events = await this.api((encrypted ? this.encryptedRoom : this.room) + '/messages?dir=b&limit=20', this.peer);
-    return events.chunk as { type: string, content: { body?: string, ciphertext?: string, algorithm?: string } }[];
+    return events.chunk as {
+      type: string,
+      content: { body?: string, ciphertext?: string, algorithm?: string, msgtype?: string,
+        filename?: string, url?: string, info?: { mimetype?: string, size?: number } }
+    }[];
+  }
+
+  async attachment(uri: string) {
+    const media = new URL(uri);
+    if (media.protocol !== 'mxc:' || media.host !== new URL(this.base).host || !/^\/[\w-]+$/.test(media.pathname))
+      throw Error('expected an upload on the disposable homeserver');
+    const download = await fetch(this.base + '/_matrix/client/v1/media/download/' + media.host + media.pathname, {
+      headers: { Authorization: 'Bearer ' + this.peer }, redirect: 'error', signal: AbortSignal.timeout(10_000),
+    });
+    if (!download.ok) throw Error('loopback media download failed with HTTP ' + download.status);
+    return new Uint8Array(await download.arrayBuffer());
   }
 
   // reschedule an existing reminder from another session so the test needn't wait an hour.

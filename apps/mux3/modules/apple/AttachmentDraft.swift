@@ -66,7 +66,24 @@ struct AttachmentDraft: Identifiable, Transferable, Sendable {
         }
     }
 
-    static func document(_ url: URL) throws -> Self {
+    @MainActor static func pasted(_ provider: NSItemProvider) async throws -> Self {
+        guard case let .attachment(type) = ComposerPaste(provider.registeredContentTypes) else {
+            throw CocoaError(.fileReadUnsupportedScheme)
+        }
+        let name = ComposerPaste.fileName(provider.suggestedName, type: type)
+        return try await withCheckedThrowingContinuation { continuation in
+            // copy only the representation lent by ios. never open a path from the clipboard.
+            provider.loadFileRepresentation(forTypeIdentifier: type.identifier) { url, error in
+                continuation.resume(with: Result {
+                    guard let url else { throw error ?? CocoaError(.fileReadCorruptFile) }
+                    if type.conforms(to: .image) { return try photo(from: url) }
+                    return try document(url, name: name, type: type)
+                })
+            }
+        }
+    }
+
+    static func document(_ url: URL, name: String? = nil, type: UTType? = nil) throws -> Self {
         let access = url.startAccessingSecurityScopedResource()
         defer { if access { url.stopAccessingSecurityScopedResource() } }
         let values = try url.resourceValues(forKeys: [.isRegularFileKey, .isSymbolicLinkKey, .contentTypeKey])
@@ -74,8 +91,9 @@ struct AttachmentDraft: Identifiable, Transferable, Sendable {
         return try staged { folder in
             let file = folder.appending(component: url.lastPathComponent)
             try FileManager.default.copyItem(at: url, to: file)
-            let mime = values.contentType?.preferredMIMEType ?? "application/octet-stream"
-            return Self(attachment: Attachment(file: file, mimetype: mime, size: try size(file), kind: .file), kind: .file)
+            let mime = (type ?? values.contentType)?.preferredMIMEType ?? "application/octet-stream"
+            return Self(attachment: Attachment(file: file, name: name, mimetype: mime,
+                                               size: try size(file), kind: .file), kind: .file)
         }
     }
 

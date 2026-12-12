@@ -24,6 +24,12 @@ an account. Open Maya Chen, swipe a message right to reply, hold a bubble to
 react or copy text, or tap the name for chat info. Tap the inbox title to find Settings and
 leave the preview. Sample messages disappear on relaunch.
 
+To attach a copied photo or file, hold **Message** and choose **Paste**.
+Review the recipient, preview and caption before sending. Cancel keeps your
+original draft. Paste one attachment at a time. Text and web links go into
+the message. If the source shares only a file path, tap **+** and use
+**Choose file** to select it in Files.
+
 Use **Sign in with Matrix** for a designated test account. The homeserver and
 password go to the Matrix login flow. Use HTTPS outside the loopback test.
 Every fresh install can create another Matrix device. Sign out in Settings when done.
@@ -78,6 +84,13 @@ appears when the message has text. The [iOS code](../apps/mux3/modules/apple/Cli
 loads the full image, applies its orientation and strips metadata. The copy
 fits within 2,048 pixels per side and 2,000,000 bytes. Contract accepts
 strings here, so the image bytes stay in Swift. Backgrounding cancels a pending copy.
+
+The [composer](../apps/mux3/modules/apple/ComposerField.swift) checks the
+advertised formats for the system edit menu. Only a paste supplies the
+item provider. The [attachment code](../apps/mux3/modules/apple/AttachmentDraft.swift)
+copies its temporary file into the same review flow as the picker. It
+never follows a pasted file path. Editing a message or reading an offline
+chat leaves attachment paste unavailable.
 
 The original 56 Contract files have a [separate migration check](#direct-import-of-the-shipping-app).
 That path still fails with 14 diagnostics on the upstream revision. These screens
@@ -176,6 +189,7 @@ bun scripts/exact3/smoke.ts
 bun scripts/exact3/smoke.ts --reminders
 bun scripts/exact3/smoke.ts --recovery
 bun scripts/exact3/smoke.ts --permissions
+bun scripts/exact3/smoke.ts --paste
 ```
 
 The model tests run locally. The [iOS test](../scripts/exact3/smoke.ts) uses a
@@ -211,6 +225,11 @@ simulator and declines the system notification prompt. Each **Open Settings**
 action must launch the system app. It then returns to the same Mux process,
 checks the saved reminder and signs out.
 
+The paste test copies a received photo, pastes it into a draft, cancels,
+checks the draft and server, and sends it on the second try. Another
+app supplies a PDF and a web link. The peer downloads both uploads,
+checks their byte counts and file signatures, and receives the link as text.
+
 ## Verification on 2026-12-12
 
 | Area | Result |
@@ -218,6 +237,7 @@ checks the saved reminder and signs out.
 | Apple builds | The original Exact output and the packaged app both declare iOS 17.0 in the executable and plist on simulator and device. Both include the declared camera, microphone, contacts and speech purposes, a visible status bar and iPhone and iPad families. Only the simulator bundle is signed. |
 | Clipboard | Copied a multiline received message containing quotes, accented text and Arabic. Reopened offline, copied a sent message, checked the draft and reconnected. The test reads the simulator clipboard after each action. |
 | Photos | Sent a captioned photo through Synapse. Copied the caption as text and pasted the image into another app with the system Paste control. It decoded the 120 by 120 PNG. The model test covers metadata removal, size limits and unreadable data. |
+| Composer paste | A received photo and a PDF from another app both opened the review screen. A web link went into the field. The recipient downloaded the captioned JPEG and the PDF. With a PDF on the clipboard, the edit menu hid Paste while editing an existing message. |
 | Interruption and restoration | The clean simulator run switched away mid-drag, resumed the same process and moved the inbox on the first drag. It sent and received messages in a 52-message chat, stopped the server and the app, reopened the cached chat with its draft, then reconnected. A separate run also exercised a search sheet and reading older messages during an incoming event. |
 | Encryption | Two independent app installs exchanged and decrypted messages in a private Megolm room. The server had ciphertext events and neither test string in its timeline. Both app sessions were removed on sign-out. |
 | Key recovery | On a fresh install, the locked message had no copy or forward actions. Blank input kept Restore disabled. A wrong key showed a specific error. Submitting the saved key with Done unlocked the message. Copy returned the original text. The test used a disposable local backup. |
@@ -227,7 +247,7 @@ checks the saved reminder and signs out.
 | Reminders and scheduling | A local reply reminder uses a generic notification and a session-specific hashed identifier. Tapping opened the right chat from suspension and after termination. The device schedules the next 60 reminders. Delayed messages are separate. A test server with delayed events enabled accepted cancellation and delivered a scheduled message while Mux was stopped. The disabled server hid scheduling. |
 | Media | Sent a still photo, file, animated GIF, video and synthetic voice clip. The GIF matched its input byte for byte. Opened the gallery, played video, zoomed profile pictures and exercised audio speed controls. The photo library picker accepts videos. GIF search from an external service is outside this build. |
 | Local state and accessibility | Tested light and dark, a compact phone, the largest text setting and the keyboard. The optional Contacts setting handled denial, authorization and revocation on a disposable simulator. Model tests check that original names replace address-book names in saved rows and merged tabs. |
-| Existing app | All 80 app tests and 41 repository script tests passed using the pinned Apple notification source and a dedicated simulator. Seven release checks need the shipping archives or distribution exports. |
+| Existing app | All 80 app tests and 41 repository script tests passed using the pinned Apple notification source and a dedicated simulator. Six more release checks passed with the existing build 16 archive. The App Store distribution check requires a signed export and does not apply to the recipient-signed preview. |
 
 The encrypted offline snapshot holds at most 300 chats, 16 recent histories
 of up to 60 messages, the associated drafts and one mapping from a random

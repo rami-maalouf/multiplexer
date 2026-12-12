@@ -4,6 +4,8 @@ Mux (formerly Multiplexer) combines many chat networks into one inbox on a serve
 
 ## Status
 
+**Composer paste on Exact 3 (2026-12-12).** Hold Message to paste a photo or file. Mux reviews one attachment at a time, carries the caption over from the draft and keeps the original draft on Cancel. Text and web links stay editable. The [test](../docs/exact3.md) checks what a second account actually downloads.
+
 **Blocked permissions on Exact 3 (2026-12-12).** Voice messages, reminders and contact names offer a route to Settings when access was denied. A user can still choose audio from Files and keep a reminder without system alerts. Camera and speech use the same Settings action. The [simulator check](../docs/exact3.md) verifies the return to Mux for microphone, alerts and contacts.
 
 **Older encrypted messages on Exact 3 (2026-12-12).** A fresh Mux install opened an existing Matrix key backup and read the earlier message after its sender signed out. Settings distinguishes a wrong key from a connection failure. A locked row no longer treats its status as message text. The [recovery check](../docs/exact3.md) creates its own local account and backup.

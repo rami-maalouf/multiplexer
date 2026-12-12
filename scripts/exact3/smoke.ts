@@ -41,17 +41,21 @@ function nodes(): Node[] {
   return JSON.parse(json).data?.nodes ?? [];
 }
 
-async function find(label: string, kind?: string, exact = false, timeout?: number) {
+// the simulator can expose the same swiftui menu as a regular button after an app switch.
+const inboxMenuRoles = ['popupbutton', 'button'];
+
+async function find(label: string, kind?: string | string[], exact = false, timeout?: number) {
+  const kinds = typeof kind === 'string' ? [kind] : kind;
   let match: Node | undefined;
   await waitFor(label, async () => {
-    match = nodes().find(n => (!kind || n.kind === kind) && n.enabled !== false &&
+    match = nodes().find(n => (!kinds || kinds.includes(n.kind)) && n.enabled !== false &&
       [n.label, n.placeholder].some(value => exact ? value === label : value?.includes(label)));
     return !!match;
   }, timeout);
   return match!;
 }
 
-async function press(label: string, kind = 'button', exact = false) {
+async function press(label: string, kind: string | string[] = 'button', exact = false) {
   const node = await find(label, kind, exact);
   drive('press', '@' + node.ref);
   await Bun.sleep(300);
@@ -178,9 +182,79 @@ async function copyPhoto() {
   await find('Chat info, Ferry plans', 'button');
 }
 
+async function pasteInComposer() {
+  const field = await find('Message', 'text-view', true);
+  drive('longpress', '@' + field.ref, '700', '--settle');
+  await waitFor('Paste in the edit menu', async () => {
+    const paste = nodes().find(n => n.hittable && n.label === 'Paste' && (n.kind === 'menu-item' || n.kind === 'cell'));
+    if (!paste) return false;
+    drive('press', '@' + paste.ref, '--settle');
+    return true;
+  });
+}
+
+async function pasteAttachments() {
+  const caption = 'The return crossing';
+  const photo = 'm.image';
+  const file = 'm.file';
+  const imageCount = async () => (await fixture.messages()).filter(e => e.content.msgtype === photo).length;
+  await installReceiver();
+  await open(bundle);
+  await signIn('test1');
+  await openChat('Ferry plans');
+  await find('Island trip note 52');
+  await copyPhoto();
+  const initial = await imageCount();
+  await type('Message', caption);
+  await waitFor('caption draft', async () => nodes().some(n => n.value === caption));
+  await pasteInComposer();
+  await find('Photo preview');
+  await find('Send attachment');
+  await waitFor('caption in the review', async () => nodes().some(n => n.value === caption));
+  await press('Cancel', 'button', true);
+  await waitFor('draft after cancelling paste', async () =>
+    nodes().some(n => n.label === 'Message' && n.value === caption));
+  if (await imageCount() !== initial) throw Error('cancelling a paste sent a photo');
+  await pasteInComposer();
+  await find('Photo preview');
+  await press('Send', 'button', true);
+  await waitFor('pasted photo delivered', async () => (await imageCount()) === initial + 1);
+  const sentPhoto = (await fixture.messages()).find(e => e.content.msgtype === photo && e.content.body === caption)?.content;
+  if (sentPhoto?.info?.mimetype !== 'image/jpeg' || !sentPhoto.url) throw Error('missing pasted photo or caption');
+  const image = await fixture.attachment(sentPhoto.url);
+  if (image[0] !== 0xff || image[1] !== 0xd8 || image.length !== sentPhoto.info.size) throw Error('unreadable uploaded image');
+  await find('Voice message', 'button', true);
+  await open(receiver);
+  await press('Copy document', 'text', true);
+  await open(bundle);
+  await pasteInComposer();
+  await find('Send attachment');
+  await press('Send', 'button', true);
+  await waitFor('pasted PDF delivered', async () => (await fixture.messages()).some(e => e.content.msgtype === file));
+  const doc = (await fixture.messages()).find(e => e.content.msgtype === file)?.content;
+  if (!doc?.url || doc.info?.mimetype !== 'application/pdf') throw Error('missing PDF upload');
+  const pdf = await fixture.attachment(doc.url);
+  if (new TextDecoder().decode(pdf.slice(0, 5)) !== '%PDF-' || pdf.length !== doc.info.size)
+    throw Error('unreadable uploaded PDF');
+  await find('Voice message', 'button', true);
+  await open(receiver);
+  await press('Copy link', 'text', true);
+  await open(bundle);
+  await pasteInComposer();
+  await waitFor('URL inserted in editor', async () => nodes().some(n => n.label === 'Message' &&
+    n.value === 'https://example.org/ferry'));
+  await press('Send', 'button', true);
+  await waitFor('pasted link', async () => (await fixture.messages()).some(e =>
+    e.content.msgtype === 'm.text' && e.content.body === 'https://example.org/ferry'));
+  await find('Voice message', 'button', true);
+  await signOut();
+  await waitFor('session revoked', async () => await fixture.sessionCount() === 2);
+  console.log('Photo and PDF paste required review. Cancel kept the draft. The other account fetched both uploads and received a web link as text.');
+}
+
 async function signOut() {
   await press('Back', 'button', true);
-  await press('Inbox menu', 'popupbutton');
+  await press('Inbox menu', inboxMenuRoles, true);
   await press('Settings');
   await press('Sign out');
   await find('Sign out of Mux?');
@@ -260,7 +334,7 @@ async function permissions() {
   await press('Done', 'button', true);
   await press('Back', 'button', true);
   await find('Ferry plans, Reminder', 'button');
-  await press('Inbox menu', 'popupbutton');
+  await press('Inbox menu', inboxMenuRoles, true);
   await press('Settings');
   await find('Allow contact access');
   await visitSettings();
@@ -293,7 +367,7 @@ async function reminderTap(mode: 'cold' | 'warm' | 'draft') {
     await type('Message', draft);
     await waitFor('typed draft', async () => nodes().some(n => n.value === draft));
   } else {
-    await press('Inbox menu', 'popupbutton');
+    await press('Inbox menu', inboxMenuRoles, true);
     await press('Settings');
     await find('Sign out', 'button');
   }
@@ -319,7 +393,7 @@ async function reminderTap(mode: 'cold' | 'warm' | 'draft') {
   await find(marker);
   if (nodes().some(n => n.value === draft)) throw Error('another conversation’s draft followed the tap');
   await press('Back', 'button', true);
-  await find('Inbox menu', 'popupbutton');
+  await find('Inbox menu', inboxMenuRoles, true);
   if (mode === 'draft') {
     await openChat('Private ferry notes');
     await waitFor('draft in its original chat', async () => nodes().some(n => n.value === draft));
@@ -390,7 +464,7 @@ async function recover() {
       tree.some(n => n.kind === 'button' && actions.includes(n.label ?? '')))
     throw Error('locked placeholder offered message actions');
   await press('Back', 'button', true);
-  await press('Inbox menu', 'popupbutton');
+  await press('Inbox menu', inboxMenuRoles, true);
   await press('Settings');
   await fillSecret('Recovery key', '   ');
   if (!nodes().some(n => n.label === 'Restore message keys' && n.enabled === false))
@@ -409,11 +483,11 @@ async function recover() {
   await restartOffline('Earlier plans', 'foreground');
   await copyMessage(original, true);
   await press('Back', 'button', true);
-  await find('Inbox menu', 'popupbutton');
+  await find('Inbox menu', inboxMenuRoles, true);
   sim('terminate', phone, bundle);
   await open(bundle);
   await find('Retry', 'button', true);
-  await find('Inbox menu', 'popupbutton');
+  await find('Inbox menu', inboxMenuRoles, true);
   await press('Earlier plans');
   await find('Chat info, Earlier plans', 'button');
   await find(original);
@@ -436,6 +510,7 @@ async function exercise() {
   if (!/^[0-9A-F-]{36}$/i.test(phone)) throw Error('invalid simulator id');
   sim('bootstatus', phone, '-b');
   sim('install', phone, app);
+  if (Bun.argv.includes('--paste')) return pasteAttachments();
   if (Bun.argv.includes('--reminders')) return reminders();
   if (Bun.argv.includes('--permissions')) return permissions();
   if (Bun.argv.includes('--recovery')) return recover();

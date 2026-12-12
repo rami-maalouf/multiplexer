@@ -15,7 +15,8 @@ struct ThreadScreen: View {
     let copyText: (String) -> Void
     @AppStorage("accent") private var accent = Accent.blue
     @AppStorage("receipts") private var receipts = false
-    @FocusState private var typing: Bool
+    @State private var typing = false
+    @State private var pasted: [NSItemProvider] = []
     @State private var deleting: ChatLine?
     @State private var copyingPhoto: ChatLine?
     @State private var info = false
@@ -405,16 +406,23 @@ struct ThreadScreen: View {
                 }.padding(.horizontal, 4)
             }
             HStack(alignment: .bottom, spacing: 8) {
-                AttachmentPicker(thread: thread)
+                AttachmentPicker(thread: thread, pasted: $pasted)
                 HStack(alignment: .bottom, spacing: 9) {
                     if !type.isAccessibilitySize {
                         NetworkMark(network: thread.chat.network, size: 22).padding(.vertical, 10)
                     }
-                    TextField("Message", text: $thread.draft.text, axis: .vertical)
-                        .focused($typing).lineLimit(1...(type.isAccessibilitySize ? 2 : 6))
-                        .fixedSize(horizontal: false, vertical: true)
+                    ComposerField(text: $thread.draft.text, focused: $typing,
+                                  maxLines: type.isAccessibilitySize ? 2 : 6,
+                                  pasteAttachment: thread.editing == nil && !thread.sending && model.phase != .offline
+                                      ? { pasted.append($0) } : nil)
+                        .overlay(alignment: .topLeading) {
+                            if thread.draft.text.isEmpty {
+                                Text("Message").foregroundStyle(Color(uiColor: .placeholderText)).lineLimit(1)
+                                    .allowsHitTesting(false).accessibilityHidden(true)
+                            }
+                        }
                         .padding(.vertical, 10)
-                        .accessibilityLabel("Message")
+                        .background { Color.clear.contentShape(Rectangle()).onTapGesture { typing = true } }
                     if thread.editing == nil && !thread.draft.canSend {
                         Button { typing = false; voice = true } label: {
                             Image(systemName: "mic.fill").font(.system(size: 21)).frame(width: 44, height: 44)

@@ -2,6 +2,9 @@
 
 ## Exact 3 iPhone experiment (2026-12-12)
 
+- [x] Reproduce the missing Paste action after copying a chat photo. Check review, Cancel with a draft, and delivery of a captioned photo, a PDF from another app and a web link. Verify byte counts and signatures from the other account. Check that editing a sent message suppresses attachment paste. Exercise wrapping at normal and largest text sizes.
+- [ ] On a signed iPhone, copy a photo from Photos and an attachment from Files. Verify the offered representation, review and cancellation on each source. Providers that supply only a path need Choose file.
+
 - [x] Reproduce a disabled microphone, notification denial and blocked contact access. Check Open Settings, preservation of the chat and reminder, and sign-out on iPhone SE and 17 Pro simulators. On the SE, iOS can open the Settings home screen. The guide includes the manual path to Mux 3.
 - [ ] Verify camera, speech recognition and changed permission states after a trip to Settings on a signed physical iPhone.
 
