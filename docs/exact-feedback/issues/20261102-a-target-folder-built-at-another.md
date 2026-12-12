@@ -86,3 +86,7 @@ This cost one rejected build plus a fresh native build; no source workaround was
 On 2026-12-07 a relocated simulator target again produced the improved diagnostic.
 It arrived after a 52-second Rust build. Checking its recorded path before compilation
 would have saved the redundant build.
+
+## 2026-12-12 follow-up
+
+A copied Apple build directory again failed with “no matching rustc unit dep-info for unicode_ident”. Building in a fresh target directory worked and took several minutes. Detecting the move before compilation would save that iteration.

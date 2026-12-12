@@ -1,5 +1,15 @@
 # Mux: tasks
 
+## Scroll return and Exact 3 (2026-12-12)
+
+- [x] Read only the approved scroll log on the paired iPhone. A stationary drag at an interior offset had scrolling enabled and no correction, animation or pin. The eight detailed samples were already exhausted. This does not identify the recognizer or establish that every reported freeze shares a cause.
+- [x] Compare the same 180 synthetic rooms, 40 messages and 12 networks on iOS 27.2. Interrupt Search, list scrolling, sideways swipes and holds with Settings at three timings. All 12 baseline returns and all 12 modified returns could scroll. The changed Search control avoided the active window flex pan seen on interruption. Filter's native menu still owns gestures while open. It dismissed, filtered and allowed the next scroll. Checked search, close, selected filter and chat navigation visually.
+- [x] Interrupt five sheet drags, then repeat twice with the modal observer. The network rows moved on the next swipe. Also drove chat, back, inbox and sheet through six further switches in one process. The observer now records sheet drags separately. A temporary window recognizer deliberately blocked a ninth swipe after eight successful drags. The first row stayed at 7, the log named the recognizer and found none active after dispatch. The next unblocked swipe reached 13. No injected recognizer or synthetic account is in the app.
+- [x] Replay the three pinned patches from the upstream revision and verify the tree. The unmodified-data app passed 80 Bun tests and 16 native tests. Light, dark and largest text checks passed on 18 screens. The script suite passed 37 tests with seven distribution checks skipped. Fixed the missing portrait route template. Matched the installed simulator executable and module binary to the production-source development build, inspected launch and shut down the simulator.
+- [x] Build the Exact 3 tools, migrate 56 files in isolation, and run both iOS checks. Four interrupted drags worked on a reduced comparison screen after UI substitutions. See [Exact 3](../docs/exact3.md) for the 14 remaining import errors, native bridge differences and repeatable command.
+- [ ] R03 remains open for physical verification after a future update. The simulator never reproduced the spontaneous persistent freeze. No signed-in phone interaction or distribution was authorized for this task. The test credentials were unavailable in this Mac's Keychain, so this run did not exercise live account traffic.
+- [ ] Keep the complete Exact 3 cutover gated on the full native integration and feature tests. The reduced screen cannot validate chat delivery or replace the Mac host.
+
 ## WhatsApp sent checkmark (2026-12-12)
 
 - [x] Measure the bare check on an iPhone simulator at 3x. Its bounds went from 33 to 27 pixels square in the [inbox](evidence/whatsapp-sent-size-20261212/inbox.png) and from 29 to 23 in the [thread](evidence/whatsapp-sent-size-20261212/thread.png). The adjacent text and the other receipt samples matched the previous screenshots.

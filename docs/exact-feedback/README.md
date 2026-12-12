@@ -224,6 +224,9 @@ Later-lane evidence (2026-11-04): communities and Requests, finding 122; New Spa
 | 191 | Generated outputs invalidate the verifier’s development receipt, including after a development-only build (2026-12-11). | One repeated iOS verify run | P3 | [cross-profile staleness](issues/20261209-generated-release-inputs-invalidate-development-verify.md) |
 | 192 | A mismatched installed clipboard package produces an origin schema error (reproduced 2026-12-12). | About two minutes | P3 | [package mismatch](issues/20261211-native-package-schema-mismatch.md) |
 | 193 | Pressable padding around a focused field needs its own focus retention. | About a minute | P3 | [composer focus](issues/20261212-chat-recipe-omits-focus-retention-on.md) |
+| 194 | A migrated controls screen passes the iOS build and launches into a menu error. | About 12 min | P1 | [apple-migration-accepts-menu-controls-that](issues/20261212-apple-migration-accepts-menu-controls-that.md) |
+
+2026-12-12 added interrupted-drag evidence to 151 and a copied build directory reproduction to 30.
 
 ## What worked well
 

@@ -42,3 +42,11 @@ Tried locally: Exact `e2b58b6992` toggled `isEnabled` on began/changed recognize
 and after a dead drag. On the phone that did not stop the freeze (returns often logged
 `recognizers-released=0`; the freeze remained). Reverted as `4251663c25`. The diagnostic file
 log stays.
+
+## 2026-12-12 follow-up
+
+A phone logged an enabled, stationary list at an interior offset after the eight detailed drag samples had run out. This trace cannot identify the blocker. The original observer also missed navigation sheets, counted some horizontal back gestures and attributed touches to covered lists.
+
+On an iOS simulator at the pinned integration, switching apps mid-drag on an interactive glass search control put a flex pan into the changed state at resignation. A plain button inside passive glass removed that pan in three repeated trials. A presented native menu can still have its own flex interaction. Neither simulator build reproduced a persistent freeze.
+
+The new observer follows the scroll view in the touch ancestry, watches modal mounts, excludes outward boundary drags, keeps a stalled sample beyond the first eight, and checks active recognizers after dispatch. It makes no gesture resets. Physical confirmation remains open.
