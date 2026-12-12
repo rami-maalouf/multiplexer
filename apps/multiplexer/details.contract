@@ -68,9 +68,10 @@ component ReceiptMark
     size: number
     label: string
     identifier: string
+  derive bare = network == "whatsapp" and level == 1
   view
-    image (level == 3 ? "symbol:icon.seen" : (network == "whatsapp" and level == 1 ? "symbol:checkmark" : "symbol:icon.sent"))
-      width=`${size}em` height=`${size}em` flex-shrink=0
+    image (level == 3 ? "symbol:icon.seen" : (bare ? "symbol:checkmark" : "symbol:icon.sent"))
+      width=`${size}em` height=`${size}em` flex-shrink=0 scale=(bare ? 0.8 : 1)
       color="-exact-secondary-label" aria-hidden=(label == "") aria-label=label testId=identifier
 
 // under the newest message: "Sending…", "Sent", "Delivered", "Seen 4:42 PM" or "Seen by Ana, Ben", on its
