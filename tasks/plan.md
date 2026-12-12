@@ -4,6 +4,9 @@ Mux (formerly Multiplexer) combines many chat networks into one inbox on a serve
 
 ## Status
 
+**Composer focus (2026-12-12).** The pressable field around Send keeps keyboard
+focus. A near miss stays in the draft. The button's hit area is unchanged.
+
 **Profile pictures (2026-12-12).** Chat info and member profiles open a full-screen
 picture from the cached preview. Only the viewer requests a larger Matrix image,
 cached separately at up to 1440 pixels per side. See the [mobile UX review](todo.md#mobile-ux-review-2026-12-12).

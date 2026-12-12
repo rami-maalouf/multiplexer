@@ -1,5 +1,11 @@
 # Mux: tasks
 
+## Composer focus (2026-12-12)
+
+- [x] Record a synthetic iPhone chat with the keyboard open. Taps just left of and above Send moved the composer down about 84 points before it returned. Checking only the final focus would miss the bug.
+- [x] Repeat on all four sides, 20 to 21 points from the 32-point button's center. The button stayed within 0.3 points over 231 frames. Continue typing in the same draft, tap the transcript to dismiss and tap the field padding to reopen. No live account or delivery test.
+- [x] Send only the approved composer focus diary and verify the remaining logs and diaries were untouched.
+
 ## Mobile UX review (2026-12-12)
 
 - [x] Send only the approved profile picture diary and verify the remaining diaries and command logs stayed local.

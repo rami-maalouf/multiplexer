@@ -223,6 +223,7 @@ Later-lane evidence (2026-11-04): communities and Requests, finding 122; New Spa
 | 190 | Observe includes full URLs and route parameters in navigation metrics. | Two exporter filters and a payload regression test | P1 | [private route values](issues/20261209-observe-private-route-values.md) |
 | 191 | Generated outputs invalidate the verifier’s development receipt, including after a development-only build (2026-12-11). | One repeated iOS verify run | P3 | [cross-profile staleness](issues/20261209-generated-release-inputs-invalidate-development-verify.md) |
 | 192 | A mismatched installed clipboard package produces an origin schema error (reproduced 2026-12-12). | About two minutes | P3 | [package mismatch](issues/20261211-native-package-schema-mismatch.md) |
+| 193 | Pressable padding around a focused field needs its own focus retention. | About a minute | P3 | [composer focus](issues/20261212-chat-recipe-omits-focus-retention-on.md) |
 
 ## What worked well
 
@@ -300,6 +301,8 @@ it must keep `!/.exact/diary/`.
 | a temporary native trace rebuilds vendor bindings | several minutes | P2 | [native rebuild](issues/20261027-module-swift-recompiles-vendor-bindings.md) |
 
 ## Sent to the Exact team
+
+Composer focus, 2026-12-12. Receipt `7ed2ff94-36c4-49e9-9cdc-9a3dea09ef2c` covers only the [approved diary](../../apps/multiplexer/.exact/diary/sent/2026-12-12-composer-focus.md), with no command logs or attachments.
 
 Profile pictures, 2026-12-12. Receipt `0c52ea74-6f53-4824-b522-eecd6a0ee0c3` covers only the [approved diary](../../apps/multiplexer/.exact/diary/sent/2026-12-11-profile-pictures.md), with no command logs or attachments.
 
