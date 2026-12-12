@@ -231,6 +231,7 @@ Later-lane evidence (2026-11-04): communities and Requests, finding 122; New Spa
 | 198 | An app-owned Swift module needs an external linker step for a static XCFramework. | Separate builds per SDK | P2 | [link inputs](issues/20261212-apple-app-modules-cannot-declare-a.md) |
 | 199 | The Apple native view recipe points to a different registration API. | About 2 min | P2 | [registration example](issues/20261212-the-native-view-recipe-describes-a.md) |
 | 200 | Hiding the system bar leaves the pushed screen without a working back swipe. | Separate gesture handling | P2 | [edge swipe](issues/20261212-a-custom-navigation-bar-loses-the.md) |
+| 201 | A notification can open the right screen from the background and lose its destination after termination. | About 3 min | P2 | [notification launch](issues/20261212-cold-notification-launches-do-not-reach.md) |
 
 2026-12-12 added interrupted-drag evidence to 151 and a copied build directory reproduction to 30.
 
@@ -310,6 +311,8 @@ it must keep `!/.exact/diary/`.
 | a temporary native trace rebuilds vendor bindings | several minutes | P2 | [native rebuild](issues/20261027-module-swift-recompiles-vendor-bindings.md) |
 
 ## Sent to the Exact team
+
+Exact 3 iPhone experiment, 2026-12-12. Receipt `08e1851f-f555-4f6f-900e-3100344d4139` covers only the [approved diary](../../apps/multiplexer/.exact/diary/sent/2026-12-12-exact3-parity.md), with no command logs or attachments.
 
 Media viewer, 2026-12-12. Receipt `8f99c803-2314-4229-8314-280b5f96322b` covers only the [approved diary](../../apps/multiplexer/.exact/diary/sent/2026-12-12-media-viewer.md), with no command logs or attachments.
 

@@ -10,6 +10,7 @@ task: port a chat app with a third-party native library
 - the simulator plan passed but the standalone link failed. the scene uses controlchange, hoverenter and hoverleave where the native host spells them in camel case. the single-argument retireNativeView shadows a generated two-argument hook. about three minutes to isolate. compile a real app-owned native view against the emitted scene in CI.
 - a simulator button received a tap, but events.message did not change a bound string or push a route. about three minutes to reduce this to a constant assignment. the captured native input list in engine/core-engine/src/submit.rs omits Message even though input.rs handles it. role="group" made the native controls visible to accessibility.
 - navigationBar set to none allowed a custom header but an edge swipe stayed on the second route. added a horizontal leading-edge recognizer that calls back through change. a native scroll view and a hidden bar need a gesture test together.
+- a local notification tap reached the app when it was suspended, but opened the initial route after termination. the scene reads urlContexts and userActivities and does not pass options.notificationResponse to the module. about three minutes to isolate with two timed taps. expose launch responses through a typed hook.
 
 ### Lean in
 
