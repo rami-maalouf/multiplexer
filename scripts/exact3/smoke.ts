@@ -203,17 +203,31 @@ function processId() {
   return launch?.split(/\s+/)[0];
 }
 
-async function reminderTap(cold: boolean) {
+async function reminderTap(mode: 'cold' | 'warm' | 'draft') {
+  const cold = mode === 'cold';
+  run(args('open', 'com.apple.springboard'), 'open');
   sim('terminate', phone, bundle);
-  const at = await fixture.moveReminder(42);
+  const at = await fixture.moveReminder(mode === 'draft' ? 51 : 42);
+  const marker = mode + ' session synchronized';
+  await fixture.send(marker);
   const initial = await open(bundle);
-  await waitFor('live inbox with a reminder', async () => {
+  // a cached row can still show the old date. wait for the new sync before leaving the app.
+  await waitFor('updated reminder and message', async () => {
     const tree = nodes();
-    return tree.some(n => n.kind === 'button' && n.label?.includes('Ferry plans, Reminder')) &&
+    return tree.some(n => n.kind === 'button' && n.label?.includes('Ferry plans, Reminder') &&
+      n.label.includes(marker)) &&
       !tree.some(n => n.label?.includes('Reconnecting') || n.label === 'Retry');
   });
-  // let the app submit the new date before interrupting it.
-  await Bun.sleep(1600);
+  const draft = 'Draft in the other chat';
+  if (mode === 'draft') {
+    await openChat('Private ferry notes');
+    await type('Message', draft);
+    await waitFor('typed draft', async () => nodes().some(n => n.value === draft));
+  } else {
+    await press('Inbox menu', 'popupbutton');
+    await press('Settings');
+    await find('Sign out', 'button');
+  }
   run(args('open', 'com.apple.springboard'), 'open');
   if (cold) sim('terminate', phone, bundle);
   drive('press', '200', '430');
@@ -223,7 +237,7 @@ async function reminderTap(cold: boolean) {
   await waitFor('system notification banner', async () => {
     const banner = nodes().find(n => n.label?.includes('Reply reminder'));
     if (!banner) return false;
-    if (banner.label?.match(/Ferry plans|Island trip/)) throw Error('chat details appeared on the lock screen');
+    if (banner.label?.match(/Ferry plans|Island trip|session synchronized/)) throw Error('chat details appeared in the banner');
     if (processId() !== control) throw Error('app restarted before the banner tap');
     drive('press', '@' + banner.ref);
     return true;
@@ -233,10 +247,17 @@ async function reminderTap(cold: boolean) {
   if (cold ? after === initial : after !== initial) throw Error('unexpected process after the banner tap');
   if (await open(bundle) !== after) throw Error('the driver launched the app');
   await find('Chat info, Ferry plans', 'button');
-  await find('Island trip note 52');
+  await find(marker);
+  if (nodes().some(n => n.value === draft)) throw Error('another conversation’s draft followed the tap');
   await press('Back', 'button', true);
   await find('Inbox menu', 'popupbutton');
-  console.log('One tap opened the requested chat ' + (cold ? 'after termination.' : 'from suspension.'));
+  if (mode === 'draft') {
+    await openChat('Private ferry notes');
+    await waitFor('draft in its original chat', async () => nodes().some(n => n.value === draft));
+    console.log('The reminder switched chats and left the draft in its original conversation.');
+  } else {
+    console.log('One tap replaced Settings with the requested chat ' + (cold ? 'after termination.' : 'from suspension.'));
+  }
 }
 
 async function reminders() {
@@ -251,9 +272,10 @@ async function reminders() {
   await press('Done', 'button', true);
   await press('Back', 'button', true);
   await find('Ferry plans, Reminder', 'button');
-  await reminderTap(true);
-  await reminderTap(false);
-  await openChat('Ferry plans');
+  await reminderTap('cold');
+  await reminderTap('warm');
+  await fixture.encryptedChat();
+  await reminderTap('draft');
   await signOut();
   await waitFor('session revoked', async () => await fixture.sessionCount() === 2);
 }

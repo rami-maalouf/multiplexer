@@ -37,10 +37,10 @@ final class Messenger: ObservableObject {
     private var contactsTask: Task<Void, Never>?
     private var reminderScope: String?
     @Published var openedReminder: String?
-    @Published var detailShown = false
+    @Published var detailOwner: ObjectIdentifier?
 
     var reminderDestination: Chat? {
-        guard !detailShown, let id = openedReminder, let scope = reminderScope else { return nil }
+        guard !signingOut, let id = openedReminder, let scope = reminderScope else { return nil }
         return chats.first { ReminderPlan.id(scope: scope, chat: $0.id) == id }
     }
 

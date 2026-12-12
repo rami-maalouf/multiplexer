@@ -23,3 +23,10 @@ On the local Exact 3 branch, a native view with the delivery grant can call
 identifier, the second returned nil. Removing the early app delegate
 workaround still let the destination open in a new process and in a suspended
 one. Both tests checked a blank Home Screen tap first.
+
+Saving Settings before termination exposed a second failure. The scene
+restored its old navigation stack over the reminder destination. An explicit
+local tap now takes priority over restoration on the branch. When the app
+is suspended, its active view replaces the detail route. The same test
+from Settings opened the requested chat in each case. One Back action
+reached the inbox. Ordinary launches still restore the saved chat.

@@ -38,8 +38,8 @@ struct InboxScreen: View {
             }
         }
         .tint(accent.color)
-        .onChange(of: model.reminderDestination?.id, initial: true) { _, _ in
-            guard let chat = model.reminderDestination else { return }
+        .onChange(of: model.detailOwner == nil ? model.reminderDestination?.id : nil, initial: true) { _, id in
+            guard id != nil, let chat = model.reminderDestination else { return }
             model.openedReminder = nil
             let path = model.path(for: chat)
             if sheet == nil { open(path) }

@@ -8,6 +8,8 @@ routes nav:
 component App:
   action open(url: string):
     nav = push(nav, url)
+  action showReminder(url: string):
+    nav = replace(nav, url)
   action close(value: string):
     nav = back(nav)
   action threadMessage(value: string):
@@ -22,6 +24,6 @@ component App:
           if entry.name == "inbox":
             mux-inbox testId="inbox" message=open width="100%" height="100%"
           if entry.name == "chat":
-            mux-thread testId="thread" room=entry.params.id message=threadMessage width="100%" height="100%"
+            mux-thread testId="thread" room=entry.params.id message=threadMessage change=showReminder width="100%" height="100%"
           if entry.name == "settings":
-            mux-settings testId="settings" message=close width="100%" height="100%"
+            mux-settings testId="settings" message=close change=showReminder width="100%" height="100%"

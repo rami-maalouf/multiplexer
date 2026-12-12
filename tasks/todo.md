@@ -2,6 +2,7 @@
 
 ## Exact 3 iPhone experiment (2026-12-12)
 
+- [x] Reproduce a reminder hidden by Settings on both paths. Wait for the updated inbox, open Settings and terminate or suspend Mux before tapping the banner. Verify the new message in the intended chat and return to the inbox in one step. Repeat from another chat with a draft and verify the draft stays there.
 - [x] Reproduce the blank “Return to inbox” screen after switching apps. Background a chat with a draft, terminate Mux and stop the server. Verify the saved chat reopens without a manual selection and keeps the draft through reconnect. Test the selected tab, a removed room, a wrong key and an unknown token.
 - [x] Remove Mux’s early application delegate and shared reminder queue. Verify a real local banner opens Ferry plans both after termination and from suspension. Check the process before and after the tap and return to the inbox in one step.
 - [x] Separate Copy Photo from Copy Caption. Verify the caption on the clipboard and decode the PNG in a second app through the iOS Paste control. Cover oversized and invalid files and removal of embedded metadata.

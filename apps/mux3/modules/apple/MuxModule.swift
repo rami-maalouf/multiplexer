@@ -36,7 +36,7 @@ final class MuxScreen: ExactNativeInstance {
         // the thread reserves an empty message for back. every nonempty string is literal copy text.
         let back = { events.message("") }
         detail = name == "mux-inbox" ? nil : model
-        detail?.detailShown = true
+        detail?.detailOwner = ObjectIdentifier(events)
         let root: AnyView
         if name == "mux-thread" {
             let route = ThreadRoute(model: model, token: props["room"] ?? "")
@@ -54,7 +54,12 @@ final class MuxScreen: ExactNativeInstance {
             conversation = nil
             root = AnyView(Button("Return to inbox", action: back))
         }
-        container = ScreenContainer(root: root, back: name == "mux-inbox" ? nil : back)
+        if let detail {
+            let content = ReminderDetail(model: detail, events: events, content: root)
+            container = ScreenContainer(root: AnyView(content), back: back)
+        } else {
+            container = ScreenContainer(root: root, back: nil)
+        }
         super.init(events: events)
         model.start()
     }
@@ -62,7 +67,22 @@ final class MuxScreen: ExactNativeInstance {
     override func destroy() {
         conversation?.thread?.close()
         container.detach()
-        detail?.detailShown = false
+        if detail?.detailOwner == ObjectIdentifier(events) { detail?.detailOwner = nil }
+    }
+}
+
+// replace the current detail in one navigation action. back still leads to the inbox.
+private struct ReminderDetail: View {
+    @ObservedObject var model: Messenger
+    let events: ExactNativeEvents
+    let content: AnyView
+
+    var body: some View {
+        content.onChange(of: model.reminderDestination?.id, initial: true) { _, _ in
+            guard model.detailOwner == ObjectIdentifier(events), let chat = model.reminderDestination else { return }
+            model.openedReminder = nil
+            if model.active?.chat.id != chat.id { events.change(model.path(for: chat)) }
+        }
     }
 }
 
