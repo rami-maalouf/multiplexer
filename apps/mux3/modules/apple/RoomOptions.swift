@@ -77,6 +77,18 @@ struct RoomOptions: View {
             } footer: {
                 Text("Only your account sees this name. Clear it to use the original name.")
             }
+            if !info.isOneToOne, info.canRename || info.canChangePicture, let account = model.account {
+                Section("Everyone") {
+                    NavigationLink {
+                        GroupEditor(account: account, info: info) { updated in
+                            details = updated
+                            model.requestRefresh()
+                        }
+                    } label: {
+                        Label("Edit group", systemImage: "pencil")
+                    }
+                }
+            }
             if info.canInvite {
                 Section("Invite someone") {
                     TextField("@user:server", text: $user)
