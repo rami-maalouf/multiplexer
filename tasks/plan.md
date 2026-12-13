@@ -4,9 +4,27 @@ Mux (formerly Multiplexer) combines many chat networks into one inbox on a serve
 
 ## Status
 
+**[Upstream check](../docs/exact3.md#what-the-upstream-checks-establish) (2026-12-13).** Clean Exact 3 at `a935922c` still rejects the 56-file port and two operations in the smaller app. Build 2 has source changes only. Keep the intermediate framework integration separate from the tested kits.
+
+**[iPhone interaction review](../docs/exact3.md#why-the-iphone-experiment-feels-different) (2026-12-13).** Keep the new welcome screen. Build 1 replaced the chat interface and inline recorder. Its messaging checks cannot establish interaction parity. A separate app on unmodified Exact 3 rendered system glass and opened a native half-height sheet. Compare a single complete chat flow against build 16 before extending the port.
+
+**[Mux 3 on iPhone](../docs/exact3.md#integrating-the-upstream-changes-through-pr-880) (2026-12-13).** The paired phone has a private development install of version 1.0, build 1. It has separate storage. Start with **Explore sample inbox**. The seven messaging scenarios ran on the simulator, including successful reruns for recovery and permission denial. Remote push is unavailable in this experiment.
+
+**[Mux with the Exact 3 changes through PR 880](../docs/exact3.md#integrating-the-upstream-changes-through-pr-880) (2026-12-13).** The second kit in `research/mux3/after-880/` keeps Mux at `82cab32` and uses the local integration based on `d746e3cc`. The final framework commit `a6356982` differs from the built source in one simulator test. Both kits have the same experiment identifier. The shipping iPhone and Mac builds stay on Exact 2.
+
+**[iOS input on Exact 3](../docs/exact3.md#building-an-editor-without-focus-listeners) (2026-12-13).** The unmodified Notes sample and a minimal input failed to compile at `d746e3cc` without focus listeners. The separate fix at `f2d0bbf4` restored both builds. The phone simulator also kept the correct values and event counts across two fields.
+
+**[Controls after Back on Exact 3](../docs/exact3.md#returning-to-a-control-after-back) (2026-12-13).** The new inspector exposed a case where the host restored a button's appearance before enabling interaction. The independent fix at `1fd43d81` passed on iPhone and iPad. It leaves the inspector itself and the Mux kit unchanged.
+
+**[Shipping app migration check](../docs/exact3.md#repeat-the-import-check) (2026-12-12).** The stage command lists each blocked import or export and its source location. It still preserves both JSON reports and exits nonzero for either failure. Use it after an upstream package change to see what the shipping app can adopt.
+
+**[Message search on Exact 3](../apps/mux3/modules/apple/SearchScreen.swift) (2026-12-12).** The entire row opens the result in Mux `82cab32`. At the largest text sizes the matching text comes before the author and date. The test opens an older message, repeats from the inbox offline and checks that the draft survives reconnect without reaching the server.
+
+**[Exact 3 integration checks](../docs/exact3.md#compatibility-with-spoken-names-and-header-search) (2026-12-12).** The simulator kit and unsigned iPhone build use `7368360f`. The iPhone simulator passed all seven Mux scenarios on this build and on the separate integration at `215708a5`. The latter needed one reminder rerun after an inbox sync timeout. The extracted kit opened the selected search result and preserved drafts on iPhone and iPad. The 56 shipping Contract files still produce the same 14 diagnostics when checked together.
+
 **Offline Settings on Exact 3 (2026-12-12).** The [iPhone experiment](../docs/exact3.md) can reopen Settings offline and copy the account's Matrix ID through the Exact clipboard command. Line breaks are for display only. Privacy, key backup and sign-out return after Retry restores the session. The compact-phone check covers both appearances, the largest text setting and the sample inbox after sign-out.
 
-**[Two independent iOS fixes](../docs/exact3.md#two-small-fixes-for-review) (2026-12-12).** The first unblocks development builds by updating two test inputs. The second restores image loading from the IPv6 loopback address. Each passed its own failing check on upstream `e8285f9b`. Both are in the experiment. The original app still has 14 import and export errors on that revision.
+**[Independent iOS fixes](../docs/exact3.md#two-small-fixes-for-review) (2026-12-12).** Updating five stale test substitutions at `6aafbb36` unblocks development builds. A separate change at `2a2f8778` lets the image loader recognize IPv6 loopback. Each passed its own previously failing check on a clean copy of `30cc576c`. Both are in the experiment and available as separate patches. The graphics fixture correction at `51ef5246` is test-only and separate from both app builds.
 
 **Composer paste on Exact 3 (2026-12-12).** Hold Message to paste a photo or file. Mux reviews one attachment at a time, carries the caption over from the draft and keeps the original draft on Cancel. Text and web links stay editable. The [test](../docs/exact3.md) checks what a second account actually downloads.
 
@@ -14,7 +32,7 @@ Mux (formerly Multiplexer) combines many chat networks into one inbox on a serve
 
 **Older encrypted messages on Exact 3 (2026-12-12).** A fresh Mux install opened an existing Matrix key backup and read the earlier message after its sender signed out. Settings distinguishes a wrong key from a connection failure. A locked row no longer treats its status as message text. The [recovery check](../docs/exact3.md) creates its own local account and backup.
 
-**Standalone iOS build on Exact 3 (2026-12-12).** The local framework branch at `accba8f9` includes the shared Apple archive and keyboard changes through `0d6c9046`. Both Mux builds get iOS 17.0, a visible status bar and four permission explanations from the manifest. The [experiment](../docs/exact3.md) still supplies MatrixCore link inputs locally. The direct migration still reports 14 missing imports or exports.
+**Standalone iOS build on Exact 3 (2026-12-12).** The [experiment](../docs/exact3.md) uses `7368360f`, including the shared Apple archive, keyboard and field focus changes through [PR 824](https://github.com/expo/exact3/pull/824). Both builds get iOS 17.0, device families, a visible status bar and four permission explanations from the manifest. Mux still supplies MatrixCore link inputs locally. The direct migration still reports 14 missing imports or exports. A separate patch for [PR 822](https://github.com/expo/exact3/pull/822) preserves the spoken name settings. Neither kit depends on that PR.
 
 **Reminder navigation on Exact 3 (2026-12-12).** Tapping a reply reminder while Settings was saved used to leave Settings on top. The Apple host now gives the tap priority on launch. The running app replaces its detail route. Both paths opened the requested conversation from a real simulator banner and returned to the inbox in one step.
 

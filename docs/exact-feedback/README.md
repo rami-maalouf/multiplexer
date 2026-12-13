@@ -235,10 +235,16 @@ Later-lane evidence (2026-11-04): communities and Requests, finding 122; New Spa
 | 202 | The iOS planner selects a build for a standard package command that the runtime cannot execute. | About 5 min to isolate | P2 | [package commands](issues/20261212-ios-package-commands.md) |
 | 203 | The standalone Swift target stays on iOS 16 when the manifest requests iOS 17. | About 2 min | P2 | [deployment target](issues/20261212-ios-deployment-target.md) |
 | 204 | The standalone Apple bundle drops the native view’s device purpose strings. | About 2 min | P2 | [device purposes](issues/20261212-ios-device-purposes.md) |
-| 205 | Outdated test patches block the iOS development build before Swift compilation. | About 3 min | P2 | [development build](issues/20261212-outdated-test-patches-block-the-ios.md) |
+| 205 | Outdated test patches blocked older iOS development builds. Both registration tests pass on unmodified `4821638d`. | About 3 min | P2 | [development build](issues/20261212-outdated-test-patches-block-the-ios.md) |
 | 206 | The iOS vector comparison still constructs Contract blocks without colons. | About 2 min | P3 | [vector fixture](issues/20261212-ios-vector-fixture-syntax.md) |
 | 207 | The iOS source counts already exceed their limits in the upstream tree. | About 2 min | P3 | [Swift source limits](issues/20261212-ios-swift-source-limits.md) |
 | 208 | Header search causes three unrelated iOS host and row checks to fail. | About 8 min | P3 | [header search checks](issues/20261213-ios-header-search-trips-unrelated-host.md) |
+| 209 | A vector-only iOS archive links the image symbol resolver. | About 45 min for a clean device catalogue and link check | P3 | [vector archive](issues/20261213-ios-vector-archive.md) |
+| 210 | The iOS scroll test rejects an older offset even when the same list is still live. | Three worker rebuilds to check the boundary | P3 | [scroll events](issues/20261213-ios-live-scroll-test.md) |
+| 211 | Six missing native rows prevent four scene snapshot tests from reaching their assertions. | A second build with native rows enabled | P3 | [snapshot fixture](issues/20261213-ios-native-side-table-fixture.md) |
+| 212 | Closing an iPad inspector leaves a visible button that no longer takes taps. | About 20 min to reproduce and trace on two device sizes | P2 | [inspector return](issues/20261213-ios-inspector-return.md) |
+| 213 | A bound input with no focus listener refers to a missing native event type. | Two simulator builds stopped at Swift compilation | P2 | [input-only field](issues/20261213-ios-input-only-field.md) |
+| 214 | The older sheet height passes planning and fails at the iOS build with no route migration hint. | About 4 min to isolate and verify on a simulator | P3 | [sheet heights](issues/20261213-ios-sheet-height-migration.md) |
 
 2026-12-12 added interrupted-drag evidence to 151 and a copied build directory reproduction to 30.
 

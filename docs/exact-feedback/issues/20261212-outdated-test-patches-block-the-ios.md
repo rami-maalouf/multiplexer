@@ -22,6 +22,12 @@ in `ApplierTake.swift`. The source check stopped at `accepts-wrong-base`
 in `ApplierApply.swift`. The `field-drops-authored-focus` handler moved
 from `Field.swift` to `FieldEvents.swift`.
 
+At `d746e3cc`, the inspector calls `modalEntryController` from another
+Swift file. The method now has internal access. After the five earlier
+corrections, the development test still stopped at `Navigation.swift`.
+Both the expression the test matched and the replacement included
+the old `private func` declaration.
+
 ## Reproduction
 
 Run the development build of a standalone iOS app. For a smaller check run
@@ -44,6 +50,17 @@ On a clean copy of `30cc576c` the first failure was `accepts-wrong-base`.
 Updating only the five substitutions in `apple/tests/seed_patches.json`
 made both registration tests and the parity check pass again. All 240
 cases still run. The production Swift files were unchanged in this check.
+
+On `d746e3cc`, matching the function signature without its access modifier
+made both registration tests and the source parity check pass. The same
+six substitutions applied at `5390fe3c` and produced byte-identical
+seeded navigation code to the earlier fix on `30cc576c`. Swift parsed
+the resulting files. No production navigation source changed.
+The standalone change at `2f0f51fd` passed all ten selected gate checks
+on `d746e3cc`. Five checks were skipped for missing prerequisites.
+
+On clean `4821638d` both registration tests passed without the patch,
+including all 240 retired seeds. The older patch is unnecessary there.
 
 ## What would help
 

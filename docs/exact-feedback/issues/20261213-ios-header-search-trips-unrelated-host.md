@@ -39,6 +39,14 @@ the bound Contract text. Clearing the query from a Contract action
 updated the field. Canceling a second search dismissed the keyboard
 and cleared the bound text.
 
+At `d746e3cc` I reproduced the session ownership and button-order
+failures on the unmodified host. The first tool run with the package
+changes also failed the row check. The same three targeted corrections
+passed all 18 source checks and 329 active tool tests. Reversing the
+order of the two button calls or introducing a field into the generated
+row hooks still failed its respective assertion. Both changes were
+reverted before the passing run.
+
 ## What would help
 
 Keep each test specific to its owner. Run the host and hook suites when

@@ -29,6 +29,13 @@ pass, including the comparison with 8 and 64 icons. The separate change
 also passed all seven checks selected by the gate. The two simulator
 checks require iOS 26.5, which was unavailable on this machine.
 
+In a separate integration using the installed iOS 27.2 runtime, the
+eight icons matched the Chrome reference in all 64 comparisons across
+both appearances, screen scales and build modes. The change also let
+the 8 and 64 icon cases run through UIKit. The separate
+[device archive issue](20261213-ios-vector-archive.md) reproduces with
+the original fixture and its correction.
+
 ## What would help
 
 Run the existing fixture test when migrating the Contract grammar. Include
