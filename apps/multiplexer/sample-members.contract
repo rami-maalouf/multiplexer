@@ -1,0 +1,76 @@
+use Room, PinnedChat, rowUnread from "./inbox.contract"
+use SampleMessage, SampleInbox, SampleDraft, samplePreview, matchesSample from "./sample.contract"
+
+// only the sample routes can see these values. no room id or draft goes to the account.
+members Multiplexer
+  state samplePosts: SampleMessage[] = []
+  state sampleDrafts: SampleDraft[] = []
+  state sampleRead: string[] = []
+  state sampleMarked: string[] = []
+  state sampleMuted: string[] = []
+  state samplePins: string[] = []
+  state sampleQuery = ""
+  state sampleTarget = ""
+  derive sampling = session.resolved and session.userId == "" and stack(nav).filter(e => e.name == "sample").length > 0
+  resource examples = sampleInbox(sampling) with time.epochAtZero as shape SampleInbox else empty()
+  derive sampleId = top(nav).name == "sampleRoom" ? top(nav).params.id : ""
+  derive sampleUnderGlass = not composerSurface.desktop and not viewport.accessibilityTextSize
+  derive samplePreviews = examples.rooms.map(r => samplePreview(r, samplePosts))
+  derive sampleRooms = samplePreviews.map(r => Room(r, unread=(sampleRead.includes(r.id) ? 0 : r.unread), markedUnread=sampleMarked.includes(r.id), muted=sampleMuted.includes(r.id)))
+  derive sampleChat = first(sampleRooms.filter(r => r.id == sampleId))
+  derive sampleMessages = examples.messages.concat(samplePosts)
+  derive sampleLines = sampleMessages.filter(m => m.room == sampleId)
+  derive sampleBody = match first(sampleDrafts.filter(d => d.room == sampleId)) { case some(d) => d.body, case none => "" }
+  derive sampleNeedle = sampleQuery.trim().toLowerCase()
+  derive sampleMatches = sampleRooms.filter(r => sampleNeedle == "" ? not samplePins.includes(r.id) : matchesSample(r, sampleMessages, sampleNeedle))
+  derive sampleRows = sortBy(sampleMatches, r => 0 - r.lastTime)
+  derive sampleGrid = sampleRooms.filter(r => samplePins.includes(r.id)).map(r => PinnedChat(id=r.id, name=r.name, shortName=r.name, avatar=r.avatar, initials=r.initials, unread=rowUnread(r)))
+  derive sampleOthers = sampleRooms.filter(r => r.id != sampleId and rowUnread(r) and not r.muted).length
+
+  // system dismissals and navigation outside the sample must forget the visit too.
+  task leaveSample when not sampling
+    after(1, resetSample)
+  action resetSample
+    samplePosts = []
+    sampleDrafts = []
+    sampleRead = []
+    sampleMarked = []
+    samplePins = []
+    sampleMuted = []
+    sampleQuery = ""
+    sampleTarget = ""
+  action openSample
+    resetSample()
+    samplePins = ["maya", "studio", "leo"]
+    nav = push(nav, path("sample"))
+  action closeSample
+    resetSample()
+    nav = go(nav, path("home"))
+  action findSample(value: string)
+    sampleQuery = value
+  action openExample(id: string)
+    sampleRead = sampleRead.filter(r => r != id).concat([id])
+    sampleMarked = sampleMarked.filter(r => r != id)
+    nav = push(nav, path("sampleRoom", id))
+  action aimExample(id: string)
+    sampleTarget = id
+  action pinExample(id: string)
+    samplePins = samplePins.includes(id) ? samplePins.filter(r => r != id) : samplePins.concat([id])
+  action muteExample
+    sampleMuted = sampleMuted.includes(sampleId) ? sampleMuted.filter(r => r != sampleId) : sampleMuted.concat([sampleId])
+  action unreadExample
+    sampleMarked = sampleMarked.concat([sampleId])
+    nav = back(nav)
+  action explainSample
+    showModal("about-sample")
+  action writeExample(value: string)
+    sampleDrafts = sampleDrafts.filter(d => d.room != sampleId).concat([SampleDraft(room=sampleId, body=value)])
+  action focusExample
+    focus("sample-composer")
+  action postExample
+    if sampling and sampleBody.trim() != "" and sampleChat != none
+      let id = `local-${samplePosts.length}`
+      let sentAt = time.epochAtZero + performanceNow()
+      samplePosts = samplePosts.concat([SampleMessage(id=id, room=sampleId, body=sampleBody.trim(), own=true, time=sentAt)])
+      sampleDrafts = sampleDrafts.filter(d => d.room != sampleId)
+      scrollIntoView("sample-lines", id, offset=1000000, behavior="instant")

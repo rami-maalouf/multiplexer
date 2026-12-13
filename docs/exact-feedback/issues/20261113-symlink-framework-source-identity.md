@@ -30,3 +30,7 @@ minutes. Cleaning stale framework crates when `update` changes the framework pat
 
 On 2026-12-07 an isolated build reproduced the package-manifest identity error after about a
 minute of compilation. An independent framework directory passed source identity capture.
+
+On 2026-12-13 a simulator build with the framework directory symlinked to Exact `79621e7ce`
+failed after compilation on `packages/child-process/exact.json`. An archive of that same
+revision at the expected relative path passed. About four minutes including rebuilding.

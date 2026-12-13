@@ -1,0 +1,31 @@
+use Appearance from "./appearance.contract"
+use networkName from "./network.contract"
+
+component Welcome
+  props
+    route: string
+    appearance: Appearance
+    signIn: action
+    explore: action
+    largeText: bool
+  derive networks = ["whatsapp", "signal", "instagram", "telegram", "matrix"]
+  derive mark = largeText ? 84 : 96
+  view
+    column navigationKey=route navigationBar="none" position="absolute" inset=0 testId="welcome"
+      scroll flex=1 min-height=0 overflow-x="hidden" display="flex" flex-direction="column" align-items="center"
+        column width="100%" max-width="28rem" min-height="100%" box-sizing="border-box" padding="28px 26px 16px" gap=(largeText ? 24 : 36)
+          column flex="1 0 auto" align-items="center" justify-content="center" gap=(largeText ? 16 : 24)
+            view width=mark height=mark border-radius=(mark * 0.23) overflow="hidden" aria-hidden=true
+              image "assets/mux-icon.png" width=mark height=mark
+            column align-items="center" gap=9
+              text "Mux" role="heading" aria-level=1 font="-exact-large-title" font-weight=700 text-align="center"
+              text "All your chats in one inbox." font="-exact-title3" color="-exact-secondary-label" text-align="center"
+            row gap=14 justify-content="center" flex-wrap="wrap"
+              for network in networks key=network
+                image `assets/networks/${network}.svg` width=30 height=30 aria-label=networkName(network)
+          column gap=12 align-items="stretch"
+            button appearance="none" press=signIn backgroundMaterial="glass" -exact-tint-color=appearance.bubble -exact-press-opacity=1
+              min-height=54 border-radius=28 display="flex" align-items="center" justify-content="center" padding="12px 16px" box-sizing="border-box" testId="open-login"
+              text "Sign in with Matrix" font="-exact-headline" font-size="min(-exact-headline, 34px)" text-align="center" color=appearance.onFill
+            button appearance="none" press=explore min-height=46 display="flex" align-items="center" justify-content="center" testId="explore-sample"
+              text "Explore sample inbox" color=appearance.tint font-size="min(-exact-body, 34px)" font-weight=500 text-align="center"

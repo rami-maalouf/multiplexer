@@ -40,3 +40,10 @@ size. A display capture confirmed the overlap. Applying the existing conditional
 40-point leading inset separated the icon and value; subsequent light/dark display
 captures were inspected and layout checks passed. The standard-size field keeps its
 normal inset. About 2 minutes to find and apply the documented local workaround.
+
+## Further evidence (2026-12-13)
+
+On Exact `79621e7ce`, at the largest accessibility size on an iPhone 17 Pro simulator,
+the magnifier of an input with `type="search"` inside a full-screen list covered the first
+letters of its placeholder. A separate symbol beside the borderless search input left both
+readable, also on an iPhone SE. About four minutes to reproduce and verify.

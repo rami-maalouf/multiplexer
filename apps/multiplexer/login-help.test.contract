@@ -1,5 +1,7 @@
 // help is available before signing in and never clears the draft credentials.
 test "getting started explains accounts and keeps the sign-in draft"
+  tap "open-login"
+  clock settle
   type "server" "example.org"
   type "user" "alice"
   type "password" "draft-only"

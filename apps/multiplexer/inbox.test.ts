@@ -7,6 +7,16 @@ mock.module('@exact/notifications', () => ({
 }));
 const { answer } = await import('./app');
 
+test('opening and leaving the sample inbox never touches a store or the native account', async () => {
+  const unexpected = () => { throw new Error('the sample accessed an account or store'); };
+  const isolated = new Proxy({}, { get: unexpected, set: unexpected }) as never;
+  const open = await answer('sampleInbox', [true, 1000], isolated, isolated, isolated);
+  expect(open.rooms.length).toBeGreaterThan(0);
+  expect(open.messages.length).toBeGreaterThan(0);
+  const closed = await answer('sampleInbox', [false, 1000], isolated, isolated, isolated);
+  expect(closed).toEqual({ rooms: [], messages: [] });
+});
+
 test('a large inbox keeps native row and pin order across batch boundaries', async () => {
   const rooms = Array.from({ length: 411 }, (_, i) => ({
     id: String(i), name: 'First Last', oneToOne: i !== 40, avatar: '', unread: 0, markedUnread: i === 40, reminder: 0,

@@ -1,0 +1,21 @@
+use Room from "./inbox.contract"
+use networkName from "./network.contract"
+
+shape SampleMessage
+  id: string
+  room: string
+  body: string
+  own: bool
+  time: number
+
+shape SampleDraft
+  room: string
+  body: string
+
+shape SampleInbox
+  rooms: Room[]
+  messages: SampleMessage[]
+
+fn samplePreview(r: Room, posts: SampleMessage[]): Room = match posts.filter(m => m.room == r.id).at(-1) { case some(m) => Room(r, lastMessage=m.body, lastIsOwn=true, lastStatus="", lastTime=m.time), case none => r }
+
+fn matchesSample(r: Room, messages: SampleMessage[], query: string): bool = r.name.toLowerCase().includes(query) or networkName(r.network).toLowerCase().includes(query) or messages.filter(m => m.room == r.id and m.body.toLowerCase().includes(query)).length > 0

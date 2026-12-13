@@ -1,5 +1,14 @@
 # Mux: tasks
 
+## Welcome and sample inbox (2026-12-13)
+
+- [x] Start with the build 16 sign-in screen and the Mux 3 welcome and sample conversations. Use the pinned Exact 2 Apple host at `79621e7ce`. Keep the app's sign-in, help and signed-in inbox paths.
+- [x] Give the sample its own routes, local drafts, read state, pins, mute choices and replies. Search names, networks and messages. Test opening a different chat, clearing search, changing a pin, updating a preview, leaving and reentering, and cancelling sign-in.
+- [x] Reproduce the hidden reply with the software keyboard up, the cut-off composer on an iPhone SE and the search icon over large text. Check the fixes using simulator screenshots and fictional data. The sample source test fails if it touches either store or the native account.
+- [x] Verify the [welcome screen](evidence/iphone-welcome-20261213/welcome.png), [inbox](evidence/iphone-welcome-20261213/inbox.png), [reply with the keyboard up](evidence/iphone-welcome-20261213/reply.png) and [dark chat](evidence/iphone-welcome-20261213/chat-dark.png). On an iPhone 17 Pro simulator, all 20 native tests passed. Light, dark, relaunch and 22 maximum-text screens passed after correcting the button contrast, title tap area, icon scaling and space for the large-text bars.
+- [x] Run 83 app tests and 41 script tests. Seven checks require store or distribution artifacts. No account was connected, no shared build was published and no phone was changed.
+- [x] On the iPhone SE simulator, confirm both welcome actions fit at [maximum text size](evidence/iphone-welcome-20261213/welcome-large.png) and a [new group reply](evidence/iphone-welcome-20261213/reply-large.png) is visible with the keyboard open. On both simulators the final reply at the default size cleared the text field by 36 points.
+
 ## iPhone media viewer (2026-12-12)
 
 - [x] Release build 16 from `ad51d6a6` on the existing [shared AppDrop](https://appdrop.app/d/nb2nfrv68c). Read back build 16, revision 14 and recipient signing. Export that same archive locally with the direct installation's profiles, verify app and extension identifiers, UUIDs, signature and app group, then update in place. iOS reported build 15 before and 16 after. Neither signed-in app was launched.

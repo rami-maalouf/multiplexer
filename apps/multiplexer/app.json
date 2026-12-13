@@ -26,6 +26,9 @@
       ],
       "safeRoutePatterns": [
         "/",
+        "/sign-in",
+        "/sample",
+        "/sample/:id",
         "/getting-started",
         "/room/:id",
         "/room/:id/photo/:message",

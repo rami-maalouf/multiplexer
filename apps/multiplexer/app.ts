@@ -2,6 +2,7 @@ import type { Answer, Overlay, Result, Sources, Storage } from './app.contract.d
 import { ClipboardItem, write } from '@exact/clipboard';
 import { clearAppBadge, closeNotification, notificationStatus, setAppBadge, showNotification } from '@exact/notifications';
 import { emojiRows } from './emoji-rows.ts';
+import { sampleInbox } from './sample.ts';
 import { searchFound, type SearchAnswer } from './search.ts';
 import { infoSources } from './info.ts';
 import { appLinkSources } from './app-links.ts';
@@ -400,6 +401,7 @@ function threadOf(answer: MessagesAnswer, roomId: string, isDirect: boolean, roo
 
 // the web has no Matrix SDK: it shows the sign-in screen and refuses to sign in.
 const sources: Sources = {
+  sampleInbox: ([active, now]) => sampleInbox(active, now),
   sendOrigin: ([id], _store, _storage, native): Result<'sendOrigin'> =>
     id !== '' && native?.available ? native.call({ op: 'sendOrigin' }) as Result<'sendOrigin'>
       : { available: false, x: 0, width: 0, height: 0, bottom: 0 },

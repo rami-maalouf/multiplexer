@@ -89,7 +89,7 @@ Later-lane evidence (2026-11-04): communities and Requests, finding 122; New Spa
 | 61 | A members file's rules do not say whether it may also hold components, and `contract vocab` does not know `members`. Fixed in PR #1364 (open). | About 5 min | P3 | [a-members-file-s-rules-leave](issues/20261103-a-members-file-s-rules-leave.md) |
 | 62 | A drive's view of a video: `state media` is not in the agent's help, AVKit's controls show only under a real touch, and a video under the agent never takes the audio session. Fixed in PR #1366 (open). | About 10 min | P3 | [a-drive-cannot-see-a-video-s](issues/20261103-a-drive-cannot-see-a-video-s.md) |
 | 63 | `formatDay` has no style for a chat's day label. | About 5 min | P3 | [formatday-has-no-style-for](issues/20261103-formatday-has-no-style-for.md) |
-| 64 | A search field in a sheet's content draws its magnifier over its text at the accessibility sizes. Further account-chooser evidence on 2026-11-12. | About 15 min | P3 | [a-search-field-in-a-sheet](issues/20261103-a-search-field-in-a-sheet.md) |
+| 64 | A search field in a sheet's content draws its magnifier over its text at the accessibility sizes. Reproduced in a full-screen list on 2026-12-13. | About 15 min | P3 | [a-search-field-in-a-sheet](issues/20261103-a-search-field-in-a-sheet.md) |
 | 65 | A sheet's bar search field hides the bar and its Send while searching, and the search card does not say so. Fixed in PR #1367 (open). | About 10 min | P3 | [a-sheet-s-bar-search-field](issues/20261103-a-sheet-s-bar-search-field.md) |
 | 66 | The edit-sheet recipe nests a sheet's header as `lower-header-nested` warns against. Fixed in PR #1361 (open). | About 5 min | P3 | [the-edit-sheet-recipe-nests-a](issues/20261103-the-edit-sheet-recipe-nests-a.md) |
 | 67 | The theme recipe shows an SF-only icon token, which the build refuses. Fixed in PR #1362 (open). | About 2 min | P3 | [the-theme-recipe-shows-an-sf](issues/20261103-the-theme-recipe-shows-an-sf.md) |
@@ -278,7 +278,8 @@ it must keep `!/.exact/diary/`.
 | Finding | Cost | Severity | Evidence |
 |---|---|---|---|
 | frame omits the keyboard toolbar lift | about 45 min | P3 | [keyboard geometry](issues/20261113-frame-omits-keyboard-toolbar-lift.md) |
-| framework symlink fails source identity capture (also reproduced 2026-12-07) | about 5 min and rebuilding | P3 | [build paths](issues/20261113-symlink-framework-source-identity.md) |
+| framework symlink fails source identity capture (also reproduced 2026-12-07 and 2026-12-13) | about 5 min and rebuilding | P3 | [build paths](issues/20261113-symlink-framework-source-identity.md) |
+| a row found by the test is still under the keyboard after scrolling to its end (2026-12-13) | about 6 min | P3 | [keyboard toolbar](issues/20261118-scrollintoview-to-a-row-not-yet-in-the-list.md) |
 | chat recipe omits the template send handoff | about 20 min | P3 | [send recipe](issues/20261113-chat-send-motion-recipe.md) |
 
 ## Send coordination findings (2026-11-13)
@@ -305,6 +306,8 @@ it must keep `!/.exact/diary/`.
 | a temporary native trace rebuilds vendor bindings | several minutes | P2 | [native rebuild](issues/20261027-module-swift-recompiles-vendor-bindings.md) |
 
 ## Sent to the Exact team
+
+Welcome and sample inbox, 2026-12-13. Receipt `bf33e12f-e1f7-4771-be0b-dcf90eb22c02` covers only the [approved diary](../../apps/multiplexer/.exact/diary/sent/2026-12-13-welcome-sample.md). The other 22 diaries, four command logs and all screenshots stayed local.
 
 Media viewer, 2026-12-12. Receipt `8f99c803-2314-4229-8314-280b5f96322b` covers only the [approved diary](../../apps/multiplexer/.exact/diary/sent/2026-12-12-media-viewer.md), with no command logs or attachments.
 

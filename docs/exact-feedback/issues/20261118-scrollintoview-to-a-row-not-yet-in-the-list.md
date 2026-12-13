@@ -41,3 +41,13 @@ Cost: one filmed drive, about twenty minutes.
 
 Seen on 2026-11-18 at exact2 `b46687753f`, iOS Simulator, filmed with
 `screenshot <png> over 1800 every 150 window`.
+
+## Related evidence with a keyboard toolbar (2026-12-13)
+
+On Exact `79621e7ce` a local append near the end of a virtualized list followed by
+`scrollIntoView` with `block="end"` put the new bubble behind the iOS keyboard.
+The row existed and passed the tree assertion. The transcript had bottom padding
+for the overlaid composer. Targeting the padded end with a large offset and instant
+behavior kept two successive replies above the composer. This case took about six
+minutes. A visibility check that includes the keyboard and a recipe for a padded
+transcript would catch it. This observation does not establish a missing row.

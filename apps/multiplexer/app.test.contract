@@ -1,6 +1,8 @@
 // these run on ios only: the web has no Matrix SDK. the alerts' tests reach matrix.org
 // and the dns, but sign in to no real account.
 test "Sign In waits for the server, the user name and the password"
+  tap "open-login"
+  clock settle
   expect disabled "sign-in"
   type "server" "matrix.org"
   type "user" "nobody"
@@ -9,6 +11,8 @@ test "Sign In waits for the server, the user name and the password"
   expect enabled "sign-in"
 
 test "a server that does not answer is named in an alert, and OK keeps the form"
+  tap "open-login"
+  clock settle
   type "server" "multiplexer.invalid"
   type "user" "nobody"
   type "password" "not the password"
@@ -22,6 +26,8 @@ test "a server that does not answer is named in an alert, and OK keeps the form"
   expect tree missing "room-list"
 
 test "a wrong password is named in an alert"
+  tap "open-login"
+  clock settle
   type "server" "matrix.org"
   type "user" "multiplexer-no-such-user"
   type "password" "not the password"

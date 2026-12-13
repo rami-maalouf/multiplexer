@@ -1,0 +1,130 @@
+test "try a private sample reply and start fresh after Done"
+  clock data
+  expect tree has "welcome"
+  expect tree missing "password"
+  tap "explore-sample"
+  clock data
+  clock settle
+  expect tree has "sample-inbox"
+  expect tree missing "room-list"
+  tap "pinned-maya"
+  clock settle
+  expect text "chat-name" == "Maya Chen"
+  expect tree has "maya-8"
+  expect disabled "sample-send"
+  type "sample-composer" "   "
+  expect disabled "sample-send"
+  type "sample-composer" "Meet you there"
+  tap "sample-send"
+  clock settle
+  expect tree has "local-0"
+  expect text "sample-composer" == ""
+  expect tree missing "composer"
+  type "sample-composer" "Bring tea"
+  tap "back"
+  clock settle
+  tap "pinned-leo"
+  clock settle
+  expect text "sample-composer" == ""
+  expect tree missing "local-0"
+  back
+  clock settle
+  tap "pinned-maya"
+  clock settle
+  expect text "sample-composer" == "Bring tea"
+  expect tree has "local-0"
+  back
+  clock settle
+  tap "leave-sample"
+  clock settle
+  expect tree has "welcome"
+  expect tree missing "sample-inbox"
+  tap "explore-sample"
+  clock data
+  clock settle
+  tap "pinned-maya"
+  clock settle
+  expect tree missing "local-0"
+  expect text "sample-composer" == ""
+
+test "search sample message text, send in an unpinned chat and update its preview"
+  clock data
+  tap "explore-sample"
+  clock data
+  clock settle
+  type "sample-search" "bread and cheese"
+  expect tree has "sample-table"
+  expect tree missing "sample-sofia"
+  tap "sample-table"
+  clock settle
+  type "sample-composer" "I can bring drinks"
+  tap "sample-send"
+  clock settle
+  tap "back"
+  clock settle
+  expect text "room-preview-table" == "You: I can bring drinks"
+  tap "leave-sample"
+  clock settle
+  tap "open-login"
+  clock settle
+  expect tree has "server"
+  expect disabled "sign-in"
+
+test "clear an empty search and change pins and unread status only for this visit"
+  clock data
+  tap "explore-sample"
+  clock data
+  clock settle
+  type "sample-search" "zz-missing"
+  expect tree has "sample-clear"
+  expect tree missing "pinned-maya"
+  tap "sample-clear"
+  expect tree has "pinned-unread-maya"
+  tap "pinned-maya"
+  clock settle
+  tap "chat-more"
+  tap "chat-pin"
+  tap "back"
+  clock settle
+  expect tree missing "pinned-maya"
+  tap "sample-maya"
+  clock settle
+  tap "chat-more"
+  tap "chat-pin"
+  clock settle
+  tap "chat-more"
+  tap "chat-unread"
+  clock settle
+  expect tree has "pinned-unread-maya"
+  tap "pinned-maya"
+  clock settle
+  tap "back"
+  clock settle
+  expect tree missing "pinned-unread-maya"
+  tap "leave-sample"
+  clock settle
+  tap "explore-sample"
+  clock data
+  clock settle
+  expect tree has "pinned-unread-maya"
+  expect tree missing "sample-maya"
+
+test "cancel clears the password and the sample cannot recover it"
+  clock data
+  tap "open-login"
+  clock settle
+  type "server" "example.org"
+  type "user" "tester"
+  type "password" "draft-only"
+  expect enabled "sign-in"
+  tap "cancel-login"
+  clock settle
+  tap "explore-sample"
+  clock data
+  clock settle
+  tap "leave-sample"
+  clock settle
+  tap "open-login"
+  clock settle
+  expect text "server" == "example.org"
+  expect disabled "sign-in"

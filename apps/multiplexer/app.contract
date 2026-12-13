@@ -6,11 +6,11 @@ use EmptyState from "exact:content"
 use Appearance, AccentBadge from "./appearance.contract"
 use Balloon, Face, Quote, ComposerNote from "./bubble.contract"
 use ComposerRow, Attachment, chosenOf, isPicture, AddButton, AddPanel, Tray, FileBubble, UploadRing, sizeText, fileDetail from "./attach.contract"
-use BottomBar, PinnedGrid, PinnedChat, TitleMenu, InboxHeader, ChooseMark, SelectTitle, SelectBar, emptyTitle, emptyMessage, listTitle, listEmptyTitle, listEmptyMessage, deleteMessage, deleteChatsTitle, deleteChatsMessage from "./inbox.contract"
+use Room, rowUnread, BottomBar, PinnedGrid, PinnedChat, TitleMenu, InboxHeader, ChooseMark, SelectTitle, SelectBar, emptyTitle, emptyMessage, listTitle, listEmptyTitle, listEmptyMessage, deleteMessage, deleteChatsTitle, deleteChatsMessage from "./inbox.contract"
 use NetworkBadge, NetworkBadges, networkName from "./network.contract"
 use InboxSheet, NetworkCount, CommunityCount from "./sheet.contract"
 use LabelEditor, LabelPicker from "./labels.contract"
-use ChatBar, MergeTab, ComposerNetwork, replyPlaceholder, composerPlaceholder from "./chat.contract"
+use ChatBar, ComposerNetwork, replyPlaceholder, composerPlaceholder from "./chat.contract"
 use MessageActions, ForwardSheet, ForwardChat, deleteMessageText from "./menu.contract"
 use EmojiSheet, EmojiRow, emojiGroupOf from "./emoji.contract"
 use Run, DayHeader, NewLine, StatusLine, ReceiptMark, JumpButton, BigEmoji, RichBalloon, LinkBalloon, LinkPreview, Sticker, VideoPoster, VideoPlayer, PhotoViewer, MediaBar, SwipeReply, seenText, videoLabel, OlderLine from "./details.contract"
@@ -25,6 +25,7 @@ use MergeSheet from "./merge.contract"
 use GifSheet from "./gif.contract"
 use CameraScreen from "./camera.contract"
 use LoginHelp from "./login-help.contract"
+use Welcome from "./welcome.contract"
 use RequestsScreen from "./requests.contract"
 use NewSpaceSheet, AddToSpaceSheet from "./spaces.contract"
 
@@ -62,44 +63,6 @@ shape ComposerSurface
 shape Session
   resolved: bool
   userId: string
-
-// avatar: the room's picture once it is downloaded (""), else its initials show. network: the
-// chat network its bridge brings it from (whatsapp, instagram, ...), or matrix for none. listed:
-// under the filter and network/community (or label), across inbox/Archive/Low Priority; the
-// capsule picks among those with inChatList (a pinned chat under inbox+all still sits in the
-// grid, not the rows). markedUnread: marked unread by hand. muted: its messages do not notify,
-// so its count is grey; mentions: its unread messages that mention you. lowPriority, archived:
-// in those lists, not the inbox.
-shape Room
-  id: string
-  name: string
-  // the chat's own name, which everyone sees; name is yours when you gave it one (B20).
-  roomName: string
-  isDirect: bool
-  lastMessage: string
-  lastSender: string
-  lastIsOwn: bool
-  // an own newest message's receipt: "sent", "seen", or "" (not own, or unknown: the preview says "You:").
-  lastStatus: string
-  lastTime: number
-  avatar: string
-  initials: string
-  unread: number
-  network: string
-  listed: bool
-  markedUnread: bool
-  muted: bool
-  mentions: number
-  lowPriority: bool
-  archived: bool
-  // when the account asked to be reminded to answer it (ms since 1970); 0 for none (Remind Me).
-  reminder: number
-  // Merge Chats: every network the chat is on; the room it opens (a merged chat's choice, else its
-  // own id); its merge ("" for none; a merged chat's rooms say it too); a merged chat's rooms.
-  networks: string[]
-  open: string
-  merge: string
-  mergeRooms: MergeTab[]
 
 // owner is the account the rooms belong to, so a list never shows under another account; filter
 // the filter menu's choice; network the filter sheet's ("": every network). list is unused for
@@ -301,6 +264,9 @@ shape Composer
 
 routes nav
   home "/"
+    signIn "/sign-in"
+    sample "/sample"
+      sampleRoom "/sample/:id"
     loginHelp "/getting-started"
     room "/room/:id"
       photo "/room/:id/photo/:message"
@@ -335,8 +301,6 @@ routes nav
 fn preview(r: Room): string = r.lastIsOwn ? (r.lastStatus != "" ? r.lastMessage : `You: ${r.lastMessage}`) : (r.isDirect or r.lastSender == r.name ? r.lastMessage : `${r.lastSender.replaceAll(":", ":\u200B").replaceAll(".", ".\u200B")}: ${r.lastMessage}`)
 // an unread chat that is not muted: its name is bolder and its time in the accent.
 fn loud(r: Room): bool = (r.unread > 0 or r.markedUnread) and not r.muted
-// a row reads as unread: unread messages, or marked unread by hand (its swipe offers Read).
-fn rowUnread(r: Room): bool = r.unread > 0 or r.markedUnread
 // the inbox's unread count counts it (matrixcore's isInInbox and isLoudlyUnread): in the inbox,
 // unread and not muted, or with a mention.
 fn inboxUnread(r: Room): bool = not r.archived and not r.lowPriority and (loud(r) or r.mentions > 0)
@@ -624,6 +588,7 @@ component Multiplexer
   members "./observe-members.contract"
   members "./appearance-members.contract"
   members "./desktop-members.contract"
+  members "./sample-members.contract"
   members "./new-conversation-members.contract"
   members "./details-members.contract"
   members "./send-members.contract"
@@ -721,6 +686,16 @@ component Multiplexer
     focus("user")
   action toPassword
     focus("password")
+  action openLogin
+    nav = push(nav, path("signIn"))
+  // swiping the sheet away skips cancel. keep the password only while signing in.
+  task forgetPassword when password != "" and stack(nav).filter(e => e.name == "signIn").length == 0
+    after(1, clearPassword)
+  action clearPassword
+    password = ""
+  action cancelLogin
+    clearPassword()
+    back()
   action openLoginHelp
     observe("auth.help.opened")
     nav = push(nav, path("loginHelp"))
@@ -738,6 +713,7 @@ component Multiplexer
     else
       observe("auth.sign_in.completed")
       password = ""
+      nav = go(nav, path("home"))
       network = ""
       community = ""
       chatList = "inbox"
@@ -1258,10 +1234,10 @@ component Multiplexer
     haptic("success")
 
   view
-    main accent-color=appearance.tint testId="root" navigationKey=`${top(nav).id}` navigationBack="back" navigate=follow notificationclick=openReminder interactive-widget=(top(nav).name == "room" ? "overlays-content" : "resizes-content")
+    main accent-color=appearance.tint testId="root" navigationKey=`${top(nav).id}` navigationBack="back" navigate=follow notificationclick=openReminder interactive-widget=(top(nav).name == "room" or top(nav).name == "sampleRoom" ? "overlays-content" : "resizes-content")
       width="100%" height="100%" keycapture=desktopShortcut
       for e in stack(nav) key=e.id
-        if e.name == "home"
+        if e.name == "home" or e.name == "signIn"
           if failed(session) and not session.resolved
             column navigationKey=`${e.id}` navigationBar="none" position="absolute" inset=0 justify-content="center" align-items="center" gap=12
               text "Couldn’t open your session." color="-exact-secondary-label"
@@ -1269,10 +1245,14 @@ component Multiplexer
                 text "Try Again"
           else if not session.resolved
             column navigationKey=`${e.id}` navigationBar="none" position="absolute" inset=0
+          else if session.userId == "" and e.name == "home"
+            Welcome(route=`${e.id}`, appearance=appearance, signIn=openLogin, explore=openSample, largeText=viewport.accessibilityTextSize)
           else if session.userId == ""
-            column navigationKey=`${e.id}` navigationScroll="sign-in-form" position="absolute" inset=0 display="flex" flex-direction="column"
+            column navigationKey=`${e.id}` navigationPresentation="modal" navigationDetent="large" navigationScroll="sign-in-form" position="absolute" inset=0 display="flex" flex-direction="column"
               header display="flex" align-items="center"
-                text "Mux" role="heading" aria-level=1 flex=1
+                button press=cancelLogin disabled=pending(signedIn) testId="cancel-login"
+                  text "Cancel"
+                text "Matrix" role="heading" aria-level=1 flex=1
                 button press=signIn disabled=(not canSignIn) buttonStyle="filled" color=((not canSignIn) ? "-exact-label" : appearance.onTint) testId="sign-in"
                   text "Sign In"
               list id="sign-in-form" appearance="auto" listStyle="inset-grouped" flex=1 min-height=0
@@ -1307,7 +1287,7 @@ component Multiplexer
                     row gap=8 testId="signing-in"
                       progress aria-label="Signing in"
                       text "Signing In…" color="-exact-secondary-label"
-          else
+          else if e.name == "home"
             // while searching, the search's results take the list's place, and the bar hides.
             column navigationKey=`${e.id}` navigationScroll=(searching ? "search-results" : "rooms") navigationBar="none"
               position="absolute" inset=0 display="flex" flex-direction="column"
@@ -1597,6 +1577,73 @@ component Multiplexer
             note="This iPhone reminds you at this time, and the chat stays under Reminders until you answer it.",
             picked=laterWhen, saving=pending(reminded), refused=remindRefused, choices=true, monday=laterMonday, choose=remindAt,
             pick=pickLater, close=closeLater, save=saveRemind)
+        if e.name == "sample" and sampling
+          column navigationKey=`${e.id}` navigationPresentation="fullscreen" navigationScroll="sample-rooms" position="absolute" inset=0 testId="sample-inbox"
+            header display="flex" align-items="center"
+              text (viewport.accessibilityTextSize ? "Try Mux" : "Sample Inbox") role="heading" aria-level=1 flex=1
+              button press=closeSample testId="leave-sample"
+                text "Done"
+            list id="sample-rooms" flex=1 min-height=0 overflow-x="hidden" testId="sample-rooms"
+              column gap=10 padding="8px 16px 12px" border-bottom="none"
+                row min-height=44 border-radius=22 backgroundMaterial="glass" align-items="center" gap=8 padding="0 14px"
+                  image "symbol:search" font-size="min(-exact-body, 26px)" color="-exact-secondary-label" aria-hidden=true
+                  input type="search" inputmode="text" enterkeyhint="search" value=sampleQuery input=findSample
+                    placeholder=(viewport.accessibilityTextSize ? "Search" : "Search chats and messages") aria-label="Search sample inbox" testId="sample-search"
+                    border="none" background-color="transparent" font-size="min(-exact-body, 28px)" flex=1 min-width=0 min-height=44
+                if sampleNeedle == ""
+                  text "Try a reply. Only you can see it. Done clears it." font="-exact-footnote" font-size="min(-exact-footnote, 24px)" color="-exact-secondary-label" text-align="center"
+              if sampleRows.length == 0 and sampleNeedle != ""
+                column gap=12 padding=24 align-items="center" border-bottom="none"
+                  text "No Chats Found" font="-exact-headline"
+                  button press=findSample("") buttonStyle="bordered" testId="sample-clear"
+                    text "Clear Search"
+              if sampleNeedle == "" and sampleGrid.length > 0
+                column padding=0 border-bottom="none"
+                  PinnedGrid(rooms=sampleGrid, open=openExample, aim=aimExample, menu="sample-pin-menu", selecting=false,
+                    chosen=[], busy=false, desktop=composerSurface.desktop)
+              for r in sampleRows key=r.id
+                button appearance="none" press=openExample(r.id) testId=`sample-${r.id}` aria-label=`${r.name}, ${networkName(r.network)}, ${preview(r)}`
+                  display="flex" flex-direction="row" align-items="center" width="100%" min-width=0 text-align="start" padding="0 16px" box-sizing="border-box"
+                  RoomFace(appearance=appearance, r=r, now=shown, offset=time.utcOffset, picture=true, largeText=viewport.accessibilityTextSize, desktop=composerSurface.desktop)
+            column id="sample-pin-menu" popover="auto" role="menu"
+              button press=pinExample(sampleTarget) popovertarget="sample-pin-menu" popovertargetaction="hide"
+                text "Unpin"
+        if e.name == "sampleRoom" and sampling
+          column navigationKey=`${e.id}` navigationBar="none" navigationScroll="sample-lines" position="absolute" inset=0 testId="sample-thread"
+            match sampleChat
+              case some(r)
+                view height=0 flex-shrink=0 aria-hidden=true
+                // at accessibility sizes reserve room for both lines of the title and the whole input.
+                column flex=1 min-height=0 overflow="hidden" margin-bottom=(sampleUnderGlass ? -100 : 0) margin-top=(composerSurface.desktop ? 0 : (sampleUnderGlass ? -62 : 106))
+                  list id="sample-lines" appearance="none" virtualized=true scroll-start="end" scrollFollowEnd=true flex=1 min-height=0
+                    -exact-scroll-edge-effect="none"
+                    padding-top=(sampleUnderGlass ? 162 : 8) padding-bottom=(sampleUnderGlass ? 100 : 8)
+                    for m in sampleLines key=m.id
+                      column align-items=(m.own ? "flex-end" : "flex-start") padding="2px 12px 8px"
+                        if not m.own and not r.isDirect
+                          text r.lastSender font="-exact-caption1" color="-exact-secondary-label" padding="0 12px 4px"
+                        view max-width=(viewport.accessibilityTextSize ? "90%" : "78%")
+                          Balloon(appearance=appearance, body=m.body, outgoing=m.own, tail=true, dimmed=false, identifier=m.id)
+                column flex-shrink=0 role="toolbar" toolbarPlacement="keyboard"
+                  ComposerRow(ready=true, groupedGlass=composerSurface.groupedGlass)
+                    column flex=1 min-width=0 border-radius=24 backgroundMaterial="glass" position="relative" press=focusExample retainFocus=true -exact-press-opacity=1
+                      row align-items="flex-end" padding="0 50px 0 16px"
+                        if not viewport.accessibilityTextSize and r.network != "matrix"
+                          ComposerNetwork(network=r.network)
+                        textarea id="sample-composer" value=sampleBody input=writeExample rows=1 field-sizing="content" max-height=140
+                          placeholder="Try a reply" aria-label="Sample reply" testId="sample-composer" flex=1 min-width=0 padding="13px 0"
+                          border="none" background-color="transparent" line-height=1.25
+                      button appearance="none" press=postExample disabled=(sampleBody.trim() == "") backgroundMaterial="glass" -exact-tint-color=appearance.bubble
+                        position="absolute" right=2 bottom=2 border-radius=22 width=44 height=44 retainFocus=true aria-label="Send sample reply" testId="sample-send"
+                        display="flex" align-items="center" justify-content="center"
+                        image "symbol:send" font-size="min(-exact-body, 22px)" color=appearance.onFill opacity=(sampleBody.trim() == "" ? 0.45 : 1)
+                ChatBar(desktop=composerSurface.desktop, name=r.name, picture=r.avatar, initials=r.initials, network=r.network,
+                  unread=sampleOthers, back=back, pinned=samplePins.includes(r.id), pin=pinExample(r.id), muted=r.muted, mute=muteExample,
+                  markUnread=unreadExample, info=explainSample, covered=false, tabs=[], shown=r.id, switchTo=openExample,
+                  largeText=viewport.accessibilityTextSize, solid=viewport.prefersReducedTransparency, dark=(viewport.prefersColorScheme == "dark"))
+              case none
+                button press=back buttonStyle="bordered" testId="sample-return"
+                  text "Back to sample inbox"
         if e.name == "loginHelp"
           LoginHelp(route=`${e.id}`, close=back)
         if e.name == "settings"
@@ -2179,6 +2226,10 @@ component Multiplexer
       dialog id="later-refused" role="alertdialog" aria-label="Couldn’t Schedule"
         text laterProblem(laterRefused)
         button commandfor="later-refused" command="close" testId="later-refused-ok"
+          text "OK"
+      dialog id="about-sample" role="alertdialog" aria-label="Sample conversation"
+        text "These chats are fictional. Your replies stay on this device until you leave the sample inbox."
+        button commandfor="about-sample" command="close"
           text "OK"
       dialog id="sign-in-failed" role="alertdialog" aria-label="Couldn’t Sign In"
         text problem testId="problem"
