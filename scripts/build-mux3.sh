@@ -13,6 +13,7 @@ for tool in contract exact exact-apple-tool; do
 done
 sdk="$root/apps/multiplexer/modules/apple"
 minimum="$(plutil -extract host.ios.minimumOS raw "$app/app.json")"
+build_number="$(plutil -extract host.ios.buildNumber raw "$app/app.json")"
 platform="${1:-simulator}"
 case "$platform" in
   simulator)
@@ -106,6 +107,7 @@ plutil -replace CFBundleURLTypes -json '[{"CFBundleURLSchemes":["mux3-experiment
 sips -z 320 320 "$assets/mux-icon.png" --out MuxMark.png >/dev/null
 plutil -replace CFBundleName -string Mux Info.plist
 plutil -replace CFBundleDisplayName -string "Mux 3" Info.plist
+plutil -replace CFBundleVersion -string "$build_number" Info.plist
 plutil -replace CFBundleIconFiles -json '["Mux120.png","Mux180.png"]' Info.plist
 if [[ "$platform" == simulator ]]; then
   codesign --force --sign - --preserve-metadata=entitlements . >&2

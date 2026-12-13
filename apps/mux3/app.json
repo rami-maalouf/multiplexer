@@ -3,7 +3,14 @@
   "short_name": "Mux",
   "id": "com.ramimaalouf.multiplexer.exact3",
   "app": { "id": "com.ramimaalouf.multiplexer.exact3", "name": "Mux" },
-  "host": { "ios": { "minimumOS": "17.0", "deviceFamily": ["iphone", "ipad"], "statusBarHidden": false } },
+  "host": {
+    "ios": {
+      "buildNumber": "2",
+      "minimumOS": "17.0",
+      "deviceFamily": ["iphone", "ipad"],
+      "statusBarHidden": false
+    }
+  },
   "apple": {
     "permissions": {
       "NSMicrophoneUsageDescription": "Record voice messages for your chats.",
