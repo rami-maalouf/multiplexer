@@ -167,8 +167,8 @@ struct InboxScreen: View {
                             Button("Scheduled messages", systemImage: "clock") { sheet = .scheduled }
                         }
                         Button("Select chats", systemImage: "checkmark.circle") { selecting = true }
-                        Button("Settings", systemImage: "gearshape") { open("/settings") }
                     }
+                    Button("Settings", systemImage: "gearshape") { open("/settings") }
                 } label: {
                     HStack(spacing: 6) {
                         Text(model.listTitle)

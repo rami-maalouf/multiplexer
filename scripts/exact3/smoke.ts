@@ -258,13 +258,27 @@ async function pasteAttachments() {
   console.log('Photo and PDF paste required review. Cancel kept the draft. The other account fetched both uploads and received a web link as text.');
 }
 
+async function openSettings() {
+  await press('Inbox menu', inboxMenuRoles, true);
+  const item = await stableTarget('Settings menu item', n => n.kind === 'button' && n.label === 'Settings');
+  drive('press', '@' + item.node.ref, '--settle');
+  await find('Settings', 'text', true);
+}
+
 async function signOut(checkCancellation = false) {
   await press('Back', 'button', true);
-  await press('Inbox menu', inboxMenuRoles, true);
-  await press('Settings');
+  await openSettings();
+  await confirmSignOut(checkCancellation);
+}
+
+async function confirmSignOut(checkCancellation = false) {
   const title = 'Sign out of Mux?';
   async function choose(action: 'Cancel' | 'Sign out') {
-    await press('Sign out', 'button', true);
+    // on a compact phone the row starts below the visible part of the list.
+    const isRow = (n: Node) => n.kind === 'button' && n.label === 'Sign out';
+    if (!nodes().some(n => isRow(n) && n.hittable)) drive('gesture', 'pan', '180', '470', '0', '-255', '430');
+    const row = await stableTarget('sign-out row', isRow);
+    drive('press', '@' + row.node.ref, '--settle');
     // the settings row behind the alert can still be reported as hittable.
     await waitFor(action + ' in the sign-out alert', async () => {
       const tree = nodes();
@@ -292,6 +306,57 @@ async function signOut(checkCancellation = false) {
   }
   await choose('Sign out');
   await find('Sign in with Matrix');
+}
+
+async function copyAccountID(expected: string, offline: boolean) {
+  const { node, tree } = await stableTarget('Matrix ID', n => n.kind === 'button' && n.label === 'Copy Matrix ID');
+  if (node.value !== expected || !node.rect || node.rect.height < 44) throw Error('inaccessible Matrix ID');
+  const connectedOnly = ['Sign out', 'Send read receipts', 'Use names from Contacts', 'Restore message keys'];
+  if (offline && tree.some(n => connectedOnly.includes(n.label ?? ''))) throw Error('online control in offline Settings');
+  if (offline && !tree.some(n => n.label === 'Retry' && n.hittable && n.rect && n.rect.height >= 44))
+    throw Error('missing full-size retry action in offline Settings');
+  const reset = Bun.spawnSync(['xcrun', 'simctl', '--set', devices, 'pbcopy', phone], {
+    env, stdin: Buffer.from('new copy required'),
+  });
+  if (reset.exitCode !== 0) throw Error('could not reset the simulator clipboard');
+  drive('press', '@' + node.ref, '--settle');
+  await waitFor('exact Matrix ID on clipboard', async () => sim('pbpaste', phone) === expected);
+  await find('Copy Matrix ID', 'button', true);
+}
+
+async function accountSettings() {
+  const id = await fixture.ownerID();
+  await open(bundle);
+  await signIn('test1');
+  await openChat('Ferry plans');
+  await find('Island trip note 52');
+  await press('Back', 'button', true);
+  await openSettings();
+  await copyAccountID(id, false);
+  const sessions = await fixture.sessionCount();
+  run(args('open', 'com.apple.springboard'), 'open');
+  sim('terminate', phone, bundle);
+  await fixture.stop();
+  const pid = await open(bundle);
+  await find('Retry', 'button', true);
+  await copyAccountID(id, true);
+  await press('Back', 'button', true);
+  await openSettings();
+  await copyAccountID(id, true);
+  await fixture.start();
+  await press('Retry', 'button', true);
+  await find('Send read receipts', undefined, true, 90_000);
+  await copyAccountID(id, false);
+  if (processId() !== pid || await fixture.sessionCount() !== sessions)
+    throw Error('reconnecting in Settings restarted the app or changed the server session');
+  await confirmSignOut();
+  await waitFor('session revoked', async () => await fixture.sessionCount() === 2);
+  await press('Explore sample inbox');
+  await openSettings();
+  await find('Leave sample inbox', 'button', true);
+  if (nodes().some(n => n.label === 'Copy Matrix ID' || n.label?.includes(id) || n.value === id))
+    throw Error('previous account in sample settings');
+  console.log('Settings copied the exact ID online and offline. Retry kept the session. Sign-out cleared the account.');
 }
 
 async function interruptedScroll(pid: string) {
@@ -363,8 +428,7 @@ async function permissions() {
   await press('Done', 'button', true);
   await press('Back', 'button', true);
   await find('Ferry plans, Reminder', 'button');
-  await press('Inbox menu', inboxMenuRoles, true);
-  await press('Settings');
+  await openSettings();
   await find('Allow contact access');
   await visitSettings();
   await find('Allow contact access');
@@ -396,8 +460,7 @@ async function reminderTap(mode: 'cold' | 'warm' | 'draft') {
     await type('Message', draft);
     await waitFor('typed draft', async () => nodes().some(n => n.value === draft));
   } else {
-    await press('Inbox menu', inboxMenuRoles, true);
-    await press('Settings');
+    await openSettings();
     await find('Sign out', 'button');
   }
   run(args('open', 'com.apple.springboard'), 'open');
@@ -422,7 +485,9 @@ async function reminderTap(mode: 'cold' | 'warm' | 'draft') {
   await find(marker);
   if (nodes().some(n => n.value === draft)) throw Error('another conversation’s draft followed the tap');
   await press('Back', 'button', true);
-  await find('Inbox menu', inboxMenuRoles, true);
+  // let the restored route finish closing before the next background and termination.
+  await stableTarget('updated inbox after reminder', n => n.kind === 'button' &&
+    n.label?.startsWith('Ferry plans') === true && n.label.includes(marker));
   if (mode === 'draft') {
     await openChat('Private ferry notes');
     await waitFor('draft in its original chat', async () => nodes().some(n => n.value === draft));
@@ -493,8 +558,7 @@ async function recover() {
       tree.some(n => n.kind === 'button' && actions.includes(n.label ?? '')))
     throw Error('locked placeholder offered message actions');
   await press('Back', 'button', true);
-  await press('Inbox menu', inboxMenuRoles, true);
-  await press('Settings');
+  await openSettings();
   await fillSecret('Recovery key', '   ');
   if (!nodes().some(n => n.label === 'Restore message keys' && n.enabled === false))
     throw Error('blank recovery key was accepted');
@@ -542,6 +606,7 @@ async function exercise() {
   if (Bun.argv.includes('--paste')) return pasteAttachments();
   if (Bun.argv.includes('--reminders')) return reminders();
   if (Bun.argv.includes('--permissions')) return permissions();
+  if (Bun.argv.includes('--account')) return accountSettings();
   if (Bun.argv.includes('--recovery')) return recover();
   const copy = join(scratch, 'Peer.app');
   cpSync(app, copy, { recursive: true });

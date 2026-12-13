@@ -69,6 +69,12 @@ export class Fixture {
     return { server: this.base, user, password: this.password };
   }
 
+  async ownerID(): Promise<string> {
+    const { user_id } = await this.api('account/whoami', this.owner);
+    if (typeof user_id !== 'string' || !user_id.startsWith('@test1:')) throw Error('unexpected fixture owner');
+    return user_id;
+  }
+
   async send(body: string) {
     await this.api(this.room + '/send/m.room.message/' + crypto.randomUUID(), this.peer,
       { msgtype: 'm.text', body }, 'PUT');
@@ -109,8 +115,7 @@ export class Fixture {
 
   // reschedule an existing reminder from another session so the test needn't wait an hour.
   async moveReminder(seconds: number) {
-    const { user_id } = await this.api('account/whoami', this.owner);
-    const path = 'user/' + encodeURIComponent(user_id) + '/account_data/com.ramimaalouf.multiplexer.reminders';
+    const path = 'user/' + encodeURIComponent(await this.ownerID()) + '/account_data/com.ramimaalouf.multiplexer.reminders';
     const state = await this.api(path, this.owner);
     const entry = state.reminders?.[decodeURIComponent(this.room.slice('rooms/'.length))];
     if (!entry?.set) throw Error('Mux did not save the reminder');
@@ -121,9 +126,8 @@ export class Fixture {
 
   private encryptedRoom = '';
   async encryptedChat() {
-    const { user_id } = await this.api('account/whoami', this.owner);
     const { room_id } = await this.api('createRoom', this.peer, {
-      name: 'Private ferry notes', preset: 'private_chat', invite: [user_id],
+      name: 'Private ferry notes', preset: 'private_chat', invite: [await this.ownerID()],
       initial_state: [{ type: 'm.room.encryption', state_key: '', content: { algorithm: 'm.megolm.v1.aes-sha2' } }],
     });
     this.encryptedRoom = 'rooms/' + encodeURIComponent(room_id);

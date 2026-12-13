@@ -145,13 +145,22 @@ struct OfflineNotice: View {
 
     var body: some View {
         HStack {
-            Label(model.reconnecting ? "Reconnecting…" : "Offline · Saved chats", systemImage: "wifi.slash")
-                .font(.subheadline).foregroundStyle(.secondary)
-            Spacer()
-            if !model.reconnecting {
-                Button("Retry") { model.requestRefresh() }.font(.subheadline.bold())
+            ViewThatFits(in: .horizontal) {
+                Label(model.reconnecting ? "Reconnecting…" : "Offline · Saved chats", systemImage: "wifi.slash")
+                    .fixedSize()
+                Text(model.reconnecting ? "Reconnecting…" : "Offline")
             }
-        }.padding(.horizontal).padding(.vertical, 8)
+            .font(.subheadline).foregroundStyle(.secondary)
+            Spacer(minLength: 8)
+            if !model.reconnecting {
+                Button { model.requestRefresh() } label: {
+                    Text("Retry").font(.subheadline.bold())
+                        .frame(minWidth: 44, minHeight: 44)
+                        .contentShape(Rectangle())
+                }
+                .fixedSize()
+            }
+        }.padding(.horizontal, 16).frame(minHeight: 44)
     }
 }
 

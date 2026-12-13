@@ -10,9 +10,7 @@ component App:
     nav = push(nav, url)
   action showReminder(url: string):
     nav = replace(nav, url)
-  action close(value: string):
-    nav = back(nav)
-  action threadMessage(value: string):
+  action detailMessage(value: string):
     if value == "":
       nav = back(nav)
     else:
@@ -24,6 +22,6 @@ component App:
           if entry.name == "inbox":
             mux-inbox testId="inbox" message=open width="100%" height="100%"
           if entry.name == "chat":
-            mux-thread testId="thread" room=entry.params.id message=threadMessage change=showReminder width="100%" height="100%"
+            mux-thread testId="thread" room=entry.params.id message=detailMessage change=showReminder width="100%" height="100%"
           if entry.name == "settings":
-            mux-settings testId="settings" message=close change=showReminder width="100%" height="100%"
+            mux-settings testId="settings" message=detailMessage change=showReminder width="100%" height="100%"

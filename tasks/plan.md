@@ -4,6 +4,8 @@ Mux (formerly Multiplexer) combines many chat networks into one inbox on a serve
 
 ## Status
 
+**Offline Settings on Exact 3 (2026-12-12).** The [iPhone experiment](../docs/exact3.md) can reopen Settings offline and copy the account's Matrix ID through the Exact clipboard command. Line breaks are for display only. Privacy, key backup and sign-out return after Retry restores the session. The compact-phone check covers both appearances, the largest text setting and the sample inbox after sign-out.
+
 **[Two independent iOS fixes](../docs/exact3.md#two-small-fixes-for-review) (2026-12-12).** The first unblocks development builds by updating two test inputs. The second restores image loading from the IPv6 loopback address. Each passed its own failing check on upstream `e8285f9b`. Both are in the experiment. The original app still has 14 import and export errors on that revision.
 
 **Composer paste on Exact 3 (2026-12-12).** Hold Message to paste a photo or file. Mux reviews one attachment at a time, carries the caption over from the draft and keeps the original draft on Cancel. Text and web links stay editable. The [test](../docs/exact3.md) checks what a second account actually downloads.

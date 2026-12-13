@@ -54,6 +54,7 @@ final class Messenger: ObservableObject {
         alerts.update(ReminderPlan(scope: scope, chats: chats), force: force)
     }
     private(set) var account: MatrixAccount?
+    private(set) var accountID: String?
     var sample: SampleInbox?
     var sampleMerges: [String: [Chat]] = [:]
     @Published var drafts: [String: ComposerDraft] = [:]
@@ -109,6 +110,7 @@ final class Messenger: ObservableObject {
         reminderScope = stored.store
         let snapshot = await cache.read()
         guard self.cache === cache, !Task.isCancelled else { return }
+        accountID = stored.session.userId
         recent = snapshot
         if phase == .restoring, detailOwner == nil, openedReminder == nil {
             launchToken = snapshot.resumeToken
@@ -183,6 +185,7 @@ final class Messenger: ObservableObject {
 
     private func connect(_ account: MatrixAccount) {
         self.account = account
+        accountID = try? account.userId
         phase = .connected
         contacts.changed = { [weak self] in self?.updateContacts() }
         updateContacts()
@@ -422,7 +425,8 @@ final class Messenger: ObservableObject {
     }
 
     func signOut() async -> Bool {
-        guard !signingOut, !restoringKeys, phase != .offline else { return false }
+        guard !signingOut, !restoringKeys, !updatingContacts,
+              isSample || (phase == .connected && account != nil) else { return false }
         signingOut = true
         defer { signingOut = false }
         if let account {
@@ -480,6 +484,7 @@ final class Messenger: ObservableObject {
         active?.close()
         account?.onChange { _ in }
         account = nil
+        accountID = nil
         keyBackup = nil
         scheduling = false
         scheduledRevision = 0

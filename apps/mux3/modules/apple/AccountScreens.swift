@@ -114,11 +114,13 @@ struct LoginSheet: View {
 struct SettingsScreen: View {
     @ObservedObject var model: Messenger
     var back: () -> Void
+    var copyText: (String) -> Void
     @AppStorage("accent") private var accent = Accent.blue
     @AppStorage("receipts") private var receipts = false
     @State private var confirm = false
     @Environment(\.dynamicTypeSize) private var type
     @State private var profile: OwnProfile?
+    @State private var copies = 0
     @State private var key = ""
     @FocusState private var enteringKey: Bool
     @State private var recoveryProblem: String?
@@ -143,6 +145,43 @@ struct SettingsScreen: View {
             } catch {
                 recoveryProblem = "Couldn’t restore message keys. Check your connection and try again."
             }
+        }
+    }
+
+    @ViewBuilder private var identity: some View {
+        if model.isSample {
+            VStack(alignment: .leading, spacing: 3) {
+                Text("Sample inbox").font(.headline)
+                Text("Changes stay in this preview.").font(.subheadline).foregroundStyle(.secondary)
+            }
+        } else if let id = model.accountID, model.phase == .connected || model.phase == .offline {
+            let displayID = id.replacingOccurrences(of: ":", with: ":\u{200b}")
+                .replacingOccurrences(of: ".", with: ".\u{200b}")
+            Button {
+                copyText(id)
+                copies += 1
+            } label: {
+                VStack(alignment: .leading, spacing: 3) {
+                    HStack(spacing: 8) {
+                        Text(profile?.displayName ?? "Matrix").font(.headline)
+                        Spacer(minLength: 0)
+                        Image(systemName: "doc.on.doc").foregroundStyle(accent.color)
+                            .symbolEffect(.bounce, value: copies)
+                    }
+                    Text(verbatim: displayID).font(.subheadline).foregroundStyle(.secondary)
+                }
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(minHeight: 44)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Copy Matrix ID")
+            .accessibilityValue(Text(verbatim: id))
+            .disabled(model.signingOut)
+        } else if model.phase == .signedOut || model.phase == .unavailable {
+            Button(model.phase == .signedOut ? "Return to sign-in" : "Return to session recovery", action: back)
+        } else {
+            ProgressView()
         }
     }
 
@@ -172,6 +211,7 @@ struct SettingsScreen: View {
                 Spacer()
                 Color.clear.frame(width: 44, height: 44)
             }.padding(.horizontal).padding(.vertical, 6)
+            if model.phase == .offline { OfflineNotice(model: model) }
             List {
                 Section {
                     let layout = type.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 12)) : AnyLayout(HStackLayout(spacing: 14))
@@ -182,12 +222,12 @@ struct SettingsScreen: View {
                             Image(uiImage: UIImage(named: "MuxMark.png") ?? UIImage()).resizable().frame(width: 56, height: 56)
                                 .clipShape(RoundedRectangle(cornerRadius: 14))
                         }
-                        VStack(alignment: .leading, spacing: 3) {
-                            Text(model.isSample ? "Sample inbox" : profile?.displayName ?? "Matrix").font(.headline)
-                            Text(model.isSample ? "Changes stay in this preview." : profile?.userId ?? "Signed in")
-                                .font(.subheadline).foregroundStyle(.secondary)
-                        }
+                        identity
                     }.padding(.vertical, 4)
+                } footer: {
+                    if model.phase == .offline {
+                        Text("Reconnect to change privacy settings, restore keys or sign out.")
+                    }
                 }
                 Section("Appearance") {
                     LazyVGrid(columns: [GridItem(.adaptive(minimum: 44), spacing: 4)], spacing: 6) {
@@ -257,13 +297,15 @@ struct SettingsScreen: View {
                         backupNote
                     }
                 }
-                Section {
-                    Button(model.isSample ? "Leave sample inbox" : "Sign out", role: .destructive) {
-                        confirm = true
-                    }.disabled(model.signingOut || model.updatingContacts || model.restoringKeys)
-                    if let notice = model.notice { Text(notice).foregroundStyle(.secondary) }
-                } footer: {
-                    Text("Exact 3 · Matrix SDK \(MatrixCore.sdkCommit().prefix(8))")
+                if model.isSample || model.account != nil {
+                    Section {
+                        Button(model.isSample ? "Leave sample inbox" : "Sign out", role: .destructive) {
+                            confirm = true
+                        }.disabled(model.signingOut || model.updatingContacts || model.restoringKeys)
+                        if let notice = model.notice { Text(notice).foregroundStyle(.secondary) }
+                    } footer: {
+                        Text("Exact 3 · Matrix SDK \(MatrixCore.sdkCommit().prefix(8))")
+                    }
                 }
             }
             .safeAreaPadding(.bottom, enteringKey ? 36 : 0)
@@ -276,7 +318,10 @@ struct SettingsScreen: View {
             }
         }
         .task(id: model.account.map(ObjectIdentifier.init)) {
-            profile = try? await model.account?.ownProfile()
+            profile = nil
+            guard let account = model.account, let loaded = try? await account.ownProfile(),
+                  model.account === account, !Task.isCancelled else { return }
+            profile = loaded
         }
         .task(id: model.account.map(ObjectIdentifier.init)) { await model.checkKeyBackup() }
         .onDisappear { key = "" }

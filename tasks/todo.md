@@ -2,6 +2,7 @@
 
 ## Exact 3 iPhone experiment (2026-12-12)
 
+- [x] Restore Settings while the server is offline and reproduce a silent sign-out failure. Keep the account ID and accent available, hide controls that need a live session and reconnect with Retry. Compare the copied ID with the server online and offline, including on the smallest phone at the largest text size. Check that the sample inbox cannot expose the old account after sign-out.
 - [x] On iPhone SE at the largest text size, reproduce the clipped exit prompt. Check Cancel and Leave in the sample inbox and all six 44-point color targets. Check the signed-in alert on iPhone 17 Pro against the server. Cancel must keep the session and Sign out must remove it.
 - [x] [Isolate two upstream fixes](../docs/exact3.md#two-small-fixes-for-review). Reproduce the development build and IPv6 loopback failures on `e8285f9b`, check each patch on its own and rerun both tests together. Keep the diffs local.
 - [x] After a Copy menu timeout, observe a received photo grow from 164 to 224 points while loading. Wait for a hittable bubble and a stable menu before each press. Repeat five incoming copies, then rerun the complete offline and recovery checks with the changed driver.
