@@ -32,7 +32,7 @@ const sim = (...words: string[]) => run(['xcrun', 'simctl', '--set', devices, ..
 const drive = (...words: string[]) => run(args(...words), 'agent-device ' + words[0]);
 
 type Node = {
-  ref: string, kind: string, label?: string, placeholder?: string, value?: string,
+  ref: string, kind: string, depth: number, label?: string, placeholder?: string, value?: string,
   enabled?: boolean, hittable?: boolean, rect?: { x: number, y: number, width: number, height: number }
 };
 function nodes(): Node[] {
@@ -258,16 +258,39 @@ async function pasteAttachments() {
   console.log('Photo and PDF paste required review. Cancel kept the draft. The other account fetched both uploads and received a web link as text.');
 }
 
-async function signOut() {
+async function signOut(checkCancellation = false) {
   await press('Back', 'button', true);
   await press('Inbox menu', inboxMenuRoles, true);
   await press('Settings');
-  await press('Sign out');
-  await find('Sign out of Mux?');
-  // the underlying settings row can stay hittable under a popover.
-  const buttons = nodes().filter(n => n.kind === 'button' && n.label === 'Sign out');
-  if (!buttons.length) throw Error('missing sign-out confirmation');
-  drive('press', '@' + buttons.at(-1)!.ref);
+  const title = 'Sign out of Mux?';
+  async function choose(action: 'Cancel' | 'Sign out') {
+    await press('Sign out', 'button', true);
+    // the settings row behind the alert can still be reported as hittable.
+    await waitFor(action + ' in the sign-out alert', async () => {
+      const tree = nodes();
+      const start = tree.findIndex(n => n.label === title && (n.kind === 'group' || n.kind === 'alert'));
+      const alert = tree[start];
+      if (!alert) return false;
+      for (const node of tree.slice(start + 1)) {
+        if (node.depth <= alert.depth) break;
+        if (node.kind !== 'button' || node.label !== action || !node.hittable) continue;
+        drive('press', '@' + node.ref, '--settle');
+        return true;
+      }
+      return false;
+    });
+  }
+  if (checkCancellation) {
+    const before = await fixture.sessionCount();
+    await choose('Cancel');
+    await waitFor('return to settings', async () => {
+      const tree = nodes();
+      return !tree.some(n => n.label === title) &&
+        tree.some(n => n.kind === 'button' && n.label === 'Sign out' && n.hittable);
+    });
+    if (await fixture.sessionCount() !== before) throw Error('Cancel changed the server session');
+  }
+  await choose('Sign out');
   await find('Sign in with Matrix');
 }
 
@@ -347,9 +370,9 @@ async function permissions() {
   await find('Allow contact access');
   await press('Back', 'button', true);
   await openChat('Ferry plans');
-  await signOut();
+  await signOut(true);
   await waitFor('session revoked', async () => await fixture.sessionCount() === 2);
-  console.log('Denied microphone, notification and contact access opened Settings. The chat and reminder survived each return.');
+  console.log('Denied access opened Settings. The chat and reminder survived. Cancel kept the session until sign-out.');
 }
 
 async function reminderTap(mode: 'cold' | 'warm' | 'draft') {

@@ -2,6 +2,7 @@
 
 ## Exact 3 iPhone experiment (2026-12-12)
 
+- [x] On iPhone SE at the largest text size, reproduce the clipped exit prompt. Check Cancel and Leave in the sample inbox and all six 44-point color targets. Check the signed-in alert on iPhone 17 Pro against the server. Cancel must keep the session and Sign out must remove it.
 - [x] [Isolate two upstream fixes](../docs/exact3.md#two-small-fixes-for-review). Reproduce the development build and IPv6 loopback failures on `e8285f9b`, check each patch on its own and rerun both tests together. Keep the diffs local.
 - [x] After a Copy menu timeout, observe a received photo grow from 164 to 224 points while loading. Wait for a hittable bubble and a stable menu before each press. Repeat five incoming copies, then rerun the complete offline and recovery checks with the changed driver.
 - [x] Reproduce the missing Paste action after copying a chat photo. Check review, Cancel with a draft, and delivery of a captioned photo, a PDF from another app and a web link. Verify byte counts and signatures from the other account. Check that editing a sent message suppresses attachment paste. Exercise wrapping at normal and largest text sizes.

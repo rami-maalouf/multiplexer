@@ -190,12 +190,13 @@ struct SettingsScreen: View {
                     }.padding(.vertical, 4)
                 }
                 Section("Appearance") {
-                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 36))], spacing: 10) {
+                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 44), spacing: 4)], spacing: 6) {
                         ForEach(Accent.allCases, id: \.self) { value in
                             Button { accent = value } label: {
                                 Circle().fill(value.color).frame(width: 34, height: 34)
                                     .overlay { if accent == value { Image(systemName: "checkmark").font(.system(size: 16, weight: .bold)).foregroundStyle(.white) } }
-                                    .frame(minHeight: 44)
+                                    .frame(minWidth: 44, minHeight: 44)
+                                    .contentShape(Rectangle())
                             }
                             .buttonStyle(.plain).accessibilityLabel(value.rawValue)
                             .accessibilityAddTraits(value == accent ? .isSelected : [])
@@ -268,8 +269,9 @@ struct SettingsScreen: View {
             .safeAreaPadding(.bottom, enteringKey ? 36 : 0)
         }
         .tint(accent.color)
-        .confirmationDialog(model.isSample ? "Discard sample changes?" : "Sign out of Mux?", isPresented: $confirm, titleVisibility: .visible) {
-            Button(model.isSample ? "Leave preview" : "Sign out", role: .destructive) {
+        .alert(model.isSample ? "Discard sample edits?" : "Sign out of Mux?", isPresented: $confirm) {
+            Button("Cancel", role: .cancel) {}
+            Button(model.isSample ? "Leave" : "Sign out", role: .destructive) {
                 Task { if await model.signOut() { back() } }
             }
         }
