@@ -29,6 +29,10 @@ the two anchors it applied the patches for all 240 retired seeds, together
 and individually. The same simulator development build then produced a
 launchable app. No changes to image clipping or keyboard layout were needed.
 
+At upstream revision `e8285f9b` the registration test still failed on
+`ImageView.swift`. With only the test table updated, the two registration
+tests and `retired_swift_seeds_have_full_out_of_band_parity` passed.
+
 ## What would help
 
 Run the existing registration test whenever a Swift source named in the

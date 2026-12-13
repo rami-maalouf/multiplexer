@@ -2,6 +2,7 @@
 
 ## Exact 3 iPhone experiment (2026-12-12)
 
+- [x] [Isolate two upstream fixes](../docs/exact3.md#two-small-fixes-for-review). Reproduce the development build and IPv6 loopback failures on `e8285f9b`, check each patch on its own and rerun both tests together. Keep the diffs local.
 - [x] Reproduce the missing Paste action after copying a chat photo. Check review, Cancel with a draft, and delivery of a captioned photo, a PDF from another app and a web link. Verify byte counts and signatures from the other account. Check that editing a sent message suppresses attachment paste. Exercise wrapping at normal and largest text sizes.
 - [ ] On a signed iPhone, copy a photo from Photos and an attachment from Files. Verify the offered representation, review and cancellation on each source. Providers that supply only a path need Choose file.
 

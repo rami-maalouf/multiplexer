@@ -181,6 +181,31 @@ retained the alternative name, pronunciation hint, iOS 17 target, iPhone
 family, status bar choice and camera explanation. Only the main patch
 went into the Mux kits.
 
+### Two small fixes for review
+
+The local `research/mux3/review/` directory contains two independent diffs.
+Both are already included in each full framework patch. Use these smaller
+files only on an unpatched checkout. Each was tested separately against
+[upstream e8285f9b](https://github.com/expo/exact3/tree/e8285f9b0ab2ccda871a131cdf568ee082c15011).
+
+Start with `ios-development-seeds.patch`. The development builder could
+no longer find the image clipping and navigation bar expressions it needed
+to instrument. This patch updates only `apple/tests/seed_patches.json`.
+The test failed on the original image expression. Both registration tests
+and the check for all 240 retired cases passed after the change.
+
+`apple-ipv6-loopback.patch` changes only the Apple image loader. The
+transport check rejected `http://[::1]/a` when Foundation kept the brackets
+in the parsed host. It passed with the loopback comparison corrected.
+
+To repeat each check, run its command from the clean checkout, apply the
+corresponding patch with `git apply`, and repeat the same command.
+
+```sh
+cargo test --locked -p exact-apple-tool --lib seed_patches
+cargo test --locked -p exact-apple-session --test source_contract apple_off_main_lookup_scroll_priority_backoff_and_transport_invariants_hold_1240_005
+```
+
 ## Repeat the checks
 
 ```sh
@@ -274,9 +299,10 @@ badges use fixture data. No real bridge accounts were connected.
 
 ## Direct import of the shipping app
 
-The full check on `79621c62`, `9a004608` and the local branch at
-`accba8f9` produced the same six unavailable imports and eight missing
-exports as the earlier experiment below.
+The full check on `79621c62`, `9a004608`, upstream `e8285f9b` and the
+local branch at `accba8f9` produced the same six unavailable imports and
+eight missing exports as the earlier experiment below. The two most recent
+runs agreed on every diagnostic, source file and message.
 
 The shipping app still uses the [pinned Apple host](../patches/exact/README.md).
 On 2026-12-12 the Exact 3 checkout at
