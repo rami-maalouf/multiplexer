@@ -2,6 +2,7 @@
 
 ## Simplicity and performance audit (2026-12-13)
 
+- [x] Send only the [approved diary](../apps/multiplexer/.exact/diary/sent/2026-12-13-resource-review.md) to the Exact team. Verify that 22 other diaries and four command log entries remain unchanged and unsent.
 - [x] Review the Exact app, native module, MatrixCore, CLI, website and SDK build paths. Record [prioritized findings and checks](../docs/reviews/2026-12-13-simplicity-and-performance.md) separately from implementation work.
 - [x] Isolate retry after a first-sync timeout, buffered history, link preview requests, ordered media sends, phone matching and website animation updates with synthetic inputs. No account or device was used.
 - [x] Run 83 app, 39 script and 21 demo tests. Nine checks require a simulator or distribution artifacts. The adjacent Exact checkout lacked the pinned notification receiver. Setting `EXACT2` to the verified build 17 integration resolved that test failure.
