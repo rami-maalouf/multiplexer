@@ -1,5 +1,11 @@
 # Mux: tasks
 
+## Simplicity and performance audit (2026-12-13)
+
+- [x] Review the Exact app, native module, MatrixCore, CLI, website and SDK build paths. Record [prioritized findings and checks](../docs/reviews/2026-12-13-simplicity-and-performance.md) separately from implementation work.
+- [x] Isolate retry after a first-sync timeout, buffered history, link preview requests, ordered media sends, phone matching and website animation updates with synthetic inputs. No account or device was used.
+- [x] Run 83 app, 39 script and 21 demo tests. Nine checks require a simulator or distribution artifacts. The adjacent Exact checkout lacked the pinned notification receiver. Setting `EXACT2` to the verified build 17 integration resolved that test failure.
+
 ## Welcome and sample inbox (2026-12-13)
 
 - [x] Start with the build 16 sign-in screen and the Mux 3 welcome and sample conversations. Use the pinned Exact 2 Apple host at `79621e7ce`. Keep the app's sign-in, help and signed-in inbox paths.

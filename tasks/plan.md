@@ -4,6 +4,8 @@ Mux (formerly Multiplexer) combines many chat networks into one inbox on a serve
 
 ## Status
 
+**Simplicity and performance review (2026-12-13).** The [audit of `1fbc7b2`](../docs/reviews/2026-12-13-simplicity-and-performance.md) prioritizes automated write restrictions, sync retry and room transitions. The clearest measured UI opportunity was a half-second wait before revealing history already in memory. The review records proposed changes and verification criteria. Build 17 is unchanged.
+
 **Try Mux before signing in (2026-12-13, Exact 2 build 17).** The [welcome screen](../apps/multiplexer/welcome.contract) brings the two choices from the Mux 3 experiment to the original app. Sign in with Matrix opens the existing form and its account guide. Explore sample inbox opens twelve fictional conversations. The sample uses the regular pinned grid, inbox rows, chat bar, message bubbles and keyboard toolbar. [Sample state](../apps/multiplexer/sample-members.contract) lives only for this visit. Done clears replies, drafts, search and chat changes. An existing session still opens the regular inbox. The [shared iPhone preview](https://appdrop.app/d/nb2nfrv68c) serves build 17, revision 15, from `590375b`. The original iPhone installation also reports build 17.
 
 The next candidates from Mux 3 are a read-receipt preference, importing audio into the existing voice draft for review, and copying the full Matrix ID from Settings. Keep the inline recorder. A receipt preference needs separate handling for local read state and public receipts. The existing native test-account guard also protects unrelated writes and must stay independent of this preference.
