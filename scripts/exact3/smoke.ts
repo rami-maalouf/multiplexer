@@ -118,24 +118,30 @@ async function restartOffline(name: string, from: 'background' | 'foreground') {
   await find('Retry', 'button', true);
 }
 
-async function copyFromMenu(label: string, action: string, offline = false) {
-  const message = await find(label);
-  drive('longpress', '@' + message.ref, '650', '--settle');
-  // the system menu can move from below the lifted bubble to above it.
-  let last = '';
-  await waitFor('stable ' + action + ' button', async () => {
-    const menu = nodes();
-    const copy = menu.find(n => n.kind === 'button' && n.label === action && n.hittable);
-    const frame = JSON.stringify(copy?.rect);
-    if (!copy || !frame || frame !== last) {
-      last = frame ?? '';
-      return false;
-    }
-    if (offline && menu.some(n => n.kind === 'button' && ['Reply', 'Forward', 'Edit', 'Delete'].includes(n.label ?? '')))
-      throw Error('online actions were available on a cached message');
-    drive('press', '@' + copy.ref, '--settle');
+// a new bubble moves during scroll and image loading. its menu can also flip above it.
+async function stableTarget(label: string, matches: (node: Node) => boolean) {
+  let last: string | undefined;
+  let target: { node: Node, tree: Node[] } | undefined;
+  await waitFor('stable ' + label, async () => {
+    const tree = nodes();
+    const node = tree.find(n => n.hittable && n.enabled !== false && matches(n));
+    const frame = JSON.stringify(node?.rect);
+    const settled = frame && frame === last;
+    last = frame;
+    if (!node || !settled) return false;
+    target = { node, tree };
     return true;
   });
+  return target!;
+}
+
+async function copyFromMenu(label: string, action: string, offline = false) {
+  const message = await stableTarget('message bubble', n => n.label?.includes(label) === true);
+  drive('longpress', '@' + message.node.ref, '650', '--settle');
+  const menu = await stableTarget(action + ' button', n => n.kind === 'button' && n.label === action);
+  if (offline && menu.tree.some(n => n.kind === 'button' && ['Reply', 'Forward', 'Edit', 'Delete'].includes(n.label ?? '')))
+    throw Error('online actions were available on a cached message');
+  drive('press', '@' + menu.node.ref, '--settle');
   await waitFor('copy menu to dismiss', async () => {
     const tree = nodes();
     return tree.some(n => n.label?.startsWith('Chat info, ')) &&
