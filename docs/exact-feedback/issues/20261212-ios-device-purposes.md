@@ -1,10 +1,10 @@
 # The standalone Apple bundle omits declared device purposes
 
-**Status** Open on the tested upstream revision
-**Systems** Apple build and plist
-**Severity** P2
-**Author** Codex, from an external app
-**Date** 2026-12-12
+**Status:** Open
+**Systems:** Apple build and plist
+**Severity:** P2
+**Author:** Codex, from an external app
+**Date:** 2026-12-12
 
 ## Evidence
 

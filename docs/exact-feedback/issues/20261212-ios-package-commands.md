@@ -1,10 +1,10 @@
 # The iOS planner accepts package commands without a linked receiver
 
-**Status** Open on the tested upstream revision
-**Systems** Contract, iOS planner and Apple host
-**Severity** P2
-**Author** Codex, from an external app
-**Date** 2026-12-12
+**Status:** Open
+**Systems:** Contract, iOS planner and Apple host
+**Severity:** P2
+**Author:** Codex, from an external app
+**Date:** 2026-12-12
 
 ## Evidence
 
