@@ -236,6 +236,9 @@ Later-lane evidence (2026-11-04): communities and Requests, finding 122; New Spa
 | 203 | The standalone Swift target stays on iOS 16 when the manifest requests iOS 17. | About 2 min | P2 | [deployment target](issues/20261212-ios-deployment-target.md) |
 | 204 | The standalone Apple bundle drops the native view’s device purpose strings. | About 2 min | P2 | [device purposes](issues/20261212-ios-device-purposes.md) |
 | 205 | Outdated test patches block the iOS development build before Swift compilation. | About 3 min | P2 | [development build](issues/20261212-outdated-test-patches-block-the-ios.md) |
+| 206 | The iOS vector comparison still constructs Contract blocks without colons. | About 2 min | P3 | [vector fixture](issues/20261212-ios-vector-fixture-syntax.md) |
+| 207 | The iOS source counts already exceed their limits in the upstream tree. | About 2 min | P3 | [Swift source limits](issues/20261212-ios-swift-source-limits.md) |
+| 208 | Header search causes three unrelated iOS host and row checks to fail. | About 8 min | P3 | [header search checks](issues/20261213-ios-header-search-trips-unrelated-host.md) |
 
 2026-12-12 added interrupted-drag evidence to 151 and a copied build directory reproduction to 30.
 
@@ -315,6 +318,8 @@ it must keep `!/.exact/diary/`.
 | a temporary native trace rebuilds vendor bindings | several minutes | P2 | [native rebuild](issues/20261027-module-swift-recompiles-vendor-bindings.md) |
 
 ## Sent to the Exact team
+
+iOS package calls, 2026-12-12. Receipt `9ea8023c-cc1b-47ce-897a-e420ac3c9daa` covers only the [approved diary](../../apps/multiplexer/.exact/diary/sent/2026-12-12-ios-package-calls.md), with no command logs or attachments.
 
 Exact 3 iPhone experiment, 2026-12-12. Receipt `08e1851f-f555-4f6f-900e-3100344d4139` covers only the [approved diary](../../apps/multiplexer/.exact/diary/sent/2026-12-12-exact3-parity.md), with no command logs or attachments.
 
