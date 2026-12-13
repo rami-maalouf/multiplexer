@@ -15,6 +15,13 @@ The image clipping expression and the hidden navigation bar calculation had
 both changed. The development tool still searched for their old source text
 in `apple/tests/seed_patches.json`.
 
+After the focus and autofocus changes through `30cc576c`, three more
+expressions moved. On a separate integration at `be3ba0ba` with the two
+earlier replacements, the build stopped at `presents-dialog-before-apply`
+in `ApplierTake.swift`. The source check stopped at `accepts-wrong-base`
+in `ApplierApply.swift`. The `field-drops-authored-focus` handler moved
+from `Field.swift` to `FieldEvents.swift`.
+
 ## Reproduction
 
 Run the development build of a standalone iOS app. For a smaller check run
@@ -32,6 +39,11 @@ launchable app. No changes to image clipping or keyboard layout were needed.
 At upstream revision `e8285f9b` the registration test still failed on
 `ImageView.swift`. With only the test table updated, the two registration
 tests and `retired_swift_seeds_have_full_out_of_band_parity` passed.
+
+On a clean copy of `30cc576c` the first failure was `accepts-wrong-base`.
+Updating only the five substitutions in `apple/tests/seed_patches.json`
+made both registration tests and the parity check pass again. All 240
+cases still run. The production Swift files were unchanged in this check.
 
 ## What would help
 
