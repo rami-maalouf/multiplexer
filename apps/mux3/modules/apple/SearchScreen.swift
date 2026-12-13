@@ -51,12 +51,17 @@ struct SearchScreen: View {
     var thread: Conversation? = nil
     var open: (Chat, String?) -> Void
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.dynamicTypeSize) private var type
     @State private var query = SearchQuery()
     @State private var chats: [Chat] = []
     @State private var matches: [Match] = []
     @State private var loading = false
     @State private var failed = false
     @AppStorage("accent") private var accent = Accent.blue
+
+    private var empty: Bool { !loading && chats.isEmpty && matches.isEmpty }
+    private var inlineHint: Bool { type.isAccessibilitySize || model.phase == .offline || failed }
+    private var initial: Bool { query.words.isEmpty && query.kind == nil }
 
     var body: some View {
         NavigationStack {
@@ -69,49 +74,49 @@ struct SearchScreen: View {
                         ForEach(SearchKind.allCases.filter { thread != nil || $0 != .audio }, id: \.self) { filter($0) }
                     }.padding(.horizontal)
                 }.scrollIndicators(.hidden)
-                if model.phase == .offline {
-                    Text("Searching chats saved on this device").font(.footnote).foregroundStyle(.secondary)
-                }
-                if failed {
-                    InlineWarning(text: "Couldn’t search the message index. Showing local matches.") { query.retry += 1 }
-                }
                 List {
+                    if model.phase == .offline {
+                        Text(type.isAccessibilitySize ? "Saved chats only" : "Searching chats saved on this device")
+                            .font(.footnote).foregroundStyle(.secondary).listRowSeparator(.hidden)
+                    }
+                    if failed {
+                        InlineWarning(text: "Couldn’t search the message index. Showing local matches.") { query.retry += 1 }
+                            .listRowInsets(EdgeInsets())
+                    }
+                    if empty && inlineHint {
+                        Text(initial ? "Type a word or choose a filter." : "No matches")
+                            .foregroundStyle(.secondary).listRowSeparator(.hidden)
+                    }
                     if !chats.isEmpty {
                         Section(query.words.isEmpty ? "Recent" : "Chats") {
                             ForEach(chats) { chat in
                                 Button { open(chat, nil) } label: {
                                     HStack(spacing: 14) {
                                         Avatar(chat: chat, size: 40, account: model.account)
-                                        Text(chat.name).font(.headline)
+                                        Text(chat.name).font(.headline).foregroundStyle(.primary)
                                     }
                                 }
                             }
                         }
                     }
                     if !matches.isEmpty {
-                        Section("Messages") {
+                        Section {
                             ForEach(matches) { result in
                                 Button { open(model.chat(for: result.chat.room) ?? result.chat, result.event) } label: {
-                                    VStack(alignment: .leading, spacing: 5) {
-                                        HStack {
-                                            Text(thread == nil ? result.chat.name : result.author).font(.headline).lineLimit(1)
-                                            Spacer()
-                                            Text(result.date, style: .date).font(.caption).foregroundStyle(.secondary)
-                                        }
-                                        Text(result.preview).lineLimit(3)
-                                    }.padding(.vertical, 4)
+                                    messageLabel(result)
                                 }
                             }
+                        } header: {
+                            if !type.isAccessibilitySize || !chats.isEmpty { Text("Messages") }
                         }
                     }
                 }
-                .buttonStyle(.plain)
                 .listStyle(.plain)
                 .scrollDismissesKeyboard(.immediately)
                 .overlay {
                     if loading { ProgressView().padding().background(.regularMaterial, in: Circle()) }
-                    else if chats.isEmpty && matches.isEmpty {
-                        if query.words.isEmpty && query.kind == nil {
+                    else if empty && !inlineHint {
+                        if initial {
                             ContentUnavailableView("Search this chat", systemImage: "magnifyingglass",
                                 description: Text("Type a word or choose a kind of attachment."))
                         } else {
@@ -127,13 +132,35 @@ struct SearchScreen: View {
         }
     }
 
+    private func messageLabel(_ result: Match) -> some View {
+        let name = Text(thread == nil ? result.chat.name : result.author).font(.headline)
+        let date = Text(result.date, style: .date).font(.caption).foregroundStyle(.secondary)
+        let preview = Text(result.preview).lineLimit(3)
+        return VStack(alignment: .leading, spacing: 5) {
+            if type.isAccessibilitySize {
+                preview
+                name
+                date
+            } else {
+                HStack {
+                    name.lineLimit(1)
+                    Spacer()
+                    date
+                }
+                preview
+            }
+        }
+        .foregroundStyle(.primary)
+        .padding(.vertical, 4)
+    }
+
     private func filter(_ kind: SearchKind?) -> some View {
         let selected = query.kind == kind
         return Button {
             query.kind = kind
         } label: {
             Text(kind == .images ? "Photos" : kind?.rawValue.capitalized ?? "All")
-                .font(.subheadline.weight(.medium)).padding(.horizontal, 14).frame(minHeight: 38)
+                .font(.subheadline.weight(.medium)).padding(.horizontal, 14).frame(minWidth: 44, minHeight: 44)
                 .foregroundStyle(selected ? Color.white : .primary)
                 .background(selected ? accent.bubble : Color(uiColor: .secondarySystemFill), in: Capsule())
         }

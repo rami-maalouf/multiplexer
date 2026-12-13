@@ -115,12 +115,17 @@ struct SearchField: View {
             Image(systemName: "magnifyingglass").font(.system(size: 18)).foregroundStyle(.secondary)
             TextField(placeholder, text: $text).focused($focused)
                 .autocorrectionDisabled().submitLabel(.search)
+                .padding(.vertical, 6).padding(.trailing, text.isEmpty ? 12 : 0)
             if !text.isEmpty {
-                Button { text = "" } label: { Image(systemName: "xmark.circle.fill").font(.system(size: 19)).foregroundStyle(.secondary) }
-                    .accessibilityLabel("Clear search")
+                Button { text = "" } label: {
+                    Image(systemName: "xmark.circle.fill").font(.system(size: 19)).foregroundStyle(.secondary)
+                        .frame(width: 44, height: 44).contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Clear search")
             }
         }
-        .padding(.horizontal, 12).padding(.vertical, 6).frame(minHeight: 44)
+        .padding(.leading, 12).frame(minHeight: 44)
         .background(Color(uiColor: .secondarySystemFill), in: Capsule())
         .onAppear { focused = true }
     }

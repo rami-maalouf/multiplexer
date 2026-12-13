@@ -324,6 +324,65 @@ async function copyAccountID(expected: string, offline: boolean) {
   await find('Copy Matrix ID', 'button', true);
 }
 
+async function searchHistory() {
+  const draft = 'Keep my place at the dock';
+  async function selectMatch(text: string, offline: boolean) {
+    await press(offline ? 'Search chats' : 'Search messages', 'button', true);
+    if (offline) await find('Searching chats saved on this device');
+    await type(offline ? 'Chats and messages' : 'Search messages', text);
+    await press('Photos', 'button', true);
+    await find('No matches');
+    await press('All', 'button', true);
+    if (!offline) {
+      const preview = (n: Node) => n.kind === 'text' && n.label === text && !!n.rect;
+      const normal = await stableTarget('message preview', preview);
+      const height = normal.node.rect!.height;
+      sim('ui', phone, 'content_size', 'accessibility-extra-extra-extra-large');
+      const enlarged = await stableTarget('large-text preview', n => preview(n) && n.rect!.height > height);
+      const keyboard = enlarged.tree.find(n => n.kind === 'keyboard')?.rect;
+      const message = enlarged.node.rect!;
+      if (!keyboard || message.y + message.height > keyboard.y) throw Error('keyboard covered the search match');
+      sim('ui', phone, 'content_size', 'large');
+      await stableTarget('standard preview', n => preview(n) && n.rect!.height === height);
+    }
+    const match = await stableTarget('message result', n => n.kind === 'button' && !!n.label?.includes(text));
+    for (const label of ['Clear search', 'All', 'Photos']) {
+      const control = match.tree.find(n => n.kind === 'button' && n.label === label && n.hittable);
+      if (!control?.rect || Math.min(control.rect.width, control.rect.height) < 44)
+        throw Error('small or missing search control ' + label);
+    }
+    // a short preview leaves the row center between labels. the whole row should open.
+    const box = match.node.rect;
+    if (!box) throw Error('no message result frame');
+    drive('press', String(Math.round(box.x + box.width / 2)), String(Math.round(box.y + box.height / 2)), '--settle');
+    await find('Chat info, Ferry plans', 'button');
+    const { tree } = await stableTarget('selected message', n => !!n.label?.includes(text));
+    if (!tree.some(n => n.value === draft)) throw Error('draft changed during search');
+    if (!tree.some(n => n.label === 'Latest messages' && n.hittable)) throw Error('did not jump back in history');
+    await copyMessage(text, offline);
+  }
+
+  await open(bundle);
+  await signIn('test1');
+  await openChat('Ferry plans');
+  await find('Island trip note 52');
+  await type('Message', draft);
+  await waitFor('draft before search', async () => nodes().some(n => n.value === draft));
+  await selectMatch('Island trip note 35', false);
+  console.log('The chat search returned to the selected message with the unsent draft intact.');
+  await restartOffline('Ferry plans', 'background');
+  await press('Back', 'button', true);
+  await selectMatch('Island trip note 29', true);
+  await fixture.start();
+  await press('Retry', 'button', true);
+  await find('Send', 'button', true);
+  await waitFor('draft after reconnect', async () => nodes().some(n => n.value === draft));
+  if ((await fixture.messages()).some(e => e.content.body === draft)) throw Error('the unsent draft reached the server');
+  await signOut();
+  await waitFor('session revoked', async () => await fixture.sessionCount() === 2);
+  console.log('Offline inbox search opened the older message. Copy and reconnect preserved the unsent draft.');
+}
+
 async function accountSettings() {
   const id = await fixture.ownerID();
   await open(bundle);
@@ -603,6 +662,7 @@ async function exercise() {
   if (!/^[0-9A-F-]{36}$/i.test(phone)) throw Error('invalid simulator id');
   sim('bootstatus', phone, '-b');
   sim('install', phone, app);
+  if (Bun.argv.includes('--search')) return searchHistory();
   if (Bun.argv.includes('--paste')) return pasteAttachments();
   if (Bun.argv.includes('--reminders')) return reminders();
   if (Bun.argv.includes('--permissions')) return permissions();
