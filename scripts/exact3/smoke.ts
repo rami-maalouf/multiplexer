@@ -98,13 +98,12 @@ async function signIn(name: 'test1' | 'test2') {
   await find('Ferry plans', 'button', false, 120_000);
 }
 
-async function openChat(name: string) {
-  await waitFor('live inbox', async () => {
-    const tree = nodes();
-    return tree.some(n => n.kind === 'button' && n.label?.startsWith(name)) &&
-      !tree.some(n => n.kind === 'button' && n.label === 'Retry');
-  });
-  await press(name);
+async function openChat(name: string, state: 'live' | 'offline' = 'live') {
+  // a different chat's preview can mention the same name. tap the settled title row we checked.
+  const { node } = await stableTarget(state + ' row for ' + name, (n, tree) =>
+    n.kind === 'button' && (n.label === name || n.label?.startsWith(name + ', ') === true) &&
+    tree.some(item => item.kind === 'button' && item.label === 'Retry') === (state === 'offline'));
+  drive('press', '@' + node.ref, '--settle');
   await find('Chat info, ' + name, 'button');
 }
 
@@ -118,14 +117,15 @@ async function restartOffline(name: string, from: 'background' | 'foreground') {
   await find('Retry', 'button', true);
 }
 
-// a new bubble moves during scroll and image loading. its menu can also flip above it.
-async function stableTarget(label: string, matches: (node: Node) => boolean) {
+// wait for two matching frames. rows, menus and sheets can move while already visible.
+async function stableTarget(label: string, matches: (node: Node, tree: Node[]) => boolean) {
   let last: string | undefined;
   let target: { node: Node, tree: Node[] } | undefined;
   await waitFor('stable ' + label, async () => {
     const tree = nodes();
-    const node = tree.find(n => n.hittable && n.enabled !== false && matches(n));
-    const frame = JSON.stringify(node?.rect);
+    const node = tree.find(n => n.hittable && n.enabled !== false && matches(n, tree));
+    const rect = node?.rect;
+    const frame = rect && [rect.x, rect.y, rect.width, rect.height].join(',');
     const settled = frame && frame === last;
     last = frame;
     if (!node || !settled) return false;
@@ -460,6 +460,16 @@ async function visitSettings() {
   if (await open(bundle) !== original) throw Error('Mux restarted while opening Settings');
 }
 
+async function setReminder(permission: 'allow' | 'deny') {
+  for (const label of ['Chat info, Ferry plans', 'Remind me', 'Set reminder']) {
+    const { node } = await stableTarget(label, n => n.kind === 'button' && n.label === label);
+    drive('press', '@' + node.ref, '--settle');
+  }
+  const { node } = await stableTarget('notification permission prompt', n =>
+    n.kind === 'button' && (permission === 'allow' ? n.label === 'Allow' : /^Don['’]t Allow$/.test(n.label ?? '')));
+  drive('press', '@' + node.ref, '--settle');
+}
+
 async function permissions() {
   sim('privacy', phone, 'revoke', 'microphone', bundle);
   sim('privacy', phone, 'revoke', 'contacts', bundle);
@@ -473,15 +483,7 @@ async function permissions() {
   await visitSettings();
   await find('Allow microphone access');
   await press('Cancel', 'button', true);
-  await press('Chat info, Ferry plans');
-  await press('Remind me');
-  await press('Set reminder');
-  await waitFor('notification permission prompt', async () => {
-    const deny = nodes().find(n => n.kind === 'button' && /^Don.t Allow$/.test(n.label ?? ''));
-    if (!deny) return false;
-    drive('press', '@' + deny.ref);
-    return true;
-  });
+  await setReminder('deny');
   await find('Reminder saved in Mux');
   await visitSettings();
   await press('Done', 'button', true);
@@ -561,10 +563,7 @@ async function reminders() {
   await signIn('test1');
   await openChat('Ferry plans');
   await find('Island trip note 52');
-  await press('Chat info, Ferry plans');
-  await press('Remind me');
-  await press('Set reminder');
-  await press('Allow', 'button', true);
+  await setReminder('allow');
   await press('Done', 'button', true);
   await press('Back', 'button', true);
   await find('Ferry plans, Reminder', 'button');
@@ -605,8 +604,15 @@ async function backupFromAnotherDevice(): Promise<string> {
 async function recover() {
   const key = await backupFromAnotherDevice();
   const original = 'Tickets are under the blue hat';
+  await fixture.send('Did you see Earlier plans?');
   await open(bundle);
   await signIn('test1');
+  await waitFor('another chat mentioning the target above its row', async () => {
+    const rows = nodes().filter(n => n.kind === 'button' && n.hittable);
+    const preview = rows.find(n => n.label?.startsWith('Ferry plans, ') && n.label.includes('Earlier plans'));
+    const target = rows.find(n => n.label?.startsWith('Earlier plans, '));
+    return !!preview?.rect && !!target?.rect && preview.rect.y < target.rect.y;
+  });
   await openChat('Earlier plans');
   const locked = await find('Waiting for encryption keys', undefined, false, 90_000);
   if (nodes().some(n => n.label?.includes(original))) throw Error('message appeared before recovery');
@@ -640,8 +646,7 @@ async function recover() {
   await open(bundle);
   await find('Retry', 'button', true);
   await find('Inbox menu', inboxMenuRoles, true);
-  await press('Earlier plans');
-  await find('Chat info, Earlier plans', 'button');
+  await openChat('Earlier plans', 'offline');
   await find(original);
   console.log('Recovered text was available offline. Back kept the inbox open across another launch.');
   await fixture.start();
