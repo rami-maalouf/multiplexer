@@ -46,6 +46,7 @@ final class Matrix: ExactModule {
     /// The signed-in account, made once and shared by every ask; nil when signed out or not restored yet.
     private var account: Task<MatrixAccount, Error>?
     private var conversationRevision = 0
+    @MainActor private var typing: RoomTyping?
     @MainActor private lazy var phoneContacts = PhoneContacts()
     /// The chat list's receipt watch reads only while the list is on screen and the app in front.
     private var listShown = true, inFront = true
@@ -137,6 +138,7 @@ final class Matrix: ExactModule {
                     reply.send(phoneContacts.record)
                 case "signIn":
                     conversationRevision += 1
+                    typing = nil
                     reply.send(await signIn(server: request["server"] as? String ?? "", user: request["user"] as? String ?? "",
                                             password: request["password"] as? String ?? ""))
                 case "desktopRooms":
@@ -287,6 +289,12 @@ final class Matrix: ExactModule {
                     // a found message's chat pages back to it; its id there, or "" when it is further back.
                     let id = try await signedIn().showMessage(roomId: request["roomId"] as? String ?? "", eventId: request["eventId"] as? String ?? "")
                     reply.send(["id": id ?? ""])
+                case "typing":
+                    let room = request["roomId"] as? String ?? ""
+                    if typing?.room != room {
+                        typing = room.isEmpty ? nil : RoomTyping(room: room, module: self)
+                    }
+                    reply.send(["room": room, "active": typing?.active ?? false])
                 case "messages":
                     let roomId = request["roomId"] as? String ?? "", account = try await signedIn()
                     // the chat's messages at once, with its "New" line (the first message after this
@@ -900,7 +908,8 @@ final class Matrix: ExactModule {
                              size: (request["size"] as? NSNumber)?.intValue ?? 0,
                              waveform: (request["waveform"] as? [NSNumber])?.map(\.doubleValue) ?? [])
         let replyTo = request["replyTo"] as? String ?? ""
-        try await account.sendVoice(roomId: request["roomId"] as? String ?? "", note: note, replyTo: replyTo.isEmpty ? nil : replyTo)
+        try await account.sendVoice(roomId: request["roomId"] as? String ?? "", note: note,
+                                    replyTo: replyTo.isEmpty ? nil : replyTo, presentationId: request["presentationId"] as? String ?? "")
         return ["ok": true]
     }
 
@@ -984,6 +993,7 @@ final class Matrix: ExactModule {
     /// could not be reached, the session waits to be signed out there later.
     @MainActor private func signOut() async throws {
         conversationRevision += 1
+        typing = nil
         // resolving first refuses sign-out when the actual store cannot be reached.
         // read the metadata after migration, so deletion always names its actual directory.
         let resolved = try stored()

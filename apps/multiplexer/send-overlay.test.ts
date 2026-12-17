@@ -11,9 +11,9 @@ const args = ['room', true, 'Test room', 0, 'matrix', 'thread'] as const;
 const empty: Result<'loadMessages'> = {
   room: 'room', atStart: true, group: false, firstUnread: '', openAtUnread: false, settling: false, cached: false, messages: [],
 };
-const send = (token: string, body = 'Same text', room = 'room'): Write => ({
+const send = (token: string, body = 'Same text', room = 'room', replyTo = ''): Write => ({
   id: Number(token.slice(-1)), mutation: 'sent', source: 'sendMessage',
-  args: [room, body, '', token, '@test:example.org', 1000], answered: false, keep() {},
+  args: [room, body, replyTo, token, '@test:example.org', 1000], answered: false, keep() {},
 });
 const project = (base: Result<'loadMessages'>, writes: Write[]) => overlay('loadMessages', [...args], base, writes) ?? base;
 
@@ -55,4 +55,60 @@ test('a refused enqueue removes its placeholder and never alters another room', 
   const refused = { ...send('send-1'), answered: true } as Write;
   expect(project(empty, [refused]).messages).toEqual([]);
   expect(project(empty, [send('send-1', 'Same text', 'another-room')])).toBe(empty);
+});
+
+const recording = {
+  recording: 'take', path: 'app:/tmp/note.ogg', duration: 7450, seconds: 7, size: 42000, waveform: [0.2, 1, 0.4], bars: [],
+};
+const voice = (token: string, replyTo = ''): Write => ({
+  id: 3, mutation: 'sentVoice', source: 'sendVoice',
+  args: ['room', recording, replyTo, token, '@test:example.org', 1010],
+  answered: false, keep() {},
+});
+
+test('a voice reply quotes the selected message without adding a caption', () => {
+  const first = { ...project(empty, [send('send-1')]).messages[0], id: '1', event: 'event-1', state: 'sent' };
+  const { messages } = project({ ...empty, messages: [first] }, [voice('voice-2', '1')]);
+  expect(messages[1]).toMatchObject({ isAudio: true, body: '', hasReply: true, replyEvent: 'event-1', replyBody: first.body });
+});
+
+test('a text reply can show its voice quote before the remote event arrives', () => {
+  const note = { ...project(empty, [voice('voice-1')]).messages[0], id: '1', event: 'event-1', state: 'sent' };
+  const reply = send('send-2', 'Good idea', 'room', '1');
+  const { messages } = project({ ...empty, messages: [note] }, [reply]);
+  expect(messages[1]).toMatchObject({ hasReply: true, replyEvent: 'event-1', replyBody: 'Voice message' });
+});
+
+test('voice enqueue passes the prepared file and presentation id to the native queue', async () => {
+  const { answer } = await import('./app.ts');
+  const later = mock(async (_request: unknown) => ({ ok: true }));
+  const request = voice('voice-1', 'quoted');
+  if (request.source !== 'sendVoice') throw new Error('expected a voice write');
+  await answer('sendVoice', request.args, {} as never, {} as never, { available: true, later } as never);
+  expect(later.mock.calls).toEqual([[{
+    op: 'sendVoice', roomId: 'room', path: recording.path, duration: recording.duration, size: recording.size,
+    waveform: recording.waveform, replyTo: 'quoted', presentationId: 'voice-1',
+  }]]);
+});
+
+test('an outgoing voice note uses the prepared waveform and reconciles independently of text', () => {
+  const writes = [send('send-1'), voice('voice-2')];
+  const pending = project(empty, writes);
+  expect(pending.messages.map(m => m.presentationId)).toEqual(['send-1', 'voice-2']);
+  const note = pending.messages[1];
+  expect(note.isAudio).toBe(true);
+  expect(note.seconds).toBe(7);
+  expect(note.bars).toHaveLength(32);
+  expect(note.bars.map(b => b.level)).toContain(1);
+  expect(note.body).toBe('');
+  const echo = { ...note, id: 'native-2', event: 'event-2', state: 'sent' };
+  expect(project({ ...pending, messages: [pending.messages[0], echo] }, writes).messages).toEqual([pending.messages[0], echo]);
+  expect(project(empty, [{ ...voice('voice-3'), answered: true } as Write]).messages).toEqual([]);
+});
+
+test('the last confirmed receipt stays on its own message during a new send', () => {
+  const old = { ...project(empty, [send('send-1')]).messages[0], id: 'old', state: 'sent', status: 'Delivered', ticks: 2 };
+  const thread = project({ ...empty, messages: [old] }, [voice('voice-2'), send('send-3')]);
+  expect(thread.messages.map(m => m.status)).toEqual(['Delivered', '', 'Sending…']);
+  expect(thread.messages.map(m => m.ticks)).toEqual([2, 0, 0]);
 });

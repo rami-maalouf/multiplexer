@@ -62,3 +62,7 @@ search result's `button` missed twice right after the screen opened ("the touch 
 #713, not on node #711"); after a real 2-second wait, `tap room-<id>` on the list worked. About
 5 minutes.
 
+
+### Simulator agent on 2026-12-16
+
+On `79621e7ce` a drag on a message correctly suggested `--touch platform`. The ordinary driver still rejected `swiperight` as an unknown word. A menu action exercised the same destination and its dismissal. An injectable recognized swipe event would help test that action separately from pan recognition when platform touches are unavailable.

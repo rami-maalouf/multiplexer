@@ -62,3 +62,7 @@ built-in tag or attribute"; the `-exact-` spelling came from grepping an example
 minutes. What would help: `contract vocab` finding the `-exact-` name from the bare one, and the
 `navigationBar="none"` docs saying that a screen drawing its own top edge should set
 `-exact-scroll-edge-effect="none"` on its scroller.
+
+### Header and first row on a 375 by 667 phone, 2026-12-16
+
+With the list as the first in-flow child, the header started at y 0 with 62 points of top padding. The list had a -62 margin and a native inset of 20. Its first row started at y 72, underneath the 114-point header, so a tap on the row hit the title. A zero-height sibling above the list made the host pad the route. Offsetting the header by the same amount as the list brought both origins into agreement. The first button then received the tap. A way to read the actual inset would also help with floating bottom bars.

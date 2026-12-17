@@ -1,0 +1,52 @@
+shape TypingState
+  room: string
+  active: bool
+
+members Multiplexer
+  // the listener is independent of history, unread counts and the disk snapshot.
+  resource typing = loadTyping(reading ? openRoom : "") as shape TypingState else empty()
+  derive typingHere = reading and typing.room == openRoom and typing.active
+  state dotsRoom = ""
+  state dotsAfter = ""
+  state dotsConsumed = false
+  // the stop notice can lead the message by a few frames. keep its place briefly.
+  task typingBegan when typingHere key=openRoom
+    after(1, showDots)
+  task typingStopped when not typingHere and dotsRoom != ""
+    after(180, hideDots)
+  action showDots
+    dotsRoom = openRoom
+    dotsAfter = lastKey
+    dotsConsumed = false
+  action hideDots
+    dotsRoom = ""
+  derive showingDots = reading and dotsRoom == openRoom and not dotsConsumed and not replacingDots
+
+  // only animate appends to a live, visible timeline. never replay a cached page, a
+  // replacement of the same event, or the row a reader scrolls back to later.
+  state tailVisit = ""
+  state tailAnchor = ""
+  state arrival = ""
+  state fromDots = false
+  derive liveVisit = reading and not thread.settling ? `${top(nav).id}/${openRoom}` : ""
+  derive liveAnchor = match thread.messages.at(-1) { case some(m) => m.event != "" ? m.event : m.presentationId, case none => "" }
+  derive appended = (liveVisit != "" and tailVisit == liveVisit and liveAnchor != tailAnchor and
+    (match thread.messages.at(-1) { case some(m) => not m.isOwn and m.event != "", case none => false }) and
+    (tailAnchor == "" or thread.messages.filter(m => m.event == tailAnchor or m.presentationId == tailAnchor).length > 0))
+  derive replacingDots = appended and dotsRoom == openRoom and not dotsConsumed and lastKey != dotsAfter
+  derive playArrival = not viewport.prefersReducedMotion and not away and not placing and held == "" and jumpEvent == "" and liveVisit != ""
+  derive entering = playArrival and (appended or (arrival != "" and arrival == liveAnchor))
+  derive crossfadeDots = entering and (replacingDots or (arrival == liveAnchor and fromDots))
+  task tailChanged when true key=`${liveVisit}/${liveAnchor}`
+    after(1, rememberTail)
+  action rememberTail
+    tailVisit = liveVisit
+    tailAnchor = liveAnchor
+    arrival = appended and playArrival ? liveAnchor : ""
+    fromDots = replacingDots
+    if replacingDots
+      dotsConsumed = true
+  task arrivalDone when arrival != "" key=arrival
+    after(300, clearArrival)
+  action clearArrival
+    arrival = ""

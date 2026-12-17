@@ -34,3 +34,7 @@ minute of compilation. An independent framework directory passed source identity
 On 2026-12-13 a simulator build with the framework directory symlinked to Exact `79621e7ce`
 failed after compilation on `packages/child-process/exact.json`. An archive of that same
 revision at the expected relative path passed. About four minutes including rebuilding.
+
+### Simulator build on 2026-12-16
+
+On `79621e7ce` a symlink to the framework from the expected relative package location failed with "compiler input has no captured source identity" for `packages/child-process/exact.json`. Copying the same framework files into that location passed the build. Comparing canonical input paths would save the extra copy.

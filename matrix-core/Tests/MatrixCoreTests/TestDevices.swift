@@ -20,11 +20,11 @@ final class SharedTestDevices: NSObject, XCTestObservation, @unchecked Sendable 
 
     /// Whether `test` may use the shared device of `key`: only once per test. A second device of the
     /// same user in one test is a new device, which that test is about.
-    func claim(_ test: XCTestCase, _ key: String) -> Bool {
-        lock.withLock { claimed[ObjectIdentifier(test), default: []].insert(key).inserted }
+    func claim(_ test: ObjectIdentifier, _ key: String) -> Bool {
+        lock.withLock { claimed[test, default: []].insert(key).inserted }
     }
 
-    func release(_ test: XCTestCase) { _ = lock.withLock { claimed.removeValue(forKey: ObjectIdentifier(test)) } }
+    func release(_ test: ObjectIdentifier) { _ = lock.withLock { claimed.removeValue(forKey: test) } }
 
     func account(_ key: String, _ homeserver: String, _ user: String, _ password: String,
                  searchIndexKey: String?) async throws -> MatrixAccount {
@@ -76,13 +76,14 @@ extension XCTestCase {
     func testAccount(_ homeserver: String, _ user: String, _ password: String,
                      searchIndexKey: String? = nil) async throws -> MatrixAccount {
         let devices = SharedTestDevices.shared, key = "\(homeserver) \(user) \(searchIndexKey ?? "")"
-        guard devices.claim(self, key) else {
+        let test = ObjectIdentifier(self)
+        guard devices.claim(test, key) else {
             return try await signInTestDevice(homeserver, user, password, searchIndexKey: searchIndexKey)
         }
         let account = try await devices.account(key, homeserver, user, password, searchIndexKey: searchIndexKey)
         addTeardownBlock {
             account.closeOpenedForTests()
-            devices.release(self)
+            devices.release(test)
         }
         return account
     }

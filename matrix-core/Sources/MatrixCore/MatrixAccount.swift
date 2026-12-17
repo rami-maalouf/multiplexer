@@ -378,25 +378,16 @@ public final class MatrixAccount: @unchecked Sendable {
     @discardableResult
     public func send(roomId: String, text: String, replyTo: String? = nil, presentationId: String = "", timeout: TimeInterval = 30) async throws -> String? {
         let live = try await liveTimeline(roomId, limit: 20, timeout: timeout)
-        // serialize only local enqueue and echo identification, never server delivery.
-        await live.textSends.acquire()
-        let cursor = live.items.reserveText(presentationId: presentationId)
-        do {
+        let id = try await live.items.enqueue(.text, presentationId: presentationId) {
             let content = messageEventContentFromMarkdown(md: text)
             if let eventId = live.items.replyEventId(replyTo) {
                 _ = try await live.timeline.sendReply(msg: content, eventId: eventId)
             } else {
                 _ = try await live.timeline.send(msg: content)
             }
-            let id = await live.items.localText(after: cursor)
-            await live.textSends.release()
-            try? await room(roomId, timeout: timeout).clearComposerDraft(threadRoot: nil)
-            return id
-        } catch {
-            live.items.cancelTextReservation(after: cursor)
-            await live.textSends.release()
-            throw error
         }
+        try? await room(roomId, timeout: timeout).clearComposerDraft(threadRoot: nil)
+        return id
     }
 
     /// Adds this account's reaction `key` (an emoji) to a message, or takes it back when it
@@ -676,7 +667,6 @@ private final class RoomEntries: RoomListEntriesListener, @unchecked Sendable {
 final class LiveTimeline: @unchecked Sendable {
     let timeline: Timeline
     let items: TimelineItems
-    let textSends = TextSendGate()
     private let handle: TaskHandle
     /// The watch on the room's delivery reports (Deliveries.swift), which lives as long as the timeline.
     var statusHandle: TaskHandle?
@@ -883,37 +873,29 @@ final class TimelineItems: TimelineListener, @unchecked Sendable {
     /// a minute; most likely its event cache dropping a duplicate and inserting the event anew). A
     /// caller that holds the old id still means that message, so a lookup falls back to its event.
     private var eventIds: [String: String] = [:]
-    // retain local creation before an acknowledgement replaces it in the same diff batch.
-    private var localTexts: [(id: String, sequence: Int)] = []
-    private var textSequence = 0
-    private var claimedTextSequence = 0
-    private var knownLocalTexts: Set<String> = []
-    private var pendingPresentations: [Int: String] = [:]
-    private var itemPresentations: [String: String] = [:]
-    private var eventPresentations: [String: String] = [:]
-    private var transactionPresentations: [String: String] = [:]
+    private var echoes = SendEchoes()
+    private let textSends = SendGate()
+    private let voiceSends = SendGate()
 
-    func reserveText(presentationId: String) -> Int {
-        lock.withLock {
-            let cursor = max(textSequence, claimedTextSequence)
-            if !presentationId.isEmpty { pendingPresentations[cursor + 1] = presentationId }
-            return cursor
+    // serialize local enqueue and echo identification within each kind, never server delivery.
+    func enqueue(_ kind: SendEchoes.Kind, presentationId: String, send: () async throws -> Void) async throws -> String? {
+        let gate = kind == .text ? textSends : voiceSends
+        await gate.acquire()
+        let reservation = lock.withLock { echoes.reserve(kind, presentationId: presentationId) }
+        do {
+            try await send()
+        } catch {
+            lock.withLock { echoes.cancel(reservation) }
+            await gate.release()
+            throw error
         }
-    }
-
-    func cancelTextReservation(after cursor: Int) {
-        lock.withLock { _ = pendingPresentations.removeValue(forKey: cursor + 1) }
-    }
-
-    func localText(after cursor: Int) async -> String? {
         // even a late echo owns its slot; a timeout must not give it to the next send.
-        lock.withLock { claimedTextSequence = cursor + 1 }
-        let start = Date()
-        repeat {
-            if let id = lock.withLock({ localTexts.first { $0.sequence == cursor + 1 }?.id }) { return id }
+        let deadline = ContinuousClock.now + .seconds(1)
+        while lock.withLock({ reservation.itemId == nil }) && !Task.isCancelled && ContinuousClock.now < deadline {
             try? await Task.sleep(nanoseconds: 10_000_000)
-        } while !Task.isCancelled && Date().timeIntervalSince(start) < 1
-        return nil
+        }
+        await gate.release()
+        return lock.withLock { reservation.itemId }
     }
 
     init(me: String) { self.me = me }
@@ -998,7 +980,7 @@ final class TimelineItems: TimelineListener, @unchecked Sendable {
         lock.withLock {
             chatMessages(items, me: me, names: names, deliveries: deliveries, serviceMembers: serviceMembers).filter { $0.timestamp > cut }.map { message in
                 var message = message
-                message.presentationId = itemPresentations[message.id] ?? eventPresentations[message.eventId] ?? ""
+                message.presentationId = echoes.presentationId(item: message.id, event: message.eventId)
                 message.isDelivered = isDelivered(message)
                 return message
             }
@@ -1070,18 +1052,18 @@ final class TimelineItems: TimelineListener, @unchecked Sendable {
         let id = item.uniqueId().id
         if case .eventId(let eventId) = event.eventOrTransactionId {
             eventIds[id] = eventId
-            if let presentation = itemPresentations[id] { eventPresentations[eventId] = presentation }
+            echoes.recordEvent(item: id, event: eventId)
         } else if !event.isRemote, event.isOwn,
                   case .transactionId(let transaction) = event.eventOrTransactionId,
-                  case .msgLike(let like) = event.content, case .message(let message) = like.kind,
-                  case .text = message.msgType {
-            if knownLocalTexts.insert(transaction).inserted {
-                textSequence += 1
-                localTexts.append((id, textSequence))
-                transactionPresentations[transaction] = pendingPresentations.removeValue(forKey: textSequence)
-                if localTexts.count > 128 { localTexts.removeFirst() }
+                  case .msgLike(let like) = event.content, case .message(let message) = like.kind {
+            switch message.msgType {
+            case .text:
+                echoes.recordLocal(.text, item: id, transaction: transaction)
+            case .audio(let audio) where audio.voice != nil:
+                echoes.recordLocal(.voice, item: id, transaction: transaction)
+            default:
+                break
             }
-            itemPresentations[id] = transactionPresentations[transaction]
         }
     }
 

@@ -355,6 +355,8 @@ function threadOf(answer: MessagesAnswer, roomId: string, isDirect: boolean, roo
   cached: boolean, opening = false): Result<'loadMessages'> {
     // a bridged one-to-one chat is often not marked direct, but it is named after the other person.
     const group = !isDirect && answer.messages.some((m) => !m.isOwn && m.senderName !== roomName);
+    // a reply from someone else or an upload in progress doesn't supersede an outgoing receipt.
+    const confirmed = answer.messages.findLast(m => m.isOwn && m.state === 'sent');
     const messages = answer.messages.map((m, i) => {
       const before = answer.messages[i - 1];
       const after = answer.messages[i + 1];
@@ -371,7 +373,7 @@ function threadOf(answer: MessagesAnswer, roomId: string, isDirect: boolean, roo
       const tall = m.isSticker ? STICKER_SIDE : PHOTO_MAX_HEIGHT;
       const media = m.isImage || m.file.name !== undefined || isVideo || m.isSticker || isAudio;
       const bigEmoji = !media && !m.waitingForKey && isBigEmoji(m.body);
-      const status = i === answer.messages.length - 1 ? statusOf(m, group) : { status: '', statusTime: 0, ticks: 0 };
+      const status = m === confirmed || !after ? statusOf(m, group) : { status: '', statusTime: 0, ticks: 0 };
       return {
         id: m.id, presentationId: m.presentationId || m.id, event: m.event, sender: m.sender, senderName: m.senderName, senderInitials: initials(m.senderName), senderPicture: m.senderPicture,
         body: m.body, time: m.time, isOwn: m.isOwn, state: m.state, startsGroup, endsRun, showName,
@@ -401,6 +403,11 @@ function threadOf(answer: MessagesAnswer, roomId: string, isDirect: boolean, roo
 
 // the web has no Matrix SDK: it shows the sign-in screen and refuses to sign in.
 const sources: Sources = {
+  loadTyping: async ([roomId], _store, _storage, native): Promise<Result<'loadTyping'>> => {
+    if (!native?.available) return { room: roomId, active: false };
+    if (roomId) native.watch('typing');
+    return await native.later({ op: 'typing', roomId }) as Result<'loadTyping'>;
+  },
   sampleInbox: ([active, now]) => sampleInbox(active, now),
   sendOrigin: ([id], _store, _storage, native): Result<'sendOrigin'> =>
     id !== '' && native?.available ? native.call({ op: 'sendOrigin' }) as Result<'sendOrigin'>
@@ -819,8 +826,9 @@ const sources: Sources = {
     return { recording, ...answer, seconds: secondsOf(answer.duration), bars: barsOf(answer.waveform) };
   },
   // the voice message shows in the chat at once, as a photo does; a failure shows on it.
-  sendVoice: async ([roomId, path, duration, size, waveform, replyTo], _store, _storage, native): Promise<Result<'sendVoice'>> => {
-    await native!.later({ op: 'sendVoice', roomId, path, duration, size, waveform, replyTo });
+  sendVoice: async ([roomId, draft, replyTo, presentationId], _store, _storage, native): Promise<Result<'sendVoice'>> => {
+    const { path, duration, size, waveform } = draft;
+    await native!.later({ op: 'sendVoice', roomId, path, duration, size, waveform, replyTo, presentationId });
     return { ok: true };
   },
   loadPhoto: async ([roomId, messageId], _store, _storage, native): Promise<Result<'loadPhoto'>> => {
@@ -1007,25 +1015,28 @@ export const overlay: Overlay = (source, args, answer, writes): ReturnType<Overl
   const thread = answer as Result<'loadMessages'>;
   let messages = thread.messages;
   for (const write of writes) {
-    if (write.source !== 'sendMessage') continue;
-    const [room, body, replyTo, presentationId, sender, time] = write.args;
+    if (write.source !== 'sendMessage' && write.source !== 'sendVoice') continue;
+    const [room, content, replyTo, presentationId, sender, time] = write.args;
     if (room !== roomId || messages.some(m => m.presentationId === presentationId)) continue;
     if (write.answered && !write.reply?.ok) continue;
     if (write.answered) write.keep();
     const quote = messages.find(m => m.id === replyTo || (replyTo !== '' && m.event === replyTo));
+    const quoteBody = quote && (quote.body || (quote.isAudio ? 'Voice message' : quote.isImage ? 'Photo'
+      : quote.isVideo ? 'Video' : quote.isSticker ? 'Sticker' : quote.fileName));
     const raw: MessagesAnswer['messages'][number] = {
       id: presentationId, presentationId, event: '', sender, senderName: 'You', senderPicture: '',
-      body, time, isOwn: true, state: 'sending', isImage: false, image: '', imageWidth: 0, imageHeight: 0,
+      body: typeof content === 'string' ? content : '', time, isOwn: true, state: 'sending', isImage: false, image: '', imageWidth: 0, imageHeight: 0,
       waitingForKey: false, isEdited: false, isDeleted: false, isEditable: false,
-      reply: quote ? { senderName: quote.senderName, body: quote.body, isOwn: quote.isOwn, event: quote.event } : {},
-      file: {}, progress: -1, reactions: [], isSticker: false, video: {}, poster: '', audio: {}, readers: [],
+      reply: quote ? { senderName: quote.senderName, body: quoteBody, isOwn: quote.isOwn, event: quote.event } : {},
+      file: {}, progress: -1, reactions: [], isSticker: false, video: {}, poster: '', readers: [],
+      audio: typeof content === 'string' ? {} : { isVoice: true, duration: content.duration, waveform: content.waveform },
     };
     const outgoing = threadOf({ ...thread, messages: [raw] }, roomId, isDirect, roomName, utcOffset, network, false).messages[0];
     const previous = messages.at(-1);
     const sameGroup = previous && sameMessageGroup(previous.time, time, utcOffset);
     outgoing.startsGroup = !sameGroup;
     messages = messages.map((m, i) => i === messages.length - 1
-      ? { ...m, status: '', statusTime: 0, ticks: 0, endsRun: !(sameGroup && m.sender === sender) } : m);
+      ? { ...m, ...(m.ticks ? {} : { status: '', statusTime: 0 }), endsRun: !(sameGroup && m.sender === sender) } : m);
     messages = [...messages, outgoing];
   }
   return messages === thread.messages ? undefined : { ...thread, messages };

@@ -37,3 +37,38 @@ test("another person's message never has an outgoing receipt", () => {
   expect(statusOf({ ...own, isOwn: false, isDelivered: true }, false)).toEqual({ status: '', statusTime: 0, ticks: 0 });
   expect(statusOf({ ...own, isOwn: false, readers: [ana] }, true)).toEqual({ status: 'Seen by Ana', statusTime: 0, ticks: 0 });
 });
+
+test('a direct reply keeps the outgoing marker and a fast acknowledgement transfers it once', async () => {
+  const { answer } = await import('./app.ts');
+  const raw = (id: string, isOwn: boolean) => ({
+    ...own, id, event: id, sender: isOwn ? 'me' : 'other', senderName: 'Name', isOwn, time: 4000,
+    body: 'Message', audio: {}, video: {}, file: {}, reply: {},
+  });
+  const first = { ...raw('first', true), isDelivered: true };
+  const second = { ...raw('second', true), state: 'sending', event: '' };
+  const messages = [first, raw('reply', false)];
+  const native = { available: true, watch: () => {}, later: async () => ({ atStart: true, settling: false, firstUnread: '', messages }) };
+  const statuses = async () => (await answer('loadMessages', ['markers', true, 'Name', 0, 'signal', 'thread'],
+    {} as never, {} as never, native as never)).messages.map(m => m.status);
+  expect(await statuses()).toEqual(['Delivered', '']);
+  messages.push(second);
+  expect(await statuses()).toEqual(['Delivered', '', 'Sending…']);
+  second.state = 'failed';
+  expect(await statuses()).toEqual(['Delivered', '', '']);
+  second.state = 'sent';
+  second.event = 'second';
+  expect(await statuses()).toEqual(['', '', 'Sent']);
+  messages.push(raw('next', false));
+  expect(await statuses()).toEqual(['', '', 'Sent', '']);
+});
+
+test('leaving the foreground stops the typing listener without sending a typing notice', async () => {
+  const { answer } = await import('./app.ts');
+  const watch = mock((_key: string) => {});
+  const later = mock(async ({ roomId }: { op: string; roomId: string }) => ({ room: roomId, active: roomId !== '' }));
+  const load = (room: string) => answer('loadTyping', [room], {} as never, {} as never, { available: true, watch, later } as never);
+  expect(await load('room')).toEqual({ room: 'room', active: true });
+  expect(await load('')).toEqual({ room: '', active: false });
+  expect(watch.mock.calls).toEqual([['typing']]);
+  expect(later.mock.calls).toEqual([[{ op: 'typing', roomId: 'room' }], [{ op: 'typing', roomId: '' }]]);
+});

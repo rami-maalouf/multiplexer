@@ -1,5 +1,16 @@
 # Mux: tasks
 
+## iPhone message motion (2026-12-16)
+
+- [x] Inspect three supplied recordings frame by frame. The text narrows before the rise finishes. The old receipt fades as the new one grows below the sent bubble. The typing indicator overlaps the incoming message during the fade. Keep the recordings private.
+- [x] Coordinate the composer, scrolling, waveform and receipt. Keep message identity through local echo and server acknowledgement. Delay the transient pending label for 1.3 seconds, expose failures immediately and retain the last confirmed outgoing receipt when an incoming message arrives.
+- [x] Use one cancellable typing subscription in the visible room. Exclude self and service accounts. No new typing notices are sent. Keep the focused reply on its original side and preserve draft text on dismissal. Desktop and restored drafts retain the compact quote bar.
+- [x] Replay the real thread with fictional data in an isolated build on the pinned Exact host `79621e7ce`. Inspect short, multiline and taller-than-field sends, quick and delayed delivery, a failed send, a voice note, arrivals with and without dots, both reply sides, a sent reply and cancellation. Check [the previous receipt](evidence/iphone-message-motion-20261216/send.png), [typing after a voice note](evidence/iphone-message-motion-20261216/typing.png), [reply focus](evidence/iphone-message-motion-20261216/reply.png) and [the posted quote](evidence/iphone-message-motion-20261216/quote.png) on iPhone 17. The fixture and user clips are outside the tracked build.
+- [x] Reproduce a title intercepting the first conversation and a composer below the screen edge on iPhone SE. Verify the [first row](evidence/iphone-message-motion-20261216/inbox-se.png), [composer](evidence/iphone-message-motion-20261216/chat-se.png), keyboard, backdrop dismissal and Reduce Motion. Use the same inset origin for header and list. Keep the controls inside the screen on short phones.
+- [x] Run 90 app tests, three offline send identity tests and an offline typing callback and cancellation check. Typecheck the iOS core and focused Swift tests, rebuild the SDK copy and compile the contract without the fixture. The changed TypeScript passed strict checking with temporary test declarations for the two Exact packages.
+- [x] Verify the ordinary iPhone 17 build after removing synthetic data. All 20 native tests passed. Light, dark and relaunch checks had no findings. All 22 maximum-text screens fit. These tests cover the signed-out and sample routes. Exact's optional Lean check did not run because Lake was unavailable.
+- [ ] Confirm the physical swipe, haptic and frame pacing on an iPhone. This Mac's installed CoreSimulator 1174.21 could run the app but Xcode required 1215.3 for XCTest touch injection. The menu and gesture share the tested reply action. Live voice upload, typing, incoming events and bridge receipts still need a designated test account. Test credentials were unavailable. No shared build was published.
+
 ## Simplicity and performance audit (2026-12-13)
 
 - [x] Send only the [approved diary](../apps/multiplexer/.exact/diary/sent/2026-12-13-resource-review.md) to the Exact team. Verify that 22 other diaries and four command log entries remain unchanged and unsent.

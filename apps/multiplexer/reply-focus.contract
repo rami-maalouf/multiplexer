@@ -1,0 +1,54 @@
+use dayName from "./details.contract"
+
+keyframes replyFade
+  from opacity=0
+keyframes replyDismiss
+  to opacity=0
+
+// leave the chat bar, composer and keyboard above the material. the explicit
+// cancel button in the preview gives voiceover a single dismissal action.
+component ReplyBackdrop
+  props
+    cancel: action
+    solid: bool
+    reduced: bool
+  view
+    button appearance="none" press=cancel retainFocus=true aria-hidden=true testId="reply-backdrop"
+      position="absolute" top=-120 left=0 right=0 bottom=0 -exact-press-opacity=1
+      backgroundMaterial=(solid ? "none" : "thin") background-color=(solid ? "-exact-background" : "transparent")
+      animation=(reduced ? "none" : "replyFade 240ms ease-out both") -exact-exit-animation="replyDismiss 150ms ease-out both"
+
+// the landing point belongs to the keyboard toolbar. only the starting
+// translation needs calibration for the toolbar's native keyboard lift.
+component ReplyFocus
+  props
+    name: string
+    own: bool
+    group: bool
+    time: number
+    now: number
+    offset: number
+    shiftX: number
+    shiftY: number
+    phase: number
+    reduced: bool
+    cancel: action
+  slot
+  view
+    column position="absolute" bottom="100%" left=12 right=12 gap=7 padding-bottom=12 pointer-events="none"
+      align-items=(own ? "flex-end" : "flex-start") testId="reply-bar"
+      -exact-exit-animation="replyDismiss 110ms ease-out both"
+      text `${group and not own ? name + " · " : ""}${dayName(time, now, offset)} ${formatTime(time, offset, "short")}`
+        align-self="center" text-align="center" font="-exact-caption1" font-weight=500 color="-exact-secondary-label"
+        max-width="100%" min-width=0 line-clamp=1 testId="reply-time" pointer-events="none"
+        animation=(reduced ? "none" : "replyFade 160ms 170ms ease-out both")
+      column id="reply-target" max-width="80%" min-width=0 pointer-events="none"
+        opacity=(phase == 0 and not reduced ? 0 : 1) translate=(phase == 1 and not reduced ? `${shiftX}px ${shiftY}px` : "0px 0px")
+        transition=(phase == 2 and not reduced ? "translate -exact-spring(360, 36, 1)" : "none")
+        children
+      button appearance="none" press=cancel retainFocus=true aria-label="Cancel Reply" testId="cancel-reply" pointer-events="auto"
+        position="absolute" bottom=8 left=(own ? "0px" : "calc(100% - 44px)") width=44 height=44
+        display="flex" align-items="center" justify-content="center"
+        animation=(reduced ? "none" : "replyFade 160ms 170ms ease-out both")
+        view width=24 height=24 border-radius=12 background-color="-exact-tertiary-fill" display="flex" align-items="center" justify-content="center"
+          image "symbol:close" font-size="min(-exact-caption1, 15px)" font-weight=700 color="-exact-secondary-label" aria-hidden=true

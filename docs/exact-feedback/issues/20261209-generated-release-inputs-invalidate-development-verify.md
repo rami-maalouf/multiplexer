@@ -13,3 +13,7 @@ A development receipt should track inputs that contributed to its binary and exc
 On 2026-12-11 the same freshness check stopped all native tests after a development-only rebuild. Switching from synthetic to ordinary sources, the verifier built successfully and then treated generated `out/app.hbc`, `out/app.plan` and `out/module.rs` as stale inputs. This also happens without running a release build.
 
 A second 2026-12-11 reproduction on a fresh checkout took 210 seconds for the first simulator build. Before any other build in that checkout, the verifier rejected generated `schema.rs`, `format.rs` and `baked.rs`. Repeating with unchanged sources reached native tests.
+
+### Agent drive on 2026-12-16
+
+On `79621e7ce` changing a fixture made `agent ios` rebuild, then refuse the fresh development app with "out/app.plan changed since ... receipt.json was built". A second drive without edits rebuilt and launched successfully. No release build was involved.

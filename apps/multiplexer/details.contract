@@ -84,21 +84,30 @@ component StatusLine
     network: string
     indent: number
     identifier: string
-    reserved: bool
+    prior: string
+    priorTicks: number
+    retaining: bool
+    landing: bool
     reduced: bool
   state measuredHeight = 0
+  derive previous = prior != "" and label == ""
+  derive reserved = (label != "" or (previous and retaining)) and not (landing and retaining)
+  derive visible = reserved and not landing
+  derive mark = previous ? priorTicks : ticks
   action measure(width: number, height: number)
     measuredHeight = height
   view
     column align-self="stretch" height=(reserved ? measuredHeight : 0) flex-shrink=0 overflow="hidden"
-      transition=(reduced ? "none" : "height -exact-spring(438.65, 41.888, 1)")
+      transition=(reduced ? "none" : "height 220ms 55ms cubic-bezier(.22,.72,.25,1)")
       // a status of two lines (a group's readers, large text) starts each line after the mark.
       row id=identifier resize=measure font="-exact-caption1" align-items="baseline" gap="0.3em"
-        align-self=(own ? "flex-end" : "flex-start") flex-shrink=0 opacity=(reserved and label != "" ? 1 : 0) aria-hidden=(not reserved or label == "")
+        align-self=(own ? "flex-end" : "flex-start") flex-shrink=0 opacity=(visible ? 1 : 0) aria-hidden=(not visible)
+        scale=(visible or previous ? 1 : 0.22) transform-origin="50% 50%"
+        transition=(reduced ? "none" : (visible ? "opacity 180ms ease-out, scale 420ms cubic-bezier(.24,.56,.32,1)" : "opacity 115ms ease-out"))
         padding=(own ? "3px 6px 0 0" : `3px 0 0 ${indent + 6}px`) max-width="80%" box-sizing="border-box"
-        if ticks > 0 and label != ""
-          ReceiptMark(level=ticks, network=network, size=1.0, label="", identifier=`${identifier}-ticks`)
-        text (label == "" ? "Sent" : label) font="-exact-caption1" color="-exact-secondary-label" min-width=0
+        if mark > 0
+          ReceiptMark(level=mark, network=network, size=1.0, label="", identifier=`${identifier}-ticks`)
+        text (previous ? prior : (label == "" ? "Sent" : label)) font="-exact-caption1" color="-exact-secondary-label" min-width=0
           text-align=(own and ticks == 0 ? "end" : "start") testId="status"
 
 // the jump to the newest message, bottom right over the chat while it is out of view, with how

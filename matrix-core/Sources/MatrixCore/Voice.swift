@@ -55,7 +55,7 @@ extension MatrixAccount {
     /// within a second); the chat shows it at once as `sending`, as a photo. With `replyTo` (a
     /// message's id, or the event id a draft keeps) it answers that message.
     @discardableResult
-    public func sendVoice(roomId: String, note: VoiceNote, replyTo: String? = nil, timeout: TimeInterval = 30) async throws -> String? {
+    public func sendVoice(roomId: String, note: VoiceNote, replyTo: String? = nil, presentationId: String = "", timeout: TimeInterval = 30) async throws -> String? {
         let live = try await liveTimeline(roomId, limit: 20, timeout: timeout)
         let params = UploadParameters(source: .file(filename: note.file.path), caption: nil, formattedCaption: nil, mentions: nil,
                                       inReplyTo: live.items.replyEventId(replyTo))
@@ -63,15 +63,9 @@ extension MatrixAccount {
         // down to whole milliseconds (3.15 s, a binary 3.1499..., went out as 3149): half a
         // millisecond more makes it the note's own.
         let info = AudioInfo(duration: (Double(note.duration) + 0.5) / 1000, size: UInt64(note.size), mimetype: "audio/ogg")
-        let before = Set(live.items.messages().map(\.id))
-        try await live.timeline.sendAttachment(params: params, attachment: .voice(audioInfo: info, waveform: note.waveform.map(Float.init))).join()
-        // its local echo reaches the timeline on the sdk's own task, a moment after.
-        let start = Date()
-        repeat {
-            if let echo = live.items.messages().last(where: { $0.isOwn && $0.audio != nil && !before.contains($0.id) }) { return echo.id }
-            try await Task.sleep(nanoseconds: 20_000_000)
-        } while Date().timeIntervalSince(start) < 1
-        return nil
+        return try await live.items.enqueue(.voice, presentationId: presentationId) {
+            try await live.timeline.sendAttachment(params: params, attachment: .voice(audioInfo: info, waveform: note.waveform.map(Float.init))).join()
+        }
     }
 
     /// An audio message's sound as a file in `directory`, to play. Downloaded once; later calls

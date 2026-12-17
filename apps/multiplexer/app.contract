@@ -4,7 +4,9 @@ use ClipboardItem from "@exact/clipboard"
 use notificationclick, requestNotificationPermission, notificationStatus, NotificationStatus from "@exact/notifications"
 use EmptyState from "exact:content"
 use Appearance, AccentBadge from "./appearance.contract"
-use Balloon, Face, Quote, ComposerNote from "./bubble.contract"
+use Balloon, BalloonBox, Face, Quote, ComposerNote from "./bubble.contract"
+use ReplyBackdrop, ReplyFocus from "./reply-focus.contract"
+use TypingBubble from "./typing.contract"
 use ComposerRow, Attachment, chosenOf, isPicture, AddButton, AddPanel, Tray, FileBubble, UploadRing, sizeText, fileDetail from "./attach.contract"
 use Room, rowUnread, BottomBar, PinnedGrid, PinnedChat, TitleMenu, InboxHeader, ChooseMark, SelectTitle, SelectBar, emptyTitle, emptyMessage, listTitle, listEmptyTitle, listEmptyMessage, deleteMessage, deleteChatsTitle, deleteChatsMessage from "./inbox.contract"
 use NetworkBadge, NetworkBadges, networkName from "./network.contract"
@@ -47,6 +49,15 @@ keyframes menuLift
 keyframes menuPop
   from opacity=0 scale=0.4
 keyframes menuOut
+  to opacity=0
+keyframes incoming
+  from opacity=0 scale=0.88 translate="0px 6px"
+  to opacity=1 scale=1 translate="0px 0px"
+keyframes replaceTyping
+  from opacity=0
+  to opacity=1
+keyframes fadeDots
+  from opacity=1
   to opacity=0
 
 shape DesktopState
@@ -393,9 +404,17 @@ component Multiplexer
   // the message a new reply answers, kept in view once the keyboard and the reply bar are up:
   // a swipe can start a reply low on the screen, where the keyboard would cover it.
   state revealing = ""
+  // a focused reply belongs to the visit that started it. a restored draft
+  // still names its reply in the compact bar without obscuring the chat.
+  state replyVisit = ""
+  state replyX = 0
+  state replyY = 0
+  state replyPhase = 0
   resource time = exactTime() as shape Time
   resource viewport = exactViewport() as shape Viewport
   resource composerSurface = composerSurface() as shape ComposerSurface
+  // short screens can end at the bottom of the controls, with no home indicator band.
+  derive compactHeight = viewport.height <= 736
   resource page = exactPage() as shape Page
   resource session = currentSession() as shape Session else empty()
   // newest activity first: the order the server ranks the rooms in.
@@ -480,12 +499,18 @@ component Multiplexer
   derive composerReady = openRoom != "" and (composers.map(c => c.room).includes(openRoom) or
     (savedDraft.room == openRoom and not pending(savedDraft) and not failed(savedDraft)))
   derive composer = composerOf(composers, openRoom, savedDraft)
+  derive replyTarget = (not composerSurface.desktop and threadShown and editing == "" and composer.replyTo != "" and not holdingSentDraft and replyVisit == `${top(nav).id}`
+    ? first(thread.messages.filter(m => m.id == composer.replyTo or m.event == composer.replyTo)) : none)
+  derive replying = replyTarget != none
+  resource replyOrigin = sendOrigin(replying and not viewport.prefersReducedMotion ? composer.replyTo : "") as shape SendOrigin else empty()
   derive unsavedComposer = composerOf(composers, unsaved, savedDraft)
   derive lastId = match thread.messages.at(-1) { case some(m) => m.id, case none => "" }
   derive lastKey = match thread.messages.at(-1) { case some(m) => m.presentationId, case none => "" }
   // the transcript's rows: a line above the oldest loaded message first (a spinner while older ones
   // load, then where the chat starts), as one more row of the list, so `reachstart` still sees the top.
-  derive transcriptRows = match thread.messages.at(0) { case some(f) => [Message(f, id="~older", presentationId="~older")].concat(thread.messages), case none => thread.messages }
+  derive transcriptRows = match thread.messages.at(0) {
+    case some(f) => [Message(f, id="~older", presentationId="~older")].concat(thread.messages).concat(showingDots ? [Message(f, id="~typing", presentationId="~typing", isOwn=false, endsRun=true)] : []),
+    case none => thread.messages }
   // the reactions a long press offers first, as Beeper does.
   derive quickReactions = ["❤️", "👍", "💯", "😂", "😔", "👀"]
   // the held message, and what its menu offers: Forward once the server has it, Copy for a text, a
@@ -555,7 +580,7 @@ component Multiplexer
     after(1, reloadPeek)
   // the chat is in front, not behind its photo viewer, and the app is too.
   // a chat's kept copy is not what is new on it: reading waits for the live answer (it comes at once).
-  derive reading = top(nav).name == "room" and threadShown and not thread.cached and page.visibilityState == "visible"
+  derive reading = top(nav).name == "room" and threadShown and not thread.cached and page.visibilityState == "visible" and not replying
   // a chat shown from its kept copy asks for the live answer at once (R04).
   task freshenThread when threadShown and thread.cached key=openRoom
     after(1, reloadThread)
@@ -592,6 +617,7 @@ component Multiplexer
   members "./new-conversation-members.contract"
   members "./details-members.contract"
   members "./send-members.contract"
+  members "./receive-members.contract"
   members "./voice-members.contract"
   members "./phone-contacts-members.contract"
   members "./search-members.contract"
@@ -830,16 +856,12 @@ component Multiplexer
           tooLarge = ""
       else if composer.text.trim() != "" and not pending(sent) and not holdingSentDraft
         let sendId = `send-${shown}-${flightSerial + 1}`
-        beginSendFlight(sendId)
+        beginSendFlight(sendId, false)
         observe("message.text.requested")
         send sent = sendMessage(openRoom, composer.text.trim(), composer.replyTo, sendId, session.userId, shown)
         // from higher up, the chat scrolls once the sent row is in it, and the flight waits for the
         // end (send-members.contract's flightHold); at the end, it moves with the flight.
         let flies = not (viewport.prefersReducedMotion or frame("conversation").unavailable or frame("composer-glass").unavailable)
-        if not flies
-          sentAway = sendId
-        else if atTranscriptEnd
-          scrollIntoView("transcript", sendId, offset=1000000, behavior="smooth")
         if not flies
           composers = withComposer(composers, Composer(composer, text="", replyTo=""))
           unsaved = openRoom
@@ -849,12 +871,14 @@ component Multiplexer
         focus("composer")
   action handOffSend
     let draft = composerOf(composers, flightRoom, savedDraft)
-    if draft.text == flightDraft and draft.replyTo == flightReply
+    if flightVoice and recordingRoom == flightRoom and recording == "draft" and draftRecording == sentRecording
+      releaseVoiceDraft()
+    else if not flightVoice and draft.text == flightDraft and draft.replyTo == flightReply
       composers = withComposer(composers, Composer(draft, text="", replyTo=""))
       unsaved = flightRoom
   action restoreSendDraft
     let draft = composerOf(composers, flightRoom, savedDraft)
-    if draft.text == ""
+    if not flightVoice and draft.text == ""
       composers = withComposer(composers, Composer(draft, text=flightDraft, replyTo=flightReply))
       unsaved = flightRoom
   // a press on the field's glass (around the text, or held): the keyboard comes up, as a tap on the
@@ -930,8 +954,35 @@ component Multiplexer
       unsaved = openRoom
       held = ""
       editing = ""
-      revealing = id
+      if composerSurface.desktop
+        revealing = id
+      else
+        let balloon = frame(`message-${id}`)
+        let source = balloon.unavailable ? frame(`reply-source-${id}`) : balloon
+        replyVisit = `${top(nav).id}`
+        replyPhase = viewport.prefersReducedMotion or source.unavailable or source.provisional ? 2 : 0
+        replyX = source.x
+        replyY = source.y
+        revealing = ""
       focus("composer")
+  // the selected bubble starts at the swipe, then rides the toolbar while
+  // the keyboard opens and as the reply grows to multiple lines.
+  task measureReply when replying and replyPhase == 0
+    after(1, placeReply)
+  action placeReply
+    let dest = frame("reply-target")
+    let field = frame("composer-glass")
+    let pageFrame = frame("conversation")
+    if viewport.prefersReducedMotion or not replyOrigin.available or dest.unavailable or field.unavailable or pageFrame.unavailable
+      replyPhase = 2
+    else
+      replyX = replyX - dest.x
+      replyY = replyY - dest.y + field.y + field.height - pageFrame.y - replyOrigin.bottom
+      replyPhase = 1
+  task moveReply when replying and replyPhase == 1
+    after(16, settleReply)
+  action settleReply
+    replyPhase = 2
   // a tap on a reply's quote: the chat pages back to the quoted message and marks it a moment, as
   // a found message (search-members.contract's jump). An event not known yet does nothing.
   action openQuoted(event: string)
@@ -947,6 +998,7 @@ component Multiplexer
       composers = withComposer(composers, Composer(composer, text="", replyTo=""))
       unsaved = openRoom
   action cancelReply
+    replyVisit = ""
     if composerReady
       composers = withComposer(composers, Composer(composer, replyTo=""))
       unsaved = openRoom
@@ -1343,6 +1395,9 @@ component Multiplexer
                   // drifting mesh of the logo's colors behind the rows. the native view follows the list's own
                   // scroll in UIKit's frame, so a pull writes no state. iOS only; it draws nothing at rest.
                   if not composerSurface.desktop
+                    // use the same status-bar origin for the header and list, including on a phone
+                    // without a cutout. otherwise only the scroller gets the native top inset.
+                    view height=0 flex-shrink=0 aria-hidden=true
                     overscroll-lights scroller="room-list" bottom-padding="98" reduced=(viewport.prefersReducedMotion ? "true" : "false")
                       position="absolute" inset=0 testId="overscroll-lights"
                   column flex=1 min-height=0 margin-bottom=(composerSurface.desktop ? 0 : -34) margin-top=(composerSurface.desktop ? 0 : -62)
@@ -1401,7 +1456,7 @@ component Multiplexer
                                     image (r.muted ? "symbol:notifications" : "symbol:icon.bell-slash")
                                     text (r.muted ? "Unmute" : "Mute")
                   if not composerSurface.desktop and not searching
-                    column position="absolute" top=0 left=0 right=0 z-index=2 resize=measuredInboxHeader
+                    column position="absolute" top=-62 left=0 right=0 z-index=2 resize=measuredInboxHeader
                       InboxHeader(title=(labelFilter == "" ? listTitle(chatList, scopeName) : activeLabelName), selecting=selecting,
                         count=chosenIds.length, done=stopSelecting, busy=pending(changedChats), problem=selectionProblem,
                         select=startSelecting, settings=showSettings, merge=openMergeSheet, largeText=viewport.accessibilityTextSize,
@@ -1430,12 +1485,12 @@ component Multiplexer
                   focused=searchFocused, focus=searchFocus, blur=searchBlur, largeText=viewport.accessibilityTextSize,
                   reduced=viewport.prefersReducedMotion)
               else if roomsShown and selecting
-                SelectBar(count=chosenIds.length, archived=chosenArchived, lowPriority=chosenLowPriority, unread=chosenUnread, muted=chosenMuted, pinned=chosenPinned,
+                SelectBar(compact=compactHeight, count=chosenIds.length, archived=chosenArchived, lowPriority=chosenLowPriority, unread=chosenUnread, muted=chosenMuted, pinned=chosenPinned,
                   change=changeChosen, delete=askDeleteChosen, labelChats=labelSelected, canMerge=(chosenRooms.filter(r => r.merge == "").length >= 2),
                   merge=mergeChosen, largeText=viewport.accessibilityTextSize, busy=pending(changedChats), desktop=composerSurface.desktop,
                   dark=viewport.prefersColorScheme == "dark")
               else if roomsShown
-                BottomBar(desktop=composerSurface.desktop, filter=filter, tint=appearance.tint, onTint=appearance.onTint, choose=chooseFilter, top=toInbox, archive=toArchive, list=(labelFilter == "" ? chatList : "label"), network=network,
+                BottomBar(compact=compactHeight, desktop=composerSurface.desktop, filter=filter, tint=appearance.tint, onTint=appearance.onTint, choose=chooseFilter, top=toInbox, archive=toArchive, list=(labelFilter == "" ? chatList : "label"), network=network,
                   communityName=(community != "" ? scopeName : ""), communityPicture=(match shownCommunity { case some(c) => c.avatar, case none => "" }),
                   sheet=openInboxes, search=openSearch, largeText=viewport.accessibilityTextSize,
                   dark=viewport.prefersColorScheme == "dark")
@@ -1754,7 +1809,11 @@ component Multiplexer
             view height=0 flex-shrink=0 aria-hidden=true
             if threadShown
               if thread.messages.length == 0
-                EmptyState(symbol="symbol:messages", title="No Messages Yet", message="Messages in this chat show here.")
+                if showingDots
+                  column flex=1 justify-content="flex-end" align-items="flex-start" padding="12px 12px 18px"
+                    TypingBubble(still=viewport.prefersReducedMotion)
+                else
+                  EmptyState(symbol="symbol:messages", title="No Messages Yet", message="Messages in this chat show here.")
               else
                 // the first message can scroll down from under the bar, a chat name of two lines too. At
                 // the bottom the list reaches under the composer's one-line row (60) and the home indicator
@@ -1765,7 +1824,7 @@ component Multiplexer
                 // bar's soft edge blurs real messages there, not empty page colour; padding clears
                 // the floating controls below the clock.
                 column flex=1 min-height=0 margin-bottom=(composerSurface.desktop ? 0 : -100) margin-top=(composerSurface.desktop ? 0 : -62)
-                  list id="transcript" inert=(held != "") appearance="none" virtualized=true scroll-start="end" scrollFollowEnd=true scroll-behavior=(viewport.prefersReducedMotion ? "auto" : "smooth")
+                  list id="transcript" inert=(held != "" or replying) appearance="none" virtualized=true scroll-start="end" scrollFollowEnd=true scroll-behavior=(viewport.prefersReducedMotion ? "auto" : "smooth")
                     reachstart=loadOlder scroll=scrolled flex=1 min-height=0 padding-top=(composerSurface.desktop ? 8 : ((viewport.accessibilityTextSize ? 178 : 162) + (openMerge == none ? 0 : 56)))
                     padding-bottom=(composerSurface.desktop ? 8 : 100)
                     // no UIKit edge effect: the chat bar and the composer draw their own soft edges; UIKit's
@@ -1778,6 +1837,8 @@ component Multiplexer
                         background-color=(m.id == jumpedTo ? "-exact-tertiary-fill" : "transparent") transition="background-color 600ms ease"
                         if m.id == "~older"
                           OlderLine(atStart=thread.atStart)
+                        else if m.id == "~typing"
+                          TypingBubble(still=viewport.prefersReducedMotion)
                         else
                           if m.startsGroup
                             DayHeader(time=m.time, now=shown, offset=time.utcOffset, identifier=`day-${m.id}`)
@@ -1789,6 +1850,8 @@ component Multiplexer
                           // in a group, the sender's picture sits beside the last bubble of their run.
                           row position="relative" max-width="80%" min-width=0 padding-left=(thread.group and not m.isOwn ? 36 : 0)
                             padding-bottom=(m.endsRun and m.balloon ? 6.65 : 0)
+                            transform-origin="0% 80%"
+                            animation=(entering and m.presentationId == lastKey ? (crossfadeDots ? "replaceTyping 230ms ease-out both" : "incoming 250ms cubic-bezier(.2,.8,.25,1) both") : "none")
                             if thread.group and not m.isOwn and m.endsRun
                               view position="absolute" left=0 bottom=(m.balloon ? 6.65 : 0)
                                 // a tap on the sender's picture opens their page, as the members' list's does.
@@ -1796,7 +1859,10 @@ component Multiplexer
                                   display="flex" align-items="center" justify-content="center" min-width=36 min-height=36
                                   aria-label=`${m.senderName}, Profile` testId=`member-face-${m.id}`
                                   Face(picture=m.senderPicture, initials=m.senderInitials, size=28)
-                            column align-items=(m.isOwn ? "flex-end" : "flex-start") gap=2 min-width=0
+                            column id=`reply-source-${m.id}` align-items=(m.isOwn ? "flex-end" : "flex-start") gap=2 min-width=0
+                              opacity=(replying and m.id == composer.replyTo ? 0 : 1)
+                              if m.hasReply and not m.waitingForKey and not m.isDeleted
+                                Quote(name=m.replyName, body=m.replyBody, press=openQuoted(m.replyEvent), message=m.id)
                               // a photo keeps its shape while it downloads; a tap opens it, zooming out of its box. A swipe
                               // right answers a photo, a video, a sticker or a file, as a text's bubble (SwipeReply).
                               if m.isImage
@@ -1833,7 +1899,7 @@ component Multiplexer
                               // a voice message plays here; a swipe right answers it and a long press holds it, as a text's bubble.
                               if m.isAudio
                                 box position="relative" max-width="100%" user-select="none" touch-action="pan-y" transition="translate -exact-spring(300, 30, 1)"
-                                  opacity=(held == m.id ? 0 : 1) swiperight=startReply(m.id, m.isOwn ? "You" : m.senderName, messageLine(m))
+                                  opacity=(held == m.id or (flying and flightId == m.presentationId) ? 0 : 1) swiperight=startReply(m.id, m.isOwn ? "You" : m.senderName, messageLine(m))
                                   contextmenu=holdMedia(m.id, "voice", m.isOwn ? "You" : m.senderName, m.isOwn, messageLine(m)) testId=`voice-swipe-${m.id}`
                                   view swipeIndicator=true position="absolute" right="calc(100% + 14px)" top=0 bottom=0
                                     display="flex" align-items="center" opacity=0 scale=0.4 aria-hidden=true
@@ -1863,14 +1929,12 @@ component Multiplexer
                                 text "Message deleted" padding="8px 14px 9px" border-radius=20 font-style="italic"
                                   background-color="-exact-fill" color="-exact-secondary-label" testId=`deleted-${m.id}`
                               else if m.balloon or m.bigEmoji
-                                if m.hasReply
-                                  Quote(name=m.replyName, body=m.replyBody, press=openQuoted(m.replyEvent), message=m.id)
                                 // a message that is only a link with its card: the whole card opens the link, and the
                                 // same node holds the long press and the swipe (SwipeReply, as a photo), since a box
                                 // takes no tap and a press inside a swipe keeps the touch.
                                 match (m.linkOnly and m.card.state == "ready" ? some(m.card) : none)
                                   case some(p)
-                                    view opacity=(held == m.id or (flightPhase > 0 and flightRoom == openRoom and flightId == m.presentationId) ? 0 : 1) max-width="100%"
+                                    view opacity=(held == m.id or (flying and flightId == m.presentationId) ? 0 : 1) max-width="100%"
                                       SwipeReply(reply=startReply(m.id, m.isOwn ? "You" : m.senderName, m.body), open=openLink(m.previewUrl),
                                         hold=hold(m.id, m.body, m.isOwn ? "You" : m.senderName, m.isOwn, m.endsRun),
                                         label=(p.title != "" ? `${p.title}, ${m.linkSite}` : m.linkSite), identifier=`bubble-${m.id}`)
@@ -1881,7 +1945,7 @@ component Multiplexer
                                     // follows the finger and, with the transition, springs back when it lets go.
                                     box id=`bubble-${m.id}` testId=`bubble-${m.id}` tabindex=0 retainFocus=true user-select="none" max-width="100%"
                                       position="relative" touch-action="pan-y" transition="translate -exact-spring(300, 30, 1)"
-                                      opacity=(held == m.id or (flightPhase > 0 and flightRoom == openRoom and flightId == m.presentationId) ? 0 : 1) swiperight=startReply(m.id, m.isOwn ? "You" : m.senderName, m.body)
+                                      opacity=(held == m.id or (flying and flightId == m.presentationId) ? 0 : 1) swiperight=startReply(m.id, m.isOwn ? "You" : m.senderName, m.body)
                                       contextmenu=hold(m.id, m.body, m.isOwn ? "You" : m.senderName, m.isOwn, m.endsRun) aria-label=m.body
                                       // the reply arrow, left of the bubble's middle: unseen at rest, it grows in as the
                                       // swipe nears the 64 points that answer. On release it leaves faster than the bubble
@@ -1927,11 +1991,15 @@ component Multiplexer
                                 text "Try Again"
                               button press=discard(m.id) destructive=true disabled=pending(discarded) testId=`discard-${m.id}`
                                 text "Delete"
-                          // animate receipt heights only outside flight so they don't restart the transcript's end-follow scroll.
+                          // keep the old slot through landing. the two measured heights trade places together.
                           StatusLine(label=seenText(m.status, m.statusTime, shown, time.utcOffset), own=m.isOwn, ticks=m.ticks, network=openNetwork,
                             indent=(thread.group and not m.isOwn ? 36 : 0), identifier=`status-${m.presentationId}`,
-                            reserved=(m.status != "" or (m.isOwn and m.id == lastId and m.state != "failed")),
-                            reduced=(viewport.prefersReducedMotion or (flightPhase > 0 and flightRoom == openRoom)))
+                            prior=(m.presentationId == priorReceipt and flightRoom == openRoom ? seenText(priorLabel, priorTime, shown, time.utcOffset) : ""),
+                            priorTicks=priorTicks, retaining=retainReceipt, landing=(m.presentationId == flightId and landing),
+                            reduced=(viewport.prefersReducedMotion or flying))
+                          if m.presentationId == lastKey and crossfadeDots
+                            view position="absolute" top=1 left=12 aria-hidden=true pointer-events="none" animation="fadeDots 175ms ease-out both"
+                              TypingBubble(still=true)
             else
               if failed(thread) and not pending(thread)
                 column flex=1 justify-content="center" align-items="center" gap=12 padding=24
@@ -1942,19 +2010,26 @@ component Multiplexer
                 column flex=1 justify-content="center" align-items="center"
                   if slowThread == `${e.id}`
                     progress aria-busy=true aria-label="Loading messages" testId="thread-loading"
-            if flightPhase > 0 and flightRoom == openRoom
+            if replying
+              ReplyBackdrop(cancel=cancelReply, solid=viewport.prefersReducedTransparency, reduced=viewport.prefersReducedMotion)
+            if flying
               match flightMessage
                 case some(m)
-                  row id="send-flight" testId="send-flight" aria-hidden=true position="absolute" left=12 right=12 bottom=flightBottom
-                    justify-content="flex-end" pointer-events="none" opacity=(flightPhase == 1 ? 0 : (flightPhase == 2 ? 0.6 : 1))
-                    translate=`${flightSlide}px ${flightRise}px` scale=(flightPhase >= 3 ? flightScale : 1) transform-origin="100% 50%" transition=flightMotion
-                    row position="relative" flex=1 min-width=0 justify-content="flex-end" scale=(flightPhase >= 4 ? 1 / flightScale : 1)
-                      transform-origin="100% 50%" transition=swellMotion
-                      if not m.bigEmoji
+                  row id="send-flight" testId="send-flight" aria-hidden=true position="absolute" z-index=2 left=12 right=12 bottom=flightBottom
+                    justify-content="flex-end" align-items="flex-end" pointer-events="none" opacity=(flightPhase == 1 ? 0 : (flightPhase == 2 ? 0.86 : 1))
+                    height=(flightPhase == 1 or flightHeight <= draftHeight or flightPhase >= 4 ? "auto" : (flightPhase == 2 ? draftHeight : flightHeight))
+                    overflow=(flightPhase < 4 and flightHeight > draftHeight ? "hidden" : "visible")
+                    translate=`${flightSlide}px ${flightRise}px` transition=flightMotion
+                    row position="relative" flex=1 min-width=0 justify-content="flex-end" scale=(flightPhase == 3 ? flightScale : 1)
+                      transform-origin="100% 100%" transition=(flightPhase >= 3 ? "scale -exact-spring(340, 34, 1)" : "none")
+                      if not m.bigEmoji and not m.isAudio
                         box position="absolute" left=flightReach top=0 bottom=0 right=20 overflow="hidden"
                           box position="absolute" inset=0 border-radius=20 background-color=appearance.bubble translate=`${flightNarrowed}px 0px` transition=narrowMotion
                       box id="flying-balloon" max-width="80%"
-                        if m.bigEmoji
+                        if m.isAudio
+                          VoiceStill(appearance=appearance, bars=m.bars, seconds=m.seconds, outgoing=true, speed=voiceSpeed,
+                            dimmed=false, stacked=viewport.accessibilityTextSize, identifier="flying-message")
+                        else if m.bigEmoji
                           BigEmoji(body=m.body, dimmed=false, identifier="flying-message")
                         else if m.card.state == "ready"
                           LinkBalloon(appearance=appearance, runs=m.runs, linkOnly=m.linkOnly, site=m.linkSite, preview=m.card,
@@ -1978,7 +2053,7 @@ component Multiplexer
             // (lower than the inbox's bar); the keyboard lifts it by its box less its bottom padding, so
             // with the keyboard up it still rests on the keyboard's top.
             column inert=(held != "") flex-shrink=0 position="relative" role="toolbar" toolbarPlacement="keyboard" testId="composer-bar"
-              margin-bottom=(composerSurface.desktop ? 0 : -16)
+              margin-bottom=(composerSurface.desktop or compactHeight ? 0 : -16)
               if dropProblem != "" and dropRoom == openRoom
                 row padding="6px 12px" gap=8 align-items="center"
                   text dropProblem role="alert" color="-exact-system-red" font="-exact-footnote" flex=1 testId="drop-problem"
@@ -1998,7 +2073,7 @@ component Multiplexer
                   aria-hidden=true background-image="linear-gradient(to top, chat.edge-bottom 0%, transparent 100%)"
               // above the bar, at the right, while the newest message is out of view. Its tap area is
               // 44 points and its circle 28, centred in it, so the circle stays 8 points above the bar.
-              if away and thread.messages.length > 0
+              if away and thread.messages.length > 0 and not replying
                 view position="absolute" bottom="100%" right=12
                   JumpButton(appearance=appearance, count=belowUnread, press=jumpToEnd)
               // this chat's messages waiting on the server (Send Later): how many, and when the first goes.
@@ -2016,7 +2091,29 @@ component Multiplexer
               if editing != ""
                 ComposerNote(title="Editing", body=editOld, cancel=cancelEdit, cancelLabel="Cancel Editing", locked=false,
                   identifier="edit-bar", cancelIdentifier="cancel-edit")
-              else if composer.replyTo != ""
+              else if replying
+                match replyTarget
+                  case some(m)
+                    ReplyFocus(name=composer.replyName, own=m.isOwn, group=thread.group, time=m.time, now=shown, offset=time.utcOffset,
+                      shiftX=replyX, shiftY=replyY, phase=replyPhase,
+                      reduced=viewport.prefersReducedMotion, cancel=cancelReply)
+                      if m.isAudio
+                        VoiceStill(appearance=appearance, bars=m.bars, seconds=m.seconds, outgoing=m.isOwn, speed=voiceSpeed, dimmed=false,
+                          stacked=viewport.accessibilityTextSize, identifier="reply-voice")
+                      else if m.bigEmoji
+                        BigEmoji(body=m.body, dimmed=false, identifier="reply-emoji")
+                      else if m.isVideo
+                        VideoPoster(poster=m.image, width=9, ratio="4 / 3", seconds=m.seconds, dimmed=false)
+                      else if (m.isImage or m.isSticker) and m.image != ""
+                        image m.image width=148 height=140 border-radius=(m.isSticker ? 0 : 18) object-fit=(m.isSticker ? "contain" : "cover")
+                          aria-label=messageLine(m) testId="reply-picture"
+                      else
+                        BalloonBox(appearance=appearance, outgoing=m.isOwn, tail=true, dimmed=false, card=false, identifier="reply-bubble")
+                          text messageLine(m) position="relative" color=(m.isOwn ? appearance.onFill : "-exact-label") white-space="pre-wrap"
+                            overflow-wrap="break-word" hyphens="none" min-width=0 line-clamp=(viewport.accessibilityTextSize ? 2 : 7)
+                  case none
+                    view
+              else if composer.replyTo != "" and not holdingSentDraft
                 ComposerNote(title=`Replying to ${composer.replyName}`, body=composer.replyBody, cancel=cancelReply, cancelLabel="Cancel Reply",
                   locked=(not composerReady), identifier="reply-bar", cancelIdentifier="cancel-reply")
               // "+" on the left, the field, and the voice button or Send on the right, each its own glass,
@@ -2043,6 +2140,8 @@ component Multiplexer
                 column flex=1 min-width=0 border-radius=24 backgroundMaterial="glass" position="relative" z-index=1 press=pressField retainFocus=true
                   border=(composerSurface.desktop and composerFocus ? "1px solid AccentColor" : "none")
                   -exact-press-opacity=1 id="composer-glass" testId="composer-glass"
+                  opacity=(flying and flightPhase == 2 ? 0.02 : 1)
+                  transition=(flying and flightPhase >= 3 ? "opacity 185ms 70ms ease-out" : "none")
                   // it widens into the voice button's slot as Send moves in, and gives it back once Send
                   // has faded, so its glass never passes over a Send still showing.
                   -exact-layout-transition=(viewport.prefersReducedMotion ? "none" : (voiceOffered ? "300ms 70ms cubic-bezier(.32,.72,0,1)" : "300ms cubic-bezier(.32,.72,0,1)"))
@@ -2078,15 +2177,15 @@ component Multiplexer
                         border="none" background-color="transparent" line-height=1.25
                     else
                       textarea id="composer" key=composeKey paste=composerPaste disabled=(not composerReady) value=(editing != "" ? editText : composer.text) input=editDraft focus=composerFocused blur=composerBlurred rows=1 field-sizing="content" max-height=(viewport.accessibilityTextSize ? 240 : 140)
-                        placeholder=composerPlaceholder(openNetwork, composer.attachments.length > 0, viewport.accessibilityTextSize)
-                        aria-label=replyPlaceholder(openNetwork) testId="composer" flex=1 min-width=0 padding="13px 0"
+                        placeholder=(replying and composer.attachments.length == 0 ? "Reply" : composerPlaceholder(openNetwork, composer.attachments.length > 0, viewport.accessibilityTextSize))
+                        aria-label=(replying ? `Replying to ${composer.replyName}` : replyPlaceholder(openNetwork)) testId="composer" flex=1 min-width=0 padding="13px 0"
                         border="none" background-color="transparent" line-height=1.25
                   // Send (or an edit's checkmark): the accent's liquid glass (a tinted glass view), 32
                   // points, 8 from the field's end and bottom, over the field's right padding. It floats:
                   // beside the text in the row, the text's own height was measured at the row's whole width
                   // and cut its first line. A long press offers Send Later's times (send-later-members.contract)
                   // where the chat can have it; it is on a view around Send, as a native button takes no long press.
-                  if recording == "idle" and not voiceOffered
+                  if recording == "idle" and not voiceOffered and (not flightHoldsField or composer.text != "")
                     view position="absolute" right=8 bottom=8 contextmenu=holdSend contextPopover=(canLater ? "send-later-menu" : "")
                       testId="send-hold"
                       animation=(viewport.prefersReducedMotion ? "none" : "sendIn 280ms 60ms cubic-bezier(.32,.72,0,1) both")
@@ -2101,7 +2200,7 @@ component Multiplexer
                         image (editing != "" ? "symbol:checkmark" : "symbol:send") font-size="min(-exact-body, 16px)" color=appearance.onTint
                 // the voice slot: the voice button, Stop while recording, the draft's Send; each liquid glass.
                 if recording == "draft"
-                  button appearance="none" press=postVoice disabled=(not composerReady or (not draftReady and pending(voicePrepared)))
+                  button appearance="none" press=postVoice disabled=(not composerReady or (not draftReady and pending(voicePrepared)) or pending(sentVoice) or (flying and flightVoice))
                     backgroundMaterial="glass" -exact-tint-color=appearance.tint border-radius=24 -exact-press-opacity=1
                     width=48 height=48 flex-shrink=0 retainFocus=true aria-label="Send Voice Message" testId="voice-send"
                     display="flex" align-items="center" justify-content="center"

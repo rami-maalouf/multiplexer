@@ -45,13 +45,13 @@ Later-lane evidence (2026-11-04): communities and Requests, finding 122; New Spa
 | 17 | `clock until state` and `expect state` take different path forms, and the refusal shows only the grammar. Fixed in PR #1339 (open). | About 3 min and a wasted drive | P3 | [clock-until-state-and-expect-state](issues/20261027-clock-until-state-and-expect-state.md) |
 | 18 | A `compare` step empties the store for the whole drive, and nothing says so. Fixed in exact2 at `cee6cccb34`: the drive prints "starts empty, as a drive that compares with a reference does", and `--keep-storage` keeps the store. | About 5 min | P3 | [a-compare-step-empties-the-store](issues/20261027-a-compare-step-empties-the-store.md) |
 | 19 | A transcript moved by one row when an update removed its first row above the view (seen once, not isolated). Not reproduced in a minimal app on 2026-11-03, so no PR. | About 10 min to measure | P3 | [a-transcript-moved-by-one-row](issues/20261027-a-transcript-moved-by-one-row.md) |
-| 20 | A virtualized list has no place for a row outside its `for`, so a chat cannot show that it is loading older messages, or that it has reached the start. It has: a marker item put first by a `derive`; PR #1411 (open) documents it. | About 3 min, and a gap in the chat | P3 | [a-virtualized-list-has-no-place](issues/20261027-a-virtualized-list-has-no-place.md) |
+| 20 | A virtualized list has no place for a row outside its `for`, so a chat cannot show that it is loading older messages, or that it has reached the start. A marker item works for headers and, as checked on 2026-12-16, typing footers; PR #1411 (open) documents it. | About 3 min, and a gap in the chat | P3 | [a-virtualized-list-has-no-place](issues/20261027-a-virtualized-list-has-no-place.md) |
 | 21 | Closed: fixed in exact2 (`rem` inside `min()` compiles at `ed43ad09a0`). Was: a size could not both scale with the text and stop at a cap. | About 2 min, and a fixed-size picture | P3 | [rem-cannot-go-inside-min-so](issues/closed/20261027-rem-cannot-go-inside-min-so.md) |
 | 22 | `ios --device` does not check the pinned toolchain's iPhone Rust target before building; it fails a minute in. Fixed in PR #1356 (open). | About 3 min | P3 | [ios-device-does-not-check-the](issues/20261028-ios-device-does-not-check-the.md) |
 | 23 | `exact update` appends `/.exact/` to `.gitignore` on every run, so an app that keeps its diary in git loses new diary files. Fixed in PR #1344 (open). | About 10 min | P3 | [exact-update-re-adds-a-gitignore](issues/20261031-exact-update-re-adds-a-gitignore.md) |
 | 24 | The theme recipe says `contract vocab -exact-label` answers a role; it does not, and no page lists the roles. Partly fixed in PR #1342 (open). | About 10 min | P3 | [the-theme-recipe-says-contract-vocab](issues/20261031-the-theme-recipe-says-contract-vocab.md) |
 | 25 | `check` misses the accent fill under a bubble that a sibling paints, so the sample chat app's tailed bubble fails contrast. | About 15 min | P3 | [check-misses-the-accent-fill-under](issues/20261031-check-misses-the-accent-fill-under.md) |
-| 26 | A drive cannot fire `swiperight`, and under a real touch a tap on a `link` row misses. | About 10 min | P3 | [a-drive-cannot-fire-swiperight-and](issues/20261031-a-drive-cannot-fire-swiperight-and.md) |
+| 26 | A drive cannot fire `swiperight` (rechecked 2026-12-16), and under a real touch a tap on a `link` row misses. | About 10 min | P3 | [a-drive-cannot-fire-swiperight-and](issues/20261031-a-drive-cannot-fire-swiperight-and.md) |
 | 27 | A long-press menu has no row of reactions, so a chat app draws its message menu by hand. | About 40 lines | P3 | [a-long-press-menu-has-no](issues/20261031-a-long-press-menu-has-no.md) |
 | 28 | Swipe to reply has no recipe: the `transition` gives the spring back (agent-pitfalls says it gives the follow), and `swipeIndicator` and the host's threshold haptic are undocumented. Fixed in PR #1323 (open). | A wrong conclusion in one session, about 40 min in the next | P3 | [swipe-to-reply-has-no-recipe](issues/20261102-swipe-to-reply-has-no-recipe.md) |
 | 29 | Corrected: `--timing platform` gives UIKit's real timing (the iOS driving recipe), but `screenshot over` refuses under it, so filming a UIKit transition still needs a Simulator recording (known in exact2's `QUEUE.md`). Was: a drive cannot film a navigation's zoom. | About 10 min | P3 | [a-drive-cannot-film-a-navigation](issues/20261102-a-drive-cannot-film-a-navigation.md) |
@@ -78,7 +78,7 @@ Later-lane evidence (2026-11-04): communities and Requests, finding 122; New Spa
 | 50 | `scrollIntoView` cannot open a collapsed large title again. | About 10 min | P3 | [scrollintoview-cannot-open-a-collapsed-large](issues/20261102-scrollintoview-cannot-open-a-collapsed-large.md) |
 | 51 | A symbol inside a text with no width or height draws nothing, with no warning. | About 20 min | P3 | [a-symbol-inside-a-text-with](issues/20261103-a-symbol-inside-a-text-with.md) |
 | 52 | A drive cannot reach a long-press menu row below the fold at the largest text size. | About 6 min | P3 | [a-drive-cannot-reach-a-long](issues/20261103-a-drive-cannot-reach-a-long.md) |
-| 53 | A screen with its own top bar has no documented way to clear the status bar (a zero-height box works), or to turn off the platform edge effect under it. | About 10 min | P3 | [a-screen-with-its-own-top](issues/20261103-a-screen-with-its-own-top.md) |
+| 53 | A screen with its own top bar has no documented way to clear the status bar (a zero-height box works, checked again on a short phone on 2026-12-16), or to turn off the platform edge effect under it. | About 10 min | P3 | [a-screen-with-its-own-top](issues/20261103-a-screen-with-its-own-top.md) |
 | 54 | `check` calls a view covered when the bar over it only lets touches through (`pointer-events: none`). | About 5 min | P3 | [check-calls-a-view-covered-when](issues/20261103-check-calls-a-view-covered-when.md) |
 | 55 | `check` flags rows that scroll under an app-drawn floating bar as overlaps. | About 5 min each time | P3 | [check-flags-rows-that-scroll-under](issues/20261103-check-flags-rows-that-scroll-under.md) |
 | 56 | A drive cannot start a drag at a point, so it cannot make an edge swipe. It can: `tap <root> drag 320 0 from 2 <y>`; PR #1406 (open) makes the refusal name it. | About 3 min | P3 | [a-drive-cannot-start-a-drag](issues/20261103-a-drive-cannot-start-a-drag.md) |
@@ -221,12 +221,13 @@ Later-lane evidence (2026-11-04): communities and Requests, finding 122; New Spa
 | 188 | A simulator CLI launch can block the image workers opening capture assets, leaving remote thumbnails blank. | About seven minutes | P2 | [simulator capture asset path](issues/20261207-simulator-capture-asset-path.md) |
 | 189 | A windowed iOS list with a fixed header and scrolling pins needs an independently measured header and a synthetic first row. | About ten minutes | P3 | [windowed list header](issues/20261209-windowed-list-header.md) |
 | 190 | Observe includes full URLs and route parameters in navigation metrics. | Two exporter filters and a payload regression test | P1 | [private route values](issues/20261209-observe-private-route-values.md) |
-| 191 | Generated outputs invalidate the verifier’s development receipt, including after a development-only build (2026-12-11). | One repeated iOS verify run | P3 | [cross-profile staleness](issues/20261209-generated-release-inputs-invalidate-development-verify.md) |
+| 191 | Generated outputs invalidate the verifier’s development receipt, including after a development-only build (2026-12-11) and a fixture change (2026-12-16). | One repeated iOS verify run | P3 | [cross-profile staleness](issues/20261209-generated-release-inputs-invalidate-development-verify.md) |
 | 192 | A mismatched installed clipboard package produces an origin schema error (reproduced 2026-12-12). | About two minutes | P3 | [package mismatch](issues/20261211-native-package-schema-mismatch.md) |
 | 193 | Pressable padding around a focused field needs its own focus retention. | About a minute | P3 | [composer focus](issues/20261212-chat-recipe-omits-focus-retention-on.md) |
 | 194 | A migrated controls screen passes the iOS build and launches into a menu error. | About 12 min | P1 | [apple-migration-accepts-menu-controls-that](issues/20261212-apple-migration-accepts-menu-controls-that.md) |
 | 195 | A fullscreen transition does not make the image zoomable. A native pinch needs a separate test driver. | About two minutes of lookup and a native view | P3 | [fullscreen photo](issues/20261212-a-fullscreen-photo-needs-a-native.md) |
 | 196 | The context preview example omits how to stop watching data on dismissal. | About a minute reading the popover reference and iOS host | P3 | [context preview dismissal](issues/20261213-the-context-preview-example-omits-dismissal.md) |
+| 197 | The motion recipe omits when an in-page shared element scrolls its destination into view. | About a minute reading the iOS host | P3 | [shared element scrolling](issues/20261216-shared-element-scroll.md) |
 
 2026-12-12 added interrupted-drag evidence to 151 and a copied build directory reproduction to 30.
 
@@ -279,7 +280,7 @@ it must keep `!/.exact/diary/`.
 | Finding | Cost | Severity | Evidence |
 |---|---|---|---|
 | frame omits the keyboard toolbar lift | about 45 min | P3 | [keyboard geometry](issues/20261113-frame-omits-keyboard-toolbar-lift.md) |
-| framework symlink fails source identity capture (also reproduced 2026-12-07 and 2026-12-13) | about 5 min and rebuilding | P3 | [build paths](issues/20261113-symlink-framework-source-identity.md) |
+| framework symlink fails source identity capture (also reproduced 2026-12-07, 2026-12-13 and 2026-12-16) | about 5 min and rebuilding | P3 | [build paths](issues/20261113-symlink-framework-source-identity.md) |
 | a row found by the test is still under the keyboard after scrolling to its end (2026-12-13) | about 6 min | P3 | [keyboard toolbar](issues/20261118-scrollintoview-to-a-row-not-yet-in-the-list.md) |
 | chat recipe omits the template send handoff | about 20 min | P3 | [send recipe](issues/20261113-chat-send-motion-recipe.md) |
 
@@ -287,7 +288,7 @@ it must keep `!/.exact/diary/`.
 
 | Finding | Cost | Severity | Evidence |
 |---|---|---|---|
-| data entry tests need native package mocks | about 2 min | P3 | [data tests](issues/20261113-native-package-data-tests.md) |
+| data entry tests need native package mocks and type declarations (2026-12-16) | about 2 min | P3 | [data tests](issues/20261113-native-package-data-tests.md) |
 | bottom-anchored flights need displayed geometry calibration | recording and iteration | P3 | [keyboard geometry](issues/20261113-frame-omits-keyboard-toolbar-lift.md) |
 | native build stages remain quiet in two simulator builds and repeated archive builds (2026-12-12) | several minutes | P3 | [build progress](issues/20261112-native-drive-build-progress.md) |
 | members resource cannot name root shape | about 1 min | P3 | [shape ownership](issues/20261103-a-members-file-s-rules-leave.md) |

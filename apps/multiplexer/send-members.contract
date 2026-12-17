@@ -1,6 +1,11 @@
 members Multiplexer
   state flightPhase = 0
   state flightId = ""
+  state flightVoice = false
+  state priorReceipt = ""
+  state priorLabel = ""
+  state priorTime = 0
+  state priorTicks = 0
   state flightRoom = ""
   state flightRoute = ""
   state flightDraft = ""
@@ -17,21 +22,32 @@ members Multiplexer
   state flightSlide = 0
   state flightReach = 0
   state flightNarrow = 0
+  state flightHeight = 0
+  state draftHeight = 0
   state flightShift = 0
   state flightRise = 0
   // sent while the reader was away from the chat's end: the flight waits (phase 1, the text still in
   // the field) until the chat has scrolled to its end, so the bubble lands where the reader looks.
   state flightHold = false
   derive flightMessage = flightPhase > 0 or sentAway != "" ? first(thread.messages.filter(m => m.presentationId == flightId)) : none
-  derive holdingSentDraft = flightPhase == 1 and flightRoom == openRoom and composer.text == flightDraft and composer.replyTo == flightReply
-  // the field keeps the width the message leaves from until it has risen clear (the swell, 185 ms on).
-  derive flightHoldsField = flightPhase > 0 and flightPhase < 4 and flightRoom == openRoom
+  derive flying = flightPhase > 0 and flightRoom == openRoom and flightRoute == `${top(nav).id}`
+  derive holdingSentDraft = not flightVoice and flying and flightPhase == 1 and composer.text == flightDraft and composer.replyTo == flightReply
+  // keep the field wide while the message rises. show pending status only on slow sends.
+  derive flightHoldsField = not flightVoice and flying and flightPhase < 4
+  state slowSend = false
+  derive sendingHere = (flightRoom == openRoom and flightRoute == `${top(nav).id}` and lastKey == flightId and flightId != "" and
+    (match thread.messages.at(-1) { case some(m) => m.state == "sending", case none => false }))
+  derive landing = flying or (sendingHere and not slowSend and not viewport.prefersReducedMotion)
+  derive retainReceipt = landing and priorReceipt != "" and lastKey == flightId
+  task delayedStatus when sendingHere key=flightId
+    after(1300, revealSending)
+  action revealSending
+    slowSend = true
   derive flightNarrowed = flightPhase >= 3 ? flightNarrow : 0
-  derive flightMotion = flightPhase >= 3 ? "translate -exact-spring(141.759, 17.3503, 1), scale -exact-spring(310, 38, 2), opacity 200ms ease-in" : "none"
-  derive swellMotion = flightPhase >= 4 ? "scale -exact-spring(320, 38, 2)" : "none"
-  derive narrowMotion = flightPhase >= 3 ? "translate 200ms cubic-bezier(0.541951, 0, 0.58, 1)" : "none"
+  derive flightMotion = flightPhase >= 3 ? "translate -exact-spring(196, 24, 1), opacity 145ms ease-out, height 175ms ease-out" : "none"
+  derive narrowMotion = flightPhase >= 3 ? "translate 190ms cubic-bezier(0.54, 0, 0.58, 1)" : "none"
 
-  action beginSendFlight(id: string)
+  action beginSendFlight(id: string, voice: bool)
     let pageFrame = frame("conversation")
     let pill = frame("composer-glass")
     flightRoom = openRoom
@@ -40,6 +56,17 @@ members Multiplexer
     flightReply = composer.replyTo
     flightSerial = flightSerial + 1
     flightId = id
+    flightVoice = voice
+    slowSend = false
+    // the old receipt stays with its own message until the bubble has landed, even on a fast ack.
+    match thread.messages.filter(m => m.ticks > 0).at(-1)
+      case some(m)
+        priorReceipt = m.presentationId
+        priorLabel = m.status
+        priorTime = m.statusTime
+        priorTicks = m.ticks
+      case none
+        priorReceipt = ""
     flightAt = performanceNow()
     // an action reads state as it was when it began, so what this one decides is bound first.
     let flies = not (viewport.prefersReducedMotion or pageFrame.unavailable or pill.unavailable)
@@ -49,7 +76,12 @@ members Multiplexer
     fieldBottom = pill.y + pill.height
     fieldX = pill.x
     fieldRight = pill.x + pill.width
-    flightScale = 0.7 + 0.2 * min(1, max(0, (pill.height - 40.3333) / (6 * 40.3333)))
+    draftHeight = pill.height
+    flightScale = voice ? 0.9 : 0.73 + 0.2 * min(1, max(0, (pill.height - 48) / 100))
+    if not flies
+      sentAway = id
+    else if atTranscriptEnd
+      scrollIntoView("transcript", id, offset=1000000, behavior="smooth")
     flightSlide = 0
     flightShift = 0
     flightRise = 0
@@ -59,7 +91,7 @@ members Multiplexer
   action sentText
     if match sent { case some(r) => r.ok, case none => false }
       observe("message.text.queued")
-    if failed(sent)
+    if not flightVoice and failed(sent)
       flightPhase = 0
 
   action animateSend
@@ -67,7 +99,7 @@ members Multiplexer
     if flightRoom != openRoom or flightRoute != `${top(nav).id}` or top(nav).name != "room" or page.visibilityState != "visible" or viewport.prefersReducedMotion
       flightPhase = 0
       handOffSend()
-    else if failed(sent)
+    else if (flightVoice ? failed(sentVoice) : failed(sent)) or (match flightMessage { case some(m) => m.state == "failed", case none => false })
       flightPhase = 0
     else if flightHold
       if atTranscriptEnd and flightMessage != none
@@ -81,6 +113,7 @@ members Multiplexer
     else if flightPhase == 1
       let flier = frame("flying-balloon")
       if not flier.unavailable and not flier.provisional
+        flightHeight = flier.height
         let x = sendOrigin.available ? sendOrigin.x : fieldX
         let right = sendOrigin.available ? sendOrigin.x + sendOrigin.width : fieldRight
         if sendOrigin.available
@@ -102,21 +135,21 @@ members Multiplexer
       else if stamp - flightAt > 500
         flightPhase = 0
         handOffSend()
-    else if flightPhase == 2 and stamp - flightAt >= 16
+    else if flightPhase == 2
       flightShift = 0
       flightSlide = 0
       flightPhase = 3
       squashAt = stamp
     else if flightPhase >= 2 and stamp - flightAt > 2500
       flightPhase = 0
-    else if flightPhase >= 3 and stamp - squashAt >= 995
+    else if flightPhase >= 3 and stamp - squashAt >= 620
       flightPhase = 0
     else if flightPhase >= 3
-      if flightPhase == 3 and stamp - squashAt >= 185
+      if flightPhase == 3 and stamp - squashAt >= 175
         flightPhase = 4
-      if stamp - squashAt >= 55
+      if stamp - squashAt >= 35
         let target = match flightMessage { case some(m) => m.id, case none => flightId }
-        let row = frame(`bubble-${target}`)
+        let row = frame(flightVoice ? `voice-${target}` : `bubble-${target}`)
         let container = frame(`row-${target}`)
         if not row.unavailable and not row.provisional and not container.unavailable and not container.provisional
           let below = container.y + container.height - row.y - row.height

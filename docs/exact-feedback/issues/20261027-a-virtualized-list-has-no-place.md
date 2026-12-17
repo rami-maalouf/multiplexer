@@ -39,3 +39,7 @@ and the `for`'s one root (a `column` around an `if`) draws it by its key. In a d
 app, `reachstart` kept firing with the marker first, loaded every older row, and the marker then
 read "This is the start of the chat." The pull request adds that paragraph to `docs/reference.md`,
 "Intersection visibility". Shape construction takes `id=value`, not `id: value`.
+
+### Typing indicator on 2026-12-16
+
+On `79621e7ce`, placing a typing indicator after the loop fails with "a virtualized list initially supports exactly one direct `for`". A trailing keyed marker keeps the indicator in the scroll area and lets the list follow its end. It takes a separate empty state because there is no first item from which to construct the marker. A footer slot that participates in end following would cover both cases.

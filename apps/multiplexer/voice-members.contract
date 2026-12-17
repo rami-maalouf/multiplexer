@@ -32,6 +32,8 @@ members Multiplexer
   state takes = 0
   // the draft's recording, and its length in milliseconds.
   state draftRecording = ""
+  state sentRecording = ""
+  state sentMilliseconds = 0
   state draftMilliseconds = 0
   resource voiceFile = loadAudio(voiceRoom, voicePlaying == "draft" ? "" : voicePlaying) as shape VoiceFile else empty()
   resource microphone = microphoneStatus() as shape MicrophoneStatus else empty()
@@ -224,6 +226,8 @@ members Multiplexer
       stopVoiceNow()
     closeMicrophone()
     recorder = ""
+    releaseVoiceDraft()
+  action releaseVoiceDraft
     recording = "idle"
     recordingRoom = ""
     draftRecording = ""
@@ -232,23 +236,32 @@ members Multiplexer
   action voiceQueued
     if match sentVoice { case some(r) => r.ok, case none => false }
       observe("message.voice.queued")
-    toEnd()
+  task refusedVoice when failed(sentVoice)
+    after(1, recoverRecording)
+  action recoverRecording
+    if recording == "idle" and flightVoice and flightRoom == openRoom and sentRecording != "" and composer.text == "" and composer.attachments.length == 0
+      recordingRoom = openRoom
+      recording = "draft"
+      draftRecording = sentRecording
+      draftMilliseconds = sentMilliseconds
   action sendVoiceDraft
     // a draft that could not be made ready tries again.
     if not draftReady and failed(voicePrepared) and not pending(voicePrepared)
       send voicePrepared = prepareVoice(draftRecording)
     match voicePrepared
       case some(d)
-        if draftReady and not pending(sentVoice)
+        if draftReady and not pending(sentVoice) and not (flying and flightVoice)
           observe("message.voice.requested")
-          send sentVoice = sendVoice(openRoom, d.path, d.duration, d.size, d.waveform, composer.replyTo)
+          let sendId = `voice-${shown}-${flightSerial + 1}`
+          sentRecording = draftRecording
+          sentMilliseconds = draftMilliseconds
+          beginSendFlight(sendId, true)
+          send sentVoice = sendVoice(openRoom, d, composer.replyTo, sendId, session.userId, shown)
           cancelReply()
           if voicePlaying == "draft"
             stopVoiceNow()
-          recording = "idle"
-          recordingRoom = ""
-          draftRecording = ""
-          draftMilliseconds = 0
+          if viewport.prefersReducedMotion or frame("conversation").unavailable or frame("composer-glass").unavailable
+            releaseVoiceDraft()
       case none
         recording = recording
   action openSettings
