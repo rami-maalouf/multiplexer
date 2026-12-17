@@ -7,6 +7,9 @@ setup and implementation notes. The original project code is GPL-3.0-only; see
 
 ## Build status and prerequisites
 
+The [current Exact iPhone port and migration checks](docs/exact3.md) use a
+separate framework checkout. The instructions below build the shipping app.
+
 Native development currently needs an Apple silicon Mac, Xcode with the iOS
 Simulator, Git, Rust through rustup, and Bun 1.4.2. The app targets iOS 17+ and
 macOS 14+. The standalone website needs only Bun. The CLI needs the macOS Swift

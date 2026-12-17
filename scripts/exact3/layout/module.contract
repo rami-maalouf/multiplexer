@@ -1,0 +1,7 @@
+module:
+  view screen-fade:
+    prop kind: string
+  view transfer-ring:
+    prop fraction: number
+    prop ink: string
+    prop track: string

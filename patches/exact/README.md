@@ -21,3 +21,10 @@ checkout is not modified. Run Exact's setup in the resulting directory afterward
 
 The framework-derived patch is distributed with Exact's MIT license in `LICENSE`.
 The application source retains its repository license.
+
+## Current Exact experiment
+
+`current-ios-typing.patch` applies to upstream `6c7e54973` only in the
+[current Exact checkout](../../docs/exact3.md#check-the-original-screens).
+It keeps native edit bursts and their following actions in order. It includes
+the regression tests. The build 18 setup script does not apply this patch.

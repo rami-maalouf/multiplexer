@@ -1,0 +1,328 @@
+diff --git a/apple/inputs/tests.rs b/apple/inputs/tests.rs
+index e43819dcf..eea30da9e 100644
+--- a/apple/inputs/tests.rs
++++ b/apple/inputs/tests.rs
+@@ -420,6 +420,250 @@ fn an_omitted_completion_leaves_change_unsettled() {
+     field_completion_law(0);
+ }
+ 
++#[cfg(exact_native)]
++fn post_shown_burst(
++    session: &mut SelectedSession,
++    shown: ShownIdentity,
++    target: Target,
++    input: ShownInput,
++) -> Verdict {
++    session
++        .engine()
++        .unwrap()
++        .engine
++        .post_shown(shown, target.revision, target.generation, input)
++}
++
++#[cfg(exact_native)]
++#[test]
++fn full_queue_preserves_first_edit_before_resize() {
++    let (mut session, shown, target, _) = field_reader_plan(BOTH_READERS, None);
++    for _ in 0..16 {
++        assert!(session.post(Event::Press { node: target.node }));
++    }
++    assert_eq!(
++        post_shown_burst(
++            &mut session,
++            shown,
++            target,
++            ShownInput::text(target.node, "first".into(), false)
++        ),
++        Verdict::Queued
++    );
++    session.resize(390., 500., 17.).unwrap();
++    assert_eq!(field_slots(&mut session)[0], r#""first""#);
++}
++
++#[cfg(exact_native)]
++#[test]
++fn saturated_key_is_private_even_when_an_earlier_press_reveals_the_field() {
++    let source = r#"component App
++  state revealed = false
++  state draft = ""
++  action reveal
++    revealed = true
++  action store(value: string)
++    draft = value
++  view
++    column
++      button "Reveal" press=reveal testId="reveal"
++      input type=(revealed ? "text" : "password") value=draft input=store keydown=store testId="field" aria-label="Field"
++"#;
++    let (mut session, shown, target, _) = field_reader_plan(source, Some(true));
++    session.keep_turns();
++    let engine = session.engine().unwrap();
++    let Ok(Answered::Node(Some(node))) = engine.sync(Question::Find {
++        test_id: "reveal".into(),
++    }) else {
++        panic!("missing reveal button")
++    };
++    let button = Target::new(
++        target.revision,
++        node,
++        engine.engine.node_generation(node).unwrap(),
++    );
++    assert_eq!(
++        post_shown_burst(&mut session, shown, button, Event::Press { node }.into()),
++        Verdict::Queued
++    );
++    for i in 0..15 {
++        assert_eq!(
++            post_shown_burst(
++                &mut session,
++                shown,
++                target,
++                ShownInput::text(target.node, i.to_string(), false)
++            ),
++            Verdict::Queued
++        );
++    }
++    let key = "private-key-25";
++    assert_eq!(
++        post_key(&mut session, &shown, &target, key.as_bytes()),
++        (true, true)
++    );
++    captured::drain(&mut session, &mut false).unwrap();
++    let engine = session.engine().unwrap();
++    assert_eq!(
++        engine.engine.state(&["draft".into()]).unwrap(),
++        [format!("{key:?}")]
++    );
++    assert!(!serde_json::to_string(&engine.turns(0))
++        .unwrap()
++        .contains(key));
++}
++
++#[cfg(exact_native)]
++#[test]
++fn shown_typing_burst_reaches_the_handler_in_order() {
++    let (mut session, shown, target, _) = field_reader_plan(BOTH_READERS, None);
++    let raw = (&mut session as *mut SelectedSession).cast();
++    for i in 1..=114 {
++        let text = format!("draft {i}");
++        let mut queued = false;
++        let accepted = unsafe {
++            captured::both::text(raw, &target, &shown, text.as_ptr(), text.len(), &mut queued)
++        };
++        assert!(accepted && queued, "lost edit {i}");
++    }
++    for i in 1..=114 {
++        assert!(session.field_edit_queued(target));
++        let mut ran = false;
++        assert!(unsafe { captured::both::run_shown(raw, &mut ran) } && ran);
++        let values = field_slots(&mut session);
++        assert_eq!(values[0], format!(r#""draft {i}""#));
++        assert_eq!(values[2], i.to_string());
++    }
++    assert!(!session.field_edit_queued(target));
++}
++
++#[cfg(exact_native)]
++#[test]
++fn layout_drain_preserves_edits_before_return_and_a_press() {
++    let source = r#"component App
++  state draft = ""
++  state result = ""
++  action edit(value: string)
++    draft = value
++  action send
++    result = result + draft
++    draft = ""
++  view
++    column
++      input value=draft input=edit submit=send testId="field" aria-label="Field"
++      button press=send testId="send"
++        text "Send"
++"#;
++    let (mut session, shown, target, _) = field_reader_plan(source, None);
++    let engine = session.engine().unwrap();
++    let Ok(Answered::Node(Some(node))) = engine.sync(Question::Find {
++        test_id: "send".into(),
++    }) else {
++        panic!("missing button")
++    };
++    let button = Target::new(
++        target.revision,
++        node,
++        engine.engine.node_generation(node).unwrap(),
++    );
++    let edit = |s: &mut SelectedSession, i: usize| {
++        assert_eq!(
++            post_shown_burst(
++                s,
++                shown,
++                target,
++                ShownInput::text(target.node, i.to_string(), false)
++            ),
++            Verdict::Queued
++        );
++    };
++    for i in 1..=16 {
++        edit(&mut session, i);
++    }
++    assert_eq!(
++        post_shown_burst(&mut session, shown, button, Event::Press { node }.into()),
++        Verdict::Queued
++    );
++    for i in 17..=40 {
++        edit(&mut session, i);
++    }
++    assert_eq!(
++        post_shown_burst(&mut session, shown, target, Event::Submit { target }.into()),
++        Verdict::Queued
++    );
++    captured::drain(&mut session, &mut false).unwrap();
++    assert!(!session.field_edit_queued(target));
++    assert_eq!(
++        session
++            .engine()
++            .unwrap()
++            .engine
++            .state(&["result".into(), "draft".into()])
++            .unwrap(),
++        [r#""1640""#, r#""""#]
++    );
++}
++
++#[cfg(exact_native)]
++#[test]
++fn saturated_edit_bursts_stay_bounded() {
++    let (mut session, shown, target, _) = field_reader_plan(BOTH_READERS, None);
++    let text = || ShownInput::text(target.node, String::new(), false);
++    for _ in 0..512 {
++        assert_eq!(
++            post_shown_burst(&mut session, shown, target, text()),
++            Verdict::Queued
++        );
++    }
++    assert_eq!(
++        post_shown_burst(&mut session, shown, target, text()),
++        Verdict::QueueFull
++    );
++}
++
++#[cfg(exact_native)]
++#[test]
++fn saturated_fields_preserve_capture_and_reject_foreign_owners() {
++    let (mut session, shown, target, _) = field_reader_plan(BOTH_READERS, None);
++    session.keep_turns();
++    let post = |s: &mut SelectedSession, owner, value: String| {
++        post_shown_burst(s, owner, target, ShownInput::text(target.node, value, true))
++    };
++    for i in 0..16 {
++        assert_eq!(post(&mut session, shown, i.to_string()), Verdict::Queued);
++    }
++    let mut foreign = shown;
++    foreign.construction.session += 1;
++    assert_eq!(
++        post(&mut session, foreign, "foreign".into()),
++        Verdict::WrongSession
++    );
++    assert_eq!(
++        post(
++            &mut session,
++            shown,
++            "x".repeat(exact_apple_session::BODY_CEILING)
++        ),
++        Verdict::QueueFull
++    );
++    let private = "private-after-capacity";
++    assert_eq!(post(&mut session, shown, private.into()), Verdict::Queued);
++    // a separate callback consumed the initial sixteen turns.
++    for _ in 0..16 {
++        assert!(session.run());
++    }
++    assert!(session.field_edit_queued(target));
++    assert!(!session.field_edit_queued(Target::new(
++        target.revision,
++        target.node,
++        target.generation + 1
++    )));
++    captured::drain(&mut session, &mut false).unwrap();
++    assert_eq!(field_slots(&mut session)[0], format!("{private:?}"));
++    let turns = session.engine().unwrap().turns(0);
++    assert!(!serde_json::to_string(&turns).unwrap().contains(private));
++}
++
+ #[cfg(exact_native)]
+ fn field_completion_law(completions: usize) {
+     // One turn per delivered edit and one per completion, regardless of retained labels.
+@@ -724,6 +968,7 @@ fn field_reader_plan(
+     )
+     .unwrap();
+     engine.install_field_policy();
++    engine.install_field_submit();
+     match key {
+         Some(true) => engine.install_key_receiver(),
+         Some(false) => engine.install_hover_receiver(),
+diff --git a/engine/core-engine/src/clock_arm.rs b/engine/core-engine/src/clock_arm.rs
+index b51595d95..627b7db2d 100644
+--- a/engine/core-engine/src/clock_arm.rs
++++ b/engine/core-engine/src/clock_arm.rs
+@@ -488,6 +488,46 @@ where
+         Ok(self.push_input(event, false, false, arrival, order))
+     }
+ 
++    // the editor has already accepted a displayed edit. keep bursts and the
++    // inputs immediately following them in the same fifo so resize, return and
++    // presses see each edit in order, with its original timestamp and privacy.
++    #[cfg(exact_native)]
++    fn fits_edit_burst(&self, next: &Event) -> bool {
++        const MAX_INPUTS: usize = 512;
++        const MAX_BYTES: usize = 1 << 20;
++        if self.queue.len() >= MAX_INPUTS {
++            return false;
++        }
++        // only scan on saturation. bound both the work and retained payloads
++        // because a text event can contain the entire draft.
++        let mut editing = false;
++        let mut bytes = 0usize;
++        for event in self.queue.iter().map(|item| &item.event).chain([next]) {
++            let payload = match event {
++                Event::Shown { input, .. } => input.as_ref(),
++                other => other,
++            };
++            bytes = bytes.saturating_add(match payload {
++                Event::Text { text, .. } => {
++                    editing |= matches!(event, Event::Shown { .. });
++                    text.capacity()
++                }
++                Event::Native { value, .. } => value.capacity(),
++                Event::Observed { record, value } => {
++                    editing |= record.kind == exact_scene::Observed::Composition as u32;
++                    value.capacity()
++                }
++                // a nested carrier is not an editor input.
++                Event::Shown { .. } => return false,
++                _ => 0,
++            });
++            if bytes > MAX_BYTES {
++                return false;
++            }
++        }
++        editing
++    }
++
+     pub(super) fn push_input(
+         &mut self,
+         event: Event,
+@@ -496,7 +536,12 @@ where
+         mut arrival: Option<Arrival>,
+         order: PostedOrder,
+     ) -> Verdict {
+-        if self.queue.len() == QUEUE_BOUND {
++        if self.queue.len() >= QUEUE_BOUND {
++            #[cfg(exact_native)]
++            if !captured || !self.fits_edit_burst(&event) {
++                return Verdict::QueueFull;
++            }
++            #[cfg(not(exact_native))]
+             return Verdict::QueueFull;
+         }
+         #[cfg(exact_native)]

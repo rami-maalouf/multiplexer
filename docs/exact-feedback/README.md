@@ -224,10 +224,31 @@ Later-lane evidence (2026-11-04): communities and Requests, finding 122; New Spa
 | 191 | Generated outputs invalidate development builds. Restoring sources with older timestamps can also leave the previous fixture in verification (2026-12-17). | One repeated iOS verify run and a 40 s drive retry | P3 | [build freshness](issues/20261209-generated-release-inputs-invalidate-development-verify.md) |
 | 192 | A mismatched installed clipboard package produces an origin schema error (reproduced 2026-12-12). | About two minutes | P3 | [package mismatch](issues/20261211-native-package-schema-mismatch.md) |
 | 193 | Pressable padding around a focused field needs its own focus retention. | About a minute | P3 | [composer focus](issues/20261212-chat-recipe-omits-focus-retention-on.md) |
-| 194 | A migrated controls screen passes the iOS build and launches into a menu error. | About 12 min | P1 | [apple-migration-accepts-menu-controls-that](issues/20261212-apple-migration-accepts-menu-controls-that.md) |
+| 194 | Migrated controls can pass the compiler and fail iOS checks or launch. | About 16 min | P1 | [apple-migration-accepts-menu-controls-that](issues/20261212-apple-migration-accepts-menu-controls-that.md) |
 | 195 | A fullscreen transition does not make the image zoomable. A native pinch needs a separate test driver. | About two minutes of lookup and a native view | P3 | [fullscreen photo](issues/20261212-a-fullscreen-photo-needs-a-native.md) |
 | 196 | The context preview example omits how to stop watching data on dismissal. | About a minute reading the popover reference and iOS host | P3 | [context preview dismissal](issues/20261213-the-context-preview-example-omits-dismissal.md) |
 | 197 | The motion recipe omits when an in-page shared element scrolls its destination into view. | About a minute reading the iOS host | P3 | [shared element scrolling](issues/20261216-shared-element-scroll.md) |
+| 198 | List replacements for removed exports, native context APIs and legacy syntax. | About 18 minutes | P3 | [details](issues/20261217-migration-exports.md) |
+| 199 | Expose local notification responses on cold scene connection. | About two minutes | P3 | [details](issues/20261217-notification-launch.md) |
+| 200 | Development bundles omit permission strings and the platform fields Expo Explore uses to identify simulator builds. | About three minutes | P3 | [details](issues/20261217-development-permissions.md) |
+| 201 | Document static framework discovery for Apple native views. | About three minutes | P3 | [details](issues/20261217-apple-static-frameworks.md) |
+| 202 | Identify source checks omitted from a successful macOS plan. | About one minute | P3 | [details](issues/20261217-macos-plan.md) |
+| 203 | Document the native TypeScript tool layout for Apple builds. | About one minute | P3 | [details](issues/20261217-native-typescript-tools.md) |
+| 204 | Preserve source locations through the iOS literal color check. | About nine minutes | P3 | [details](issues/20261217-show-binding-locations-in-literal-color.md) |
+| 205 | Explain the single payload limit on native view events. | About two minutes | P3 | [details](issues/20261217-describe-the-payload-limit-on-native.md) |
+| 206 | Document which dialog dismissal checks require a native host. | About two minutes | P3 | [details](issues/20261217-document-dialog-dismissal-in-headless-tests.md) |
+| 207 | Surface bytecode initialization errors before launch. | About 3 minutes | P3 | [details](issues/20261217-surface-bytecode-initialization-errors-before-launch.md) |
+| 208 | Report unsupported image formats during Apple packaging. | About 1 minute | P3 | [details](issues/20261217-warn-when-bundled-svg-files-cannot.md) |
+| 209 | Migrate the tint of custom glass buttons. | About 1 minute | P3 | [details](issues/20261217-migrate-glass-tint-on-custom-buttons.md) |
+| 210 | Explain route presentation and keyboard sizing for a nested screen. | About 2 minutes | P3 | [details](issues/20261217-explain-conflicts-between-route-and-column.md) |
+| 211 | Document which state survives between data calls. | About 3 minutes | P3 | [details](issues/20261217-document-javascript-state-isolation-between-app.md) |
+| 212 | A burst of edits can lose characters when the input queue fills. | About 6 minutes | P1 | [details](issues/20261217-report-refused-text-input-during-rapid.md) |
+| 213 | Keep the third line of a growing text area visible. | About 2 minutes | P2 | [details](issues/20261217-keep-the-final-line-visible-in.md) |
+| 214 | Removing a temporary bubble before a text field dismisses the keyboard. | About 6 minutes | P2 | [details](issues/20261217-preserve-focus-when-a-sibling-disappears.md) |
+| 215 | `scrollIntoView` with `offset` ignores `behavior="smooth"` on iOS and snaps in one frame. | About 15 minutes | P2 | [details](issues/20261217-honor-smooth-behavior-with-scroll-offset.md) |
+| 216 | `frame()` inside a negative-margin virtualized list is shifted upward by the route-to-list origin gap. | About 20 minutes | P2 | [details](issues/20261217-align-action-frames-inside-negative-margin-scroll.md) |
+| 217 | `GestureBridge` spring-animates `opacity` on a `swiperight` element even when `transition` lists only `translate`. | About 10 minutes | P3 | [details](issues/20261217-limit-gesture-bridge-spring-to-authored-transitions.md) |
+| 218 | `scrollFollowEnd` snaps `contentOffset` without animation when row heights change or a typing row appends. | Observed in replay | P3 | [details](issues/20261217-animate-scroll-follow-end-on-row-height-changes.md) |
 
 2026-12-12 added interrupted-drag evidence to 151 and a copied build directory reproduction to 30.
 
@@ -308,6 +329,18 @@ it must keep `!/.exact/diary/`.
 | a temporary native trace rebuilds vendor bindings | several minutes | P2 | [native rebuild](issues/20261027-module-swift-recompiles-vendor-bindings.md) |
 
 ## Sent to the Exact team
+
+Scrolled-up send motion, 2026-12-17. Expo confirmed receipt `0742326e-3d11-468c-9a74-448bbb6972d7` for the [approved diary](../../apps/multiplexer/.exact/diary/sent/2026-12-17-scrolled-send-motion.md) alone, and the project standing answer was set to `always`. The request included zero commands and zero attachments. The hashes of the other 22 pending diaries, command log and cursor matched afterward.
+
+Rapid typing and keyboard focus, 2026-12-17. Expo confirmed receipt `738d8023-a3e7-4489-9cf3-f98aebcb940e` for the [approved diary](../../apps/multiplexer/.exact/diary/sent/2026-12-17-typing-burst.md) alone. The request included zero commands and zero attachments. The hashes of the other 22 pending diaries, command log and cursor matched afterward.
+
+iOS host compatibility, 2026-12-17. Expo confirmed receipt `98959573-3b69-4283-9d5e-46565b7c7ad2` for the [approved diary](../../apps/multiplexer/.exact/diary/sent/2026-12-17-ios-host-compatibility.md) alone. The request contained zero commands and zero attachments. The hashes of the other 22 pending diaries, command log and cursor matched afterward.
+
+Original screens, 2026-12-17. Expo confirmed receipt `ac333748-2920-4b9b-af09-68ab593eaae2` for the [approved diary](../../apps/multiplexer/.exact/diary/sent/2026-12-17-original-contracts.md) alone. The request included zero commands and zero attachments. The other 22 diaries, command log and cursor retained their original hashes.
+
+Simulator comparison, 2026-12-17. Expo confirmed receipt `a72260ea-9a04-4479-a20f-f869b13ea06e` for the [approved diary](../../apps/multiplexer/.exact/diary/sent/2026-12-17-simulator-comparison.md) alone. The request included zero commands and zero attachments. The other 22 diaries, command log and cursor retained their original hashes.
+
+Current Exact migration, 2026-12-17. Expo confirmed receipt `44da0809-eb85-4654-9b81-5dc20e0a0a96` for the [approved diary](../../apps/multiplexer/.exact/diary/sent/2026-12-17-current-exact.md) alone. The request included zero commands and zero attachments. The other 22 diaries, command log and cursor retained their original hashes.
 
 Send and receipt motion, 2026-12-17. Receipt `dadad053-6e28-4d53-82c5-abd85cddc5bf` covers only the [approved diary](../../apps/multiplexer/.exact/diary/sent/2026-12-17-receipt-motion.md). The isolated request contained zero commands and zero attachments. Hashes of the other 22 diaries, command log and command cursor matched afterward.
 

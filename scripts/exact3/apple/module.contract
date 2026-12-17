@@ -1,0 +1,37 @@
+type MatrixRevisions = {
+  rooms: number,
+  thread: number,
+  typing: number,
+  info: number,
+  search: number,
+  contacts: number,
+  conversationContacts: number,
+  profile: number,
+  scheduled: number,
+  bookmarks: number,
+  links: number,
+}
+
+module:
+  async ask(request: string) -> string
+  stream updates: MatrixRevisions latest-value
+  view overscroll-lights:
+    prop scroller: string
+    prop bottomPadding: string = "0"
+    prop reduced: string
+    prop seam: string = ""
+  view accent-picker:
+    prop selected: string
+  view zoom-photo:
+    prop previewPath: string
+    prop originalPath: string
+    prop descriptionText: string
+  view conversation-anchor:
+    prop room: string
+    prop enabled: bool
+    prop editing: string
+    event pasted(paths: string[])
+  view bounds-reader:
+    prop item: string = ""
+    event measured(height: number)
+    event exposed(id: string)

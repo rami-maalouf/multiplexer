@@ -1,0 +1,42 @@
+// each ibex invocation has a new realm. let the matrix session keep the original
+// send arguments until its timeline contains the matching presentation id.
+import type { Args, TypeScriptSources } from './app.contract.d.ts';
+import { native, storage, type Outgoing } from './runtime';
+import { overlay, sources } from './legacy';
+
+type Send = 'sendMessage' | 'sendVoice';
+type Request = Parameters<typeof native.later>[0];
+
+function sending<S extends Send>(source: S, args: Args<S>) {
+  return {
+    ...native,
+    later: <T>(request: Request) => native.later<T>({ ...request, echo: { source, args } }),
+  };
+}
+
+export const sendMessage: TypeScriptSources['sendMessage'] = (...args) =>
+  sources.sendMessage(args, undefined, storage, sending('sendMessage', args));
+
+export const sendVoice: TypeScriptSources['sendVoice'] = (...args) =>
+  sources.sendVoice(args, undefined, storage, sending('sendVoice', args));
+
+export const loadMessages: TypeScriptSources['loadMessages'] = async (...args) => {
+  let writes: Outgoing[] = [];
+  const bridge = {
+    ...native,
+    async later<T>(request: Request): Promise<T> {
+      const result = await native.later<T>(request);
+      if (request.op === 'readContext' || request.op === 'messages') {
+        const { pending, ...answer } = result as T & { pending: Pick<Outgoing, 'source' | 'args'>[] };
+        writes = pending.map(({ source, args }, id) => ({
+          id, source, args, mutation: source === 'sendVoice' ? 'sentVoice' : 'sent',
+          answered: false, keep() {},
+        } as Outgoing));
+        return answer as T;
+      }
+      return result;
+    },
+  };
+  const thread = await sources.loadMessages(args, undefined, storage, bridge);
+  return overlay('loadMessages', args, thread, writes) ?? thread;
+};

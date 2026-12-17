@@ -1,0 +1,15 @@
+type SelectedFile = {
+  path: string,
+  name: string,
+  type: string,
+  size: number,
+  width: number,
+  height: number,
+}
+
+type PickerSelection = {
+  files: SelectedFile[],
+}
+
+module:
+  present chooseAttachments(kind: string) -> PickerSelection

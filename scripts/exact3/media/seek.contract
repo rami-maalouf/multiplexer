@@ -1,0 +1,21 @@
+  // the native overlay reports the absolute position. a cancelled drag clears just the preview.
+  action previewVoice(position: VoicePosition):
+    if position.fraction >= 0:
+      scrubOn = position.message
+      scrubbing = true
+      scrubAt = position.fraction
+    elif scrubOn == position.message:
+      scrubOn = ""
+      scrubbing = false
+  action seekVoice(position: VoicePosition):
+    let id = position.message
+    let to = max(0, min(position.seconds - 0.25, position.fraction * position.seconds))
+    if voicePlaying != id || (id != "draft" && voiceRoom != openRoom):
+      voicePlaying = id
+      voiceRoom = openRoom
+      voicePaused = false
+    scrubOn = ""
+    scrubbing = false
+    voiceTime = to
+    voiceFrom = to
+    voiceSeek = voiceSeek + 1

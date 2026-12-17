@@ -1,0 +1,24 @@
+  state pickerVisit = ""
+  state pickerKind = ""
+  mutation pickerResult as shape PickerSelection then afterPicking
+  action openPicker(kind: string):
+    if !pending(pickerResult):
+      pickerVisit = `${top(nav).id}`
+      pickerKind = kind
+      send pickerResult = chooseAttachments(kind=kind)
+  action afterPicking:
+    if pickerVisit == `${top(nav).id}`:
+      match pickerResult:
+        some(selection):
+          if selection.files.length > 0:
+            let files = selection.files
+            if pickerKind == "files":
+              filesPicked(files)
+            elif pickerKind == "photos":
+              photosPicked(files)
+            elif pickerKind == "space":
+              pickSpacePicture(files)
+            elif pickerKind == "group":
+              picturePicked(files)
+        none:
+          showModal("pick-failed")

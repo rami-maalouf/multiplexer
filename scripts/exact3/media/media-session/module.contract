@@ -1,0 +1,54 @@
+type MicrophoneStatus = { state: string }
+type CameraStatus = { state: string, available: bool }
+type CameraDevice = { facingMode: option<string> }
+type MediaDeviceList = { devices: CameraDevice[] }
+type TrackSettings = { torch: option<bool> }
+type MediaStreamTrack = { id: string, capabilities: option<TrackSettings> }
+type MediaStream = { id: string, tracks: MediaStreamTrack[], denied: bool }
+type TakenPhoto = { path: string, type: string, size: number, width: number, height: number }
+type MediaRecorderInfo = { id: string, duration: number }
+type RecordedMedia = { path: string, duration: number }
+type VoicePosition = { message: string, seconds: number, fraction: number }
+type SpeechRecognitionInfo = { id: string, error: option<string> }
+type SpeechAlternative = { transcript: string }
+type SpeechResult = { alternatives: SpeechAlternative[] }
+type SpeechRecognitionState = { id: string, state: string, results: SpeechResult[], error: option<string> }
+
+module:
+  requires media.camera
+  requires media.microphone
+  value microphoneStatus: MicrophoneStatus
+  value cameraStatus: CameraStatus
+  value enumerateDevices: MediaDeviceList
+  present openMicrophone() -> MediaStream
+  present openViewfinder(facingMode: string) -> MediaStream
+  async stopTrack(track: string) -> MediaStreamTrack
+  async applyConstraints(track: string, facingMode: string) -> MediaStreamTrack
+  async takePhoto(track: string, fillLightMode: string) -> TakenPhoto
+  async startMediaRecorder(stream: string) -> MediaRecorderInfo
+  async stopMediaRecorder(recorder: string) -> RecordedMedia
+  stream mediaRecorderState: MediaRecorderInfo latest-value
+  async startSpeechRecognition(path: string) -> SpeechRecognitionInfo
+  stream speechRecognitionState: SpeechRecognitionState latest-value
+  view camera-preview:
+    prop track: string
+  view audio-waveform:
+    prop track: string
+    prop tint: string
+  view voice-playback:
+    prop file: string
+    prop voiceID: string
+    prop silenced: bool
+    prop offsetSeconds: number
+    prop seekSerial: number
+    prop speed: number
+    event ticked(value: number)
+    event completed()
+    event interrupted()
+    event resumed()
+  view voice-seeker:
+    prop voiceID: string
+    prop seconds: number
+    prop fraction: number
+    event scrubbed(value: VoicePosition)
+    event landed(value: VoicePosition)
