@@ -15,12 +15,18 @@ test('the development bundle keeps the host scene and includes the permission pr
   expect(simulator).toMatchObject({ ...host, ...manifest.apple.permissions });
   expect(simulator.CFBundleVersion).toBe(manifest.host.ios.buildNumber);
   expect(simulator.UIStatusBarHidden).toBe(false);
+  expect(simulator.DTPlatformName).toBe('iphonesimulator');
+  expect(simulator.CFBundleSupportedPlatforms).toEqual(['iPhoneSimulator']);
   const device = metadata(manifest, host, 'device');
+  expect(device.DTPlatformName).toBe('iphoneos');
+  expect(device.CFBundleSupportedPlatforms).toEqual(['iPhoneOS']);
   expect(device.CFBundleIdentifier).toBe('com.ramimaalouf.multiplexer.exact3');
   expect(device.CFBundleURLTypes).toEqual([{ CFBundleURLSchemes: ['mux3-experiment'] }]);
 });
 
 test('reject mismatched hosts and unsafe overrides before signing', () => {
+  expect(() => metadata(manifest, { ...host, DTPlatformName: 'iphoneos' }, 'simulator')).toThrow();
+  expect(() => metadata(manifest, { ...host, CFBundleSupportedPlatforms: ['iPhoneSimulator'] }, 'device')).toThrow();
   for (const changes of [{ UIDeviceFamily: [1] }, { MinimumOSVersion: '18.0' }, { CFBundleIdentifier: 'com.ramimaalouf.multiplexer' }]) {
     expect(() => metadata(manifest, { ...host, ...changes }, 'simulator')).toThrow();
     expect(() => metadata(manifest, { ...host, ...changes }, 'device')).toThrow();

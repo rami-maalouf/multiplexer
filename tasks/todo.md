@@ -2,6 +2,8 @@
 
 ## Current Exact migration (2026-12-17)
 
+- [x] Compare build 18 and the port on local iPhone 17 simulators with Expo Explore 0.23.1. Capture welcome, inbox, conversation, draft and sent states. Use matched test data for focused replies because the build 18 sample omits them. Verify the offline viewer and the simulator platform metadata required for archive detection.
+
 - [x] Send only the [approved migration diary](../apps/multiplexer/.exact/diary/sent/2026-12-17-current-exact.md) to Expo. Verify the [receipt](../docs/exact-feedback/README.md#sent-to-the-exact-team) and the unchanged hashes of the other 22 diaries, command log and cursor.
 
 - [x] Confirm `91afbe0b4` is an ancestor of upstream `ed529cc29`. Run all 63 shipping contracts through the migrator in a fresh directory. The compiler and Exact source checks failed on both Apple targets. The macOS plan alone passed. [Repeat the checks](../docs/exact3.md).

@@ -17,12 +17,18 @@ export function metadata(manifest: Manifest, built: Record<string, unknown>, pla
   assert.equal(built.MinimumOSVersion, ios.minimumOS);
   assert.deepEqual(built.UIDeviceFamily, ios.deviceFamily.map(name => ({ iphone: 1, ipad: 2 })[name]));
   assert.equal(built.CFBundleIdentifier, simulatorID);
+  // expo explore identifies simulator archives from the plist before launching them.
+  const sdk = platform === 'simulator' ? 'iPhoneSimulator' : 'iPhoneOS';
+  if (built.DTPlatformName !== undefined) assert.equal(built.DTPlatformName, sdk.toLowerCase());
+  if (built.CFBundleSupportedPlatforms !== undefined) assert.deepEqual(built.CFBundleSupportedPlatforms, [sdk]);
   for (const key of ['NSMicrophoneUsageDescription', 'NSSpeechRecognitionUsageDescription', 'NSContactsUsageDescription', 'NSCameraUsageDescription']) {
     assert(permissions[key]?.trim(), 'missing ' + key);
   }
   for (const key of Object.keys(permissions)) assert(/^NS[A-Za-z]+UsageDescription$/.test(key));
   return {
     ...built, ...permissions,
+    DTPlatformName: sdk.toLowerCase(),
+    CFBundleSupportedPlatforms: [sdk],
     UIStatusBarHidden: ios.statusBarHidden,
     CFBundleIdentifier: platform === 'simulator' ? simulatorID : deviceID,
     CFBundleName: app.name, CFBundleDisplayName: 'Mux 3',

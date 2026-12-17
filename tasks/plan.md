@@ -4,6 +4,8 @@ Mux (formerly Multiplexer) combines many chat networks into one inbox on a serve
 
 ## Status
 
+**Simulator comparison (2026-12-17).** Expo Explore captured five matching sample screens on iOS 27.2. The full chat comparison used the same synthetic messages in both versions. The port briefly clears the composer before its outgoing bubble becomes visible in the focused reply recording. The development packager now declares the Apple platform so Explore can distinguish a simulator app from a device build.
+
 **Migration feedback (2026-12-17).** Expo [confirmed receipt](../docs/exact-feedback/README.md#sent-to-the-exact-team) of the approved migration diary alone. The submission contained no commands or attachments.
 
 **Current Exact (2026-12-17).** Upstream `expo/exact` at `ed529cc29` contains the former Exact 3 tip. The shipping app still has 14 compiler errors per Apple target after migrating all 63 contracts and adding the clipboard grant. The [separate iPhone port](../docs/exact3.md) builds with unmodified Exact for simulator and unsigned device. It reuses MatrixCore and continues the earlier native interface from `c161de5`. Keep the shipping app, Mac build, AppDrop and build 18 on their existing host. Live test accounts, signed device behavior, notification routing, distribution and desktop parity remain open.

@@ -230,7 +230,7 @@ Later-lane evidence (2026-11-04): communities and Requests, finding 122; New Spa
 | 197 | The motion recipe omits when an in-page shared element scrolls its destination into view. | About a minute reading the iOS host | P3 | [shared element scrolling](issues/20261216-shared-element-scroll.md) |
 | 198 | List replacements for removed standard module exports. | About three minutes | P3 | [details](issues/20261217-migration-exports.md) |
 | 199 | Expose local notification responses on cold scene connection. | About two minutes | P3 | [details](issues/20261217-notification-launch.md) |
-| 200 | Report permission strings omitted from the development bundle. | About two minutes | P3 | [details](issues/20261217-development-permissions.md) |
+| 200 | Development bundles omit permission strings and the platform fields Expo Explore uses to identify simulator builds. | About three minutes | P3 | [details](issues/20261217-development-permissions.md) |
 | 201 | Document static framework discovery for Apple native views. | About three minutes | P3 | [details](issues/20261217-apple-static-frameworks.md) |
 | 202 | Identify source checks omitted from a successful macOS plan. | About one minute | P3 | [details](issues/20261217-macos-plan.md) |
 
