@@ -228,6 +228,11 @@ Later-lane evidence (2026-11-04): communities and Requests, finding 122; New Spa
 | 195 | A fullscreen transition does not make the image zoomable. A native pinch needs a separate test driver. | About two minutes of lookup and a native view | P3 | [fullscreen photo](issues/20261212-a-fullscreen-photo-needs-a-native.md) |
 | 196 | The context preview example omits how to stop watching data on dismissal. | About a minute reading the popover reference and iOS host | P3 | [context preview dismissal](issues/20261213-the-context-preview-example-omits-dismissal.md) |
 | 197 | The motion recipe omits when an in-page shared element scrolls its destination into view. | About a minute reading the iOS host | P3 | [shared element scrolling](issues/20261216-shared-element-scroll.md) |
+| 198 | List replacements for removed standard module exports. | About three minutes | P3 | [details](issues/20261217-migration-exports.md) |
+| 199 | Expose local notification responses on cold scene connection. | About two minutes | P3 | [details](issues/20261217-notification-launch.md) |
+| 200 | Report permission strings omitted from the development bundle. | About two minutes | P3 | [details](issues/20261217-development-permissions.md) |
+| 201 | Document static framework discovery for Apple native views. | About three minutes | P3 | [details](issues/20261217-apple-static-frameworks.md) |
+| 202 | Identify source checks omitted from a successful macOS plan. | About one minute | P3 | [details](issues/20261217-macos-plan.md) |
 
 2026-12-12 added interrupted-drag evidence to 151 and a copied build directory reproduction to 30.
 

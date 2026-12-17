@@ -1,5 +1,13 @@
 # Mux: tasks
 
+## Current Exact migration (2026-12-17)
+
+- [x] Confirm `91afbe0b4` is an ancestor of upstream `ed529cc29`. Run all 63 shipping contracts through the migrator in a fresh directory. The compiler and Exact source checks failed on both Apple targets. The macOS plan alone passed. [Repeat the checks](../docs/exact3.md).
+- [x] Build the native iPhone port with stock Exact, MatrixCore and the vendor FFI, using SDK-specific static frameworks. Verify the development bundle, simulator signature, target architectures and unsigned device build. Keep the production bundle and sign-in data separate.
+- [x] Exercise the sample inbox, focused multiline send, return to chat, voice review and cancellation, reference jump, and a short follow-up with the keyboard open. Inspect [focused replies](evidence/iphone-current-exact-20261217/replies.png), [largest text](evidence/iphone-current-exact-20261217/large.png), [jump](evidence/iphone-current-exact-20261217/jump.png) and [delivery](evidence/iphone-current-exact-20261217/room.png). The Xcode runner reported a first-launch version mismatch. AXe drove the dedicated simulator.
+- [x] Run the Swift model checks, 108 shipping app tests and 51 script tests. The distribution export check requires a separately signed App Store export. Record findings 198 to 202 in the [feedback index](../docs/exact-feedback/README.md).
+- [ ] Resolve the six unavailable import sites and eight missing exports for the existing UI. Verify the Mac build and production push separately. Confirm live sync, recovery, media capture, receipt timing and cold reminder routing. The designated account credentials were unavailable in this Mac's Keychain. No real account was used.
+
 ## iPhone build 18 (2026-12-17)
 
 - [x] Push `bae7612` on main. Verify the pinned Exact Apple host at `79621e7ce`, matching MatrixCore source copies and 15 passing publishing, installation and configuration tests.
