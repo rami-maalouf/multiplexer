@@ -19,3 +19,5 @@ Cost: about 20 minutes.
 ## Evidence
 
 Seen on 2026-11-07 at exact2 `8e547ca606`, iOS Simulator, a chat transcript (a windowed `list`).
+
+On 2026-12-17 at `79621e7ce`, a bottom-aligned list above the keyboard measured 257 points against a 329-point limit. The last scroll event indicated the reader was away from the end, yet `layout` reported `scroll viewport 0,0 of 0,0`. A second send was still waiting for the end after 1,020 ms. Comparing the frame to the maximum height let the app start the animation within 120 ms. About two minutes to distinguish a fitting list from one that needed scrolling.

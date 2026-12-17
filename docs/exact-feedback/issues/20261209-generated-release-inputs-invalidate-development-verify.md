@@ -31,3 +31,5 @@ refusals for signed-out resources. The fixture was absent from the source files.
 Updating the modification times on the restored files and rebuilding brought
 back the welcome screen in both the installed app and the agent. Checking the
 content of authored inputs would catch a restore to an older timestamp.
+
+A second session on 2026-12-17 reproduced the first-drive failure on `79621e7ce` after recording an installed development build. The first light-appearance drive rejected generated `out/app.hbc` and its companion outputs as stale. Repeating the same drive without editing sources worked. This cost about forty seconds.

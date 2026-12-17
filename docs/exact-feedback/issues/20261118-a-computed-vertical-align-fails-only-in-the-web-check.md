@@ -23,3 +23,5 @@ Cost: a few minutes.
 ## Evidence
 
 Seen on 2026-11-18 at exact2 `b46687753f`.
+
+The same diagnostic path on 2026-12-17 at `79621e7ce` accepted a computed `-exact-exit-animation` during the native iOS build and drive. The full contract build reported "a dynamic `exit_animation` (Animations) is not one declaration" as `typescript-check` at `app.ts` line 0. The message included the containing row in the contract. A literal exit animation on a wrapper rendered only when motion is enabled passed the check. About a minute to split the two branches. The motion recipe should mention the restriction when explaining how to respect Reduce Motion.

@@ -173,7 +173,7 @@ Later-lane evidence (2026-11-04): communities and Requests, finding 122; New Spa
 | 143 | An iOS archive cannot be signed with a cloud-managed distribution certificate: the signed path needs a local distribution identity and profile, and the unsigned archive carries the bare bundle id as `application-identifier`. | About 10 min, an Xcode-export workaround | P3 | [an-ios-archive-cannot-be-signed](issues/20261107-an-ios-archive-cannot-be-signed.md) |
 | 144 | A short scroller under a keyboard toolbar rises by the whole keyboard, so its newest rows go under the top bar; fixed locally in exact2 `4a187c1bbe`. | About 40 min | P2 | [a-short-scroller-under-a-keyboard](issues/20261107-a-short-scroller-under-a-keyboard.md) |
 | 145 | A scroller whose keyboard inset changes without moving its offset sends no `scroll` event, so the app reads a stale port; fixed locally in exact2 `91d7b12620`. | About 25 min | P3 | [a-scroller-whose-keyboard-inset-changes](issues/20261107-a-scroller-whose-keyboard-inset-changes.md) |
-| 146 | `layout` shows no scroll state (offset, content size, insets) for a windowed list. | About 20 min, host logging by hand | P3 | [layout-shows-no-scroll-state-for](issues/20261107-layout-shows-no-scroll-state-for.md) |
+| 146 | `layout` shows no scroll state for a windowed list, including a short list above the keyboard (2026-12-17). | About 20 min of logging, then 2 min comparing frames | P3 | [layout-shows-no-scroll-state-for](issues/20261107-layout-shows-no-scroll-state-for.md) |
 | 147 | A drive screenshot leaves the keyboard out, so a keyboard bug needs a Simulator recording and a hand-made frame sheet. | About 10 min over two tasks | P3 | [a-drive-screenshot-leaves-the-keyboard](issues/20261107-a-drive-screenshot-leaves-the-keyboard.md) |
 | 148 | Smooth end-follow was left disabled after an earlier limitation. Rechecked 2026-11-13: virtualized keyed reveals are independent; the list style resolves the append jump. | Not timed | P3 | [smooth-scrolling-cannot-be-limited-to](issues/closed/20261107-smooth-scrolling-cannot-be-limited-to.md) |
 | 149 | A held device request (a microphone permission) shows only on `clock settle`; `clock +N real` passes in silence, and a disabled-control failure does not name it. | About 15 min, two takes | P3 | [a-held-device-request-shows-only](issues/20261107-a-held-device-request-shows-only.md) |
@@ -207,7 +207,7 @@ Later-lane evidence (2026-11-04): communities and Requests, finding 122; New Spa
 | 174 | The sample chat app's menu defines an exit keyframe it never uses and appears in one frame; the motion recipe omits a state-chosen `transform-origin` with a literal keyframe. | Part of a 40 min task | P3 | [the-sample-chat-app-s-menu](issues/20261118-the-sample-chat-app-s-menu-has-no-motion.md) |
 | 175 | Reproduced on 2026-12-17 in a focused reply list. `scrollIntoView` to a row that the same action's optimistic send adds does nothing and says nothing far from a virtualized list's end; the chat recipe does not say so or point to `scrollend`. | About 20 min, one filmed drive | P3 | [scrollintoview-to-a-row-not-yet](issues/20261118-scrollintoview-to-a-row-not-yet-in-the-list.md) |
 | 176 | An `svg` cannot sit in a text paragraph, and the inline alternative, an icon token, needs outlined strokes and is fitted into a square, so a wide glyph shrinks. | About 40 min, four drives | P3 | [an-inline-glyph-in-a-paragraph](issues/20261118-an-inline-glyph-in-a-paragraph-must-be-a-square-icon.md) |
-| 177 | A computed `vertical-align` fails only in the web target's check, reported as a `typescript-check` error at `app.ts` line 0. | A few minutes | P3 | [a-computed-vertical-align-fails](issues/20261118-a-computed-vertical-align-fails-only-in-the-web-check.md) |
+| 177 | Computed `vertical-align` and `-exact-exit-animation` fail only in the web target's check, reported as `typescript-check` at `app.ts` line 0 (2026-12-17). | A few minutes | P3 | [computed properties](issues/20261118-a-computed-vertical-align-fails-only-in-the-web-check.md) |
 | 178 | `contract vocab svg` does not say which font an svg's `em` follows; sizes were set by eye. | Several screenshot drives | P3 | [contract-vocab-svg-em](issues/20261118-contract-vocab-svg-does-not-say-what-em-means.md) |
 | 179 | A drive's drag on a `pan` node ignores `touch-action` unless `--touch platform` is set, so it showed a defect a finger cannot produce. | About 15 min, four drives | P2 | [drive-drag-ignores-touch-action](issues/20261118-a-drive-drag-on-a-pan-node-ignores-touch-action.md) |
 | 180 | The arity error for an event bound through an `action` prop says "requires 2 ... supplies 2 of its 2". | One build | P3 | [arity-error-reads-as-a-match](issues/20261118-the-arity-error-for-an-event-through-an-action-prop.md) |
@@ -221,7 +221,7 @@ Later-lane evidence (2026-11-04): communities and Requests, finding 122; New Spa
 | 188 | A simulator CLI launch can block the image workers opening capture assets, leaving remote thumbnails blank. | About seven minutes | P2 | [simulator capture asset path](issues/20261207-simulator-capture-asset-path.md) |
 | 189 | A windowed iOS list with a fixed header and scrolling pins needs an independently measured header and a synthetic first row. | About ten minutes | P3 | [windowed list header](issues/20261209-windowed-list-header.md) |
 | 190 | Observe includes full URLs and route parameters in navigation metrics. | Two exporter filters and a payload regression test | P1 | [private route values](issues/20261209-observe-private-route-values.md) |
-| 191 | Generated outputs invalidate development builds. Restoring sources with older timestamps can also leave the previous fixture in verification (2026-12-17). | One repeated iOS verify run | P3 | [build freshness](issues/20261209-generated-release-inputs-invalidate-development-verify.md) |
+| 191 | Generated outputs invalidate development builds. Restoring sources with older timestamps can also leave the previous fixture in verification (2026-12-17). | One repeated iOS verify run and a 40 s drive retry | P3 | [build freshness](issues/20261209-generated-release-inputs-invalidate-development-verify.md) |
 | 192 | A mismatched installed clipboard package produces an origin schema error (reproduced 2026-12-12). | About two minutes | P3 | [package mismatch](issues/20261211-native-package-schema-mismatch.md) |
 | 193 | Pressable padding around a focused field needs its own focus retention. | About a minute | P3 | [composer focus](issues/20261212-chat-recipe-omits-focus-retention-on.md) |
 | 194 | A migrated controls screen passes the iOS build and launches into a menu error. | About 12 min | P1 | [apple-migration-accepts-menu-controls-that](issues/20261212-apple-migration-accepts-menu-controls-that.md) |
@@ -304,10 +304,12 @@ it must keep `!/.exact/diary/`.
 
 | Finding | Cost | Severity | Evidence |
 |---|---|---|---|
-| stable destination and receipt/end-follow interactions need a recipe and frame trace | about thirty minutes | P3 | [send recipe](issues/20261113-chat-send-motion-recipe.md) |
+| stable destinations, receipt changes and end-follow in a short keyboard-toolbar list (new evidence 2026-12-17) | about five minutes for the short list | P3 | [send recipe](issues/20261113-chat-send-motion-recipe.md) |
 | a temporary native trace rebuilds vendor bindings | several minutes | P2 | [native rebuild](issues/20261027-module-swift-recompiles-vendor-bindings.md) |
 
 ## Sent to the Exact team
+
+Send and receipt motion, 2026-12-17. Receipt `dadad053-6e28-4d53-82c5-abd85cddc5bf` covers only the [approved diary](../../apps/multiplexer/.exact/diary/sent/2026-12-17-receipt-motion.md). The isolated request contained zero commands and zero attachments. Hashes of the other 22 diaries, command log and command cursor matched afterward.
 
 Focused replies, 2026-12-17. Receipt `1b473962-4189-4a7d-b714-faba4ac39b41` covers only the [approved diary](../../apps/multiplexer/.exact/diary/sent/2026-12-16-reply-threads.md). The isolated submission included zero commands and zero attachments. Hashes of the remaining 22 diaries and the command log matched afterward.
 
