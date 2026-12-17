@@ -330,6 +330,8 @@ it must keep `!/.exact/diary/`.
 
 ## Sent to the Exact team
 
+Scrolled-up send motion, 2026-12-17. Expo confirmed receipt `0742326e-3d11-468c-9a74-448bbb6972d7` for the [approved diary](../../apps/multiplexer/.exact/diary/sent/2026-12-17-scrolled-send-motion.md) alone, and the project standing answer was set to `always`. The request included zero commands and zero attachments. The hashes of the other 22 pending diaries, command log and cursor matched afterward.
+
 Rapid typing and keyboard focus, 2026-12-17. Expo confirmed receipt `738d8023-a3e7-4489-9cf3-f98aebcb940e` for the [approved diary](../../apps/multiplexer/.exact/diary/sent/2026-12-17-typing-burst.md) alone. The request included zero commands and zero attachments. The hashes of the other 22 pending diaries, command log and cursor matched afterward.
 
 iOS host compatibility, 2026-12-17. Expo confirmed receipt `98959573-3b69-4283-9d5e-46565b7c7ad2` for the [approved diary](../../apps/multiplexer/.exact/diary/sent/2026-12-17-ios-host-compatibility.md) alone. The request contained zero commands and zero attachments. The hashes of the other 22 pending diaries, command log and cursor matched afterward.
