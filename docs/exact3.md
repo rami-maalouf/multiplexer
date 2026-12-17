@@ -74,6 +74,21 @@ provides a development skeleton. Build reports and library caches stay under
 On Apple silicon, prepare the TypeScript compiler, libraries and native esbuild
 binary. Use the same checkout and Rust tools as above.
 
+The original screens build on stock `6c7e54973`. For the rapid typing fix,
+apply the [native input patch](../patches/exact/current-ios-typing.patch) in
+that isolated checkout before building the app. Skip this step to reproduce
+the original failure. Keep the shipping Exact 2 checkout separate.
+
+```sh
+git -C "$EXACT_ROOT" apply --check "$PWD/patches/exact/current-ios-typing.patch"
+git -C "$EXACT_ROOT" apply "$PWD/patches/exact/current-ios-typing.patch"
+(
+  cd "$EXACT_ROOT" &&
+  RUSTFLAGS="--cfg exact_native" cargo test --locked -p exact-apple-inputs --lib &&
+  RUSTFLAGS="--cfg exact_native" cargo test --locked -p exact-core-engine --test contract
+)
+```
+
 ```sh
 export EXACT_TS_TOOLS_DIR="$(mktemp -d)"
 (
@@ -119,7 +134,11 @@ screens and replace unavailable behavior in a few places.
 
 - The keyboard resizes the page. The original text area grows with its input.
   Native views report dimensions and unread-row visibility. A paste delegate
-  handles attachments while leaving ordinary text to the editor.
+  handles attachments while leaving ordinary text to the editor. A permanent
+  overlay holds the temporary outgoing bubble so the composer retains keyboard
+  focus when the animation ends. The first clock update runs on mount, and
+  text and voice sends read the current time to avoid flashing an incorrect
+  date divider while delivery is pending.
 - Local providers use AVPlayer for voice notes, UIKit for photo and document
   selection and native material for fades. The upload indicator uses a native
   progress ring. Grouped buttons declare their disabled colors explicitly.
@@ -137,7 +156,35 @@ To reproduce [lost input during very fast typing](exact-feedback/issues/20261217
 relaunch at the signed-out welcome screen and run
 `bun scripts/exact3/smoke.ts "$SIMULATOR" original --burst`. This sends
 the same keys without pauses. The test stops before sending if the draft is
-incomplete. Keep this a release blocker until the host preserves the text.
+incomplete. The unmodified host refused the 17th edit in a synchronous test.
+The patch keeps captured native edits and subsequent captured actions in the
+same queue, preserving timestamps, ownership and secure input handling. The
+usual 16-input limit remains for unrelated traffic. Extra space for editing is
+bounded at 512 queued inputs and 1 MiB of payloads. Larger bursts can still be
+refused. This is a local patch and has not been merged upstream.
+
+## Verify the full chat without a live account
+
+The `offline` variant runs the original screens and session logic with a
+simulated peer. The simulator-only build replaces account restoration and SDK
+requests in its temporary copy. Its name, container and Keychain service are
+separate. Relaunch it for a fresh timeline before each run.
+
+```sh
+./scripts/build-mux3.sh simulator offline
+xcrun simctl install "$SIMULATOR" research/mux3/offline/Mux.app
+xcrun simctl launch --terminate-running-process "$SIMULATOR" org.exact.skeleton.mux-offline.development
+bun scripts/exact3/offline/smoke.ts "$SIMULATOR" --burst
+```
+
+Use the software keyboard to check focus. The driver sends a multiline reply,
+reopens the exchange from its reference, jumps to the original and sends a
+follow-up. It checks the receipt positions and keyboard after the animations,
+then triggers typing and an incoming message. Omit `--burst` for paced typing.
+The peer responds to local simulator notifications. This checks the UI and
+delivery state handling without exercising a real server, push or the SDK.
+
+## Native data lifetime
 
 The native JavaScript runtime starts a fresh realm for every data call.
 The Matrix session owns pending text and voice writes until it sees their

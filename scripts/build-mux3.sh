@@ -5,12 +5,16 @@ root="$(cd "$(dirname "$0")/.." && pwd -P)"
 output="$root/research/mux3"
 variant="${2:-preview}"
 case "$variant" in
-  original)
+  original|offline)
+    if [[ "$variant" == offline && "${1:-simulator}" != simulator ]]; then
+      echo "the offline fixture requires an iPhone simulator" >&2
+      exit 2
+    fi
     app="$root/apps/multiplexer"
-    output="$output/original"
+    output="$output/$variant"
     ;;
   preview) app="$root/apps/mux3" ;;
-  *) echo "usage: scripts/build-mux3.sh [simulator|device] [preview|original]" >&2; exit 2 ;;
+  *) echo "usage: scripts/build-mux3.sh [simulator|device] [preview|original] or simulator offline" >&2; exit 2 ;;
 esac
 export EXACT_ROOT="${EXACT_ROOT:-${EXACT3:-$root/../exact/current}}"
 if [[ ! -d "$EXACT_ROOT" ]]; then echo "set EXACT_ROOT to the current Exact checkout. see docs/exact3.md." >&2; exit 2; fi
@@ -46,7 +50,7 @@ mkdir -p "$work"
 stage="$(mktemp -d "$work/staging.XXXXXX")"
 trap 'rm -rf "$stage"' EXIT
 # only app sources and this target's frameworks belong in the host input.
-if [[ "$variant" == original ]]; then
+if [[ "$variant" != preview ]]; then
   src="$stage/mux-original"
   result=0
   bun "$root/scripts/exact3/original.ts" "$EXACT_ROOT" "$src" || result=$?
@@ -55,6 +59,9 @@ if [[ "$variant" == original ]]; then
   done
   if [[ "$result" != 0 ]]; then echo "see reports in $work" >&2; exit "$result"; fi
   apple="$src/modules/matrix/ios"
+  if [[ "$variant" == offline ]]; then
+    bun "$root/scripts/exact3/offline/stage.ts" "$apple"
+  fi
 else
   src="$stage/mux3"
   apple="$src/modules/apple"
@@ -108,7 +115,7 @@ source_app="$(plutil -extract result.bundle raw "$work/build.json")"
 cp -R "$source_app" "$stage/Mux.app"
 cd "$stage/Mux.app"
 assets="$root/apps/multiplexer/assets"
-if [[ "$variant" == original ]]; then
+if [[ "$variant" != preview ]]; then
   cp "$src/PrivacyInfo.xcprivacy" .
   networks="assets/networks"
 else
@@ -142,6 +149,11 @@ for size in 120 180; do
   sips -z "$size" "$size" "$assets/mux-icon.png" --out "Mux$size.png" >/dev/null
 done
 bun "$root/scripts/exact3/package.ts" "$src/app.json" "$platform"
+if [[ "$variant" == offline ]]; then
+  plutil -replace CFBundleIdentifier -string org.exact.skeleton.mux-offline.development Info.plist
+  plutil -replace CFBundleDisplayName -string "Mux Offline" Info.plist
+  plutil -remove CFBundleURLTypes Info.plist
+fi
 if [[ "$platform" == simulator ]]; then
   codesign --force --sign - --preserve-metadata=entitlements . >&2
   codesign --verify --strict .

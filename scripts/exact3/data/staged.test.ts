@@ -1,10 +1,11 @@
 import { afterAll, beforeAll, describe, expect, mock, test } from 'bun:test';
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { copyFileSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { appearance } from '../../../apps/multiplexer/appearance';
 import { sampleInbox } from '../../../apps/multiplexer/sample';
 import { stageOriginal } from '../original';
+import { stageOffline } from '../offline/stage';
 
 const { EXACT_ROOT, EXACT_TS_TOOLS_DIR } = process.env;
 
@@ -115,6 +116,10 @@ describe.skipIf(!EXACT_ROOT || !EXACT_TS_TOOLS_DIR)('original sources on current
   test('the existing composer and unread tracking keep their ios callbacks', () => {
     const source = readFileSync(join(dir, 'app.contract'), 'utf8');
     expect(source).toContain('interactive-widget="resizes-content"');
+    expect(source).toContain('task initialTime mount:\n    after(1, step)');
+    for (const file of ['app.contract', 'voice-members.contract']) {
+      expect(readFileSync(join(dir, file), 'utf8')).toContain('sendId, session.userId, time.epochAtZero + performanceNow())');
+    }
     expect(source).toContain('textarea id="composer"');
     expect(source).toContain('textarea id="sample-composer"');
     expect(source).not.toMatch(/textarea id="(?:sample-)?composer"[^]*?padding="13px 0"\s+border="none"\s+background-color="transparent"\s+line-height=1\.25/);
@@ -144,6 +149,28 @@ describe.skipIf(!EXACT_ROOT || !EXACT_TS_TOOLS_DIR)('original sources on current
     const matrix = readFileSync(join(dir, 'modules/matrix/ios/Matrix.swift'), 'utf8');
     expect(matrix).toContain('SessionKeychain(service: "' + manifest.id + '.session")');
     expect(matrix).not.toContain('IOSPushConfiguration.sessionService(');
+  });
+
+  test('the simulator timeline cannot sign in, restore an account or replace the original module', () => {
+    const scratch = mkdtempSync(join(tmpdir(), 'mux-offline-'));
+    const matrix = join(dir, 'modules/matrix/ios/Matrix.swift');
+    const file = join(scratch, 'Matrix.swift');
+    const original = readFileSync(matrix, 'utf8');
+    try {
+      copyFileSync(matrix, file);
+      stageOffline(scratch);
+      const staged = readFileSync(file, 'utf8');
+      expect(staged).toContain('offline.answer(request)');
+      expect(staged).not.toMatch(/MatrixAccount\.restore|case "signIn"|exact3\.contract\.session/);
+      expect(readFileSync(join(scratch, 'Offline.swift'), 'utf8')).toContain('#if !targetEnvironment(simulator)');
+      expect(() => stageOffline(scratch)).toThrow('expected the staged original simulator module');
+      expect(readFileSync(matrix, 'utf8')).toBe(original);
+      const build = Bun.spawnSync(['bash', join(import.meta.dir, '../../build-mux3.sh'), 'device', 'offline']);
+      expect(build.exitCode).toBe(2);
+      expect(build.stderr.toString()).toContain('requires an iPhone simulator');
+    } finally {
+      rmSync(scratch, { recursive: true, force: true });
+    }
   });
 
   test('the offline inbox and appearance match the shipping data without any device call', async () => {

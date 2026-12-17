@@ -244,6 +244,7 @@ Later-lane evidence (2026-11-04): communities and Requests, finding 122; New Spa
 | 211 | Document which state survives between data calls. | About 3 minutes | P3 | [details](issues/20261217-document-javascript-state-isolation-between-app.md) |
 | 212 | A burst of edits can lose characters when the input queue fills. | About 6 minutes | P1 | [details](issues/20261217-report-refused-text-input-during-rapid.md) |
 | 213 | Keep the third line of a growing text area visible. | About 2 minutes | P2 | [details](issues/20261217-keep-the-final-line-visible-in.md) |
+| 214 | Removing a temporary bubble before a text field dismisses the keyboard. | About 6 minutes | P2 | [details](issues/20261217-preserve-focus-when-a-sibling-disappears.md) |
 
 2026-12-12 added interrupted-drag evidence to 151 and a copied build directory reproduction to 30.
 
@@ -324,6 +325,8 @@ it must keep `!/.exact/diary/`.
 | a temporary native trace rebuilds vendor bindings | several minutes | P2 | [native rebuild](issues/20261027-module-swift-recompiles-vendor-bindings.md) |
 
 ## Sent to the Exact team
+
+Rapid typing and keyboard focus, 2026-12-17. Expo confirmed receipt `738d8023-a3e7-4489-9cf3-f98aebcb940e` for the [approved diary](../../apps/multiplexer/.exact/diary/sent/2026-12-17-typing-burst.md) alone. The request included zero commands and zero attachments. The hashes of the other 22 pending diaries, command log and cursor matched afterward.
 
 iOS host compatibility, 2026-12-17. Expo confirmed receipt `98959573-3b69-4283-9d5e-46565b7c7ad2` for the [approved diary](../../apps/multiplexer/.exact/diary/sent/2026-12-17-ios-host-compatibility.md) alone. The request contained zero commands and zero attachments. The hashes of the other 22 pending diaries, command log and cursor matched afterward.
 

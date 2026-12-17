@@ -45,7 +45,16 @@ export function adaptInteraction(dir: string) {
     }
     write(file, source);
   };
+  // keep the composer's sibling index stable when the flying bubble lands.
+  // otherwise the ios host detaches the active field and dismisses the keyboard.
+  const flight = read('app.contract').match(/^            if flying:\n              for m in flightRows key=m\.presentationId:\n[^]*?(?=^            \/\/ the reply bar)/m)?.[0];
+  if (!flight) throw Error('missing send flight in app.contract');
   patch('app.contract', [
+    [flight, '            view position="absolute" inset=0 z-index=2 pointer-events="none" aria-hidden=true:\n' +
+      flight.replace(/^ +/gm, '  $&')],
+    // epochAtZero is the origin of the host's monotonic clock. sample it at
+    // launch so the first minute of timestamps does not use the boot date.
+    ['  task tick mount:', '  task initialTime mount:\n    after(1, step)\n  task tick mount:'],
     ['use overscroll-lights, conversation-anchor', 'use overscroll-lights, conversation-anchor, bounds-reader'],
     [/(action (?:measuredInboxHeader|replyBarResized)\()width: number, /g, '$1'],
     ['  state inboxHeaderHeight = 0', '  state lastDiagnostic = ""\n  state inboxHeaderHeight = 0'],
@@ -85,6 +94,10 @@ export function adaptInteraction(dir: string) {
                           bounds-reader item=m.id exposed=sawMessage position="absolute" inset=0 pointer-events="none" aria-hidden=true
                         if m.id == "~older":`],
   ]);
+  patch('sample-members.contract', [['sampleInbox(sampling) with time.epochAtZero', 'sampleInbox(sampling) with shown']]);
+  for (const file of ['app.contract', 'voice-members.contract']) {
+    patch(file, [['sendId, session.userId, shown)', 'sendId, session.userId, time.epochAtZero + performanceNow())']]);
+  }
   patch('details-members.contract', [
     ['action sawMessage(id: string, e: IntersectionObserverEntry):\n    if e.isIntersecting && ', 'action sawMessage(id: string):\n    if '],
   ]);
