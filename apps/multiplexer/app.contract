@@ -172,6 +172,9 @@ shape Message
   status: string
   statusTime: number
   ticks: number
+  focusStatus: string
+  focusTime: number
+  focusTicks: number
   isAudio: bool
   bars: VoiceBar[]
   // a voice message's sound file's name, the same on every launch: its transcript's key.
@@ -514,6 +517,7 @@ component Multiplexer
   derive replyRoot = match replyTarget { case some(m) => m.replyRoot != "" ? m.replyRoot : (m.event != "" ? m.event : m.presentationId), case none => replying ? composer.replyTo : "" }
   derive replyRows = replying ? thread.messages.filter(m => m.replyRoot == replyRoot or m.event == replyRoot or m.presentationId == replyRoot) : []
   derive lastReplyKey = match replyRows.at(-1) { case some(m) => m.presentationId, case none => "" }
+  derive flightInset = match flightMessage { case some(m) => replying ? 0 : replyInset(m), case none => 0 }
   derive missingOriginal = replying and first(replyRows.filter(m => m.event == replyRoot or m.presentationId == replyRoot)) == none
   mutation original as shape Jump refreshes thread
   resource replyOrigin = sendOrigin(replying ? composer.replyTo : "") as shape SendOrigin else empty()
@@ -1902,7 +1906,7 @@ component Multiplexer
                     testId="transcript"
                     for m, i in transcriptRows key=m.presentationId
                       // a found message the chat opened at is marked a moment (search-members.contract).
-                      column id=`row-${m.id}` intersect=sawMessage(m.id) align-items=(m.isOwn ? "flex-end" : "flex-start") padding="1px 12px" padding-bottom=(m.endsRun ? 8 : 1)
+                      column id=`row-${m.id}` intersect=sawMessage(m.id) align-items=(m.isOwn ? "flex-end" : "flex-start") padding="1px 12px" padding-bottom=(m.endsRun and (thread.group or not m.isOwn) ? 8 : 1)
                         background-color=(m.id == jumpedTo ? "-exact-tertiary-fill" : "transparent") transition="background-color 600ms ease"
                         if m.id == "~older"
                           OlderLine(atStart=thread.atStart)
@@ -1924,7 +1928,7 @@ component Multiplexer
                           row position="relative" max-width="80%" min-width=0
                             margin-left=(m.isOwn ? 0 : replyInset(m)) margin-right=(m.isOwn ? replyInset(m) : 0)
                             padding-left=(thread.group and not m.isOwn ? 36 : 0)
-                            padding-bottom=(m.endsRun and m.balloon ? 6.65 : 0)
+                            padding-bottom=(m.endsRun and m.balloon and (thread.group or not m.isOwn) ? 6.65 : 0)
                             transform-origin="0% 80%"
                             animation=(entering and m.presentationId == lastKey ? (crossfadeDots ? "replaceTyping 230ms ease-out both" : "incoming 250ms cubic-bezier(.2,.8,.25,1) both") : "none")
                             if thread.group and not m.isOwn and m.endsRun
@@ -2057,6 +2061,8 @@ component Multiplexer
                                         if x.count > 1
                                           text `${x.count}` font="-exact-footnote" font-weight=600 font-variant-numeric="tabular-nums"
                                             color=(x.isMine ? "AccentColor" : "-exact-secondary-label")
+                          if m.isOwn and not thread.group and m.balloon
+                            view height=(m.endsRun ? 6.65 : 0) transition=receiptSpacing
                           if m.replyCount > 0 and m.event != "" and (m.replyCount > 1 or (match transcriptRows.at(i + 1) { case some(n) => not n.replyAdjacent or n.startsGroup, case none => true }))
                             ReplyCount(count=m.replyCount, outgoing=m.isOwn, indent=(replyInset(m) + (thread.group and not m.isOwn ? 36 : 0)), press=showReplies(m.event, m.isOwn ? "You" : m.senderName, messageLine(m)), message=m.id)
                           if m.state == "failed"
@@ -2066,12 +2072,13 @@ component Multiplexer
                                 text "Try Again"
                               button press=discard(m.id) destructive=true disabled=pending(discarded) testId=`discard-${m.id}`
                                 text "Delete"
-                          // keep the old slot through landing. the two measured heights trade places together.
-                          StatusLine(label=seenText(m.status, m.statusTime, shown, time.utcOffset), own=m.isOwn, ticks=m.ticks, network=openNetwork,
+                          StatusLine(label=(transferReceipt and m.presentationId == flightId ? "" : seenText(m.status, m.statusTime, shown, time.utcOffset)), own=m.isOwn, ticks=m.ticks, network=openNetwork,
                             indent=(replyInset(m) + (thread.group and not m.isOwn ? 36 : 0)), identifier=`status-${m.presentationId}`,
-                            prior=(m.presentationId == priorReceipt and flightRoom == openRoom ? seenText(priorLabel, priorTime, shown, time.utcOffset) : ""),
-                            direct=(not thread.group), readBreak=m.readBreak, priorTicks=priorTicks, retaining=retainReceipt, landing=(m.presentationId == flightId and landing),
-                            reduced=(viewport.prefersReducedMotion or flying))
+                            prior=(retainReceipt and m.presentationId == priorReceipt ? seenText(priorLabel, priorTime, shown, time.utcOffset) : ""),
+                            direct=(not thread.group), readGap=(m.readBreak ? 4 : 0), priorTicks=priorTicks, landing=(m.presentationId == flightId and landing),
+                            spacing=receiptSpacing, reduced=viewport.prefersReducedMotion)
+                          if m.isOwn and not thread.group
+                            view height=(m.endsRun ? 7 : 0) transition=receiptSpacing
                           if m.presentationId == lastKey and crossfadeDots
                             view position="absolute" top=1 left=12 aria-hidden=true pointer-events="none" animation="fadeDots 175ms ease-out both"
                               TypingBubble(still=true)
@@ -2088,32 +2095,29 @@ component Multiplexer
             if replying
               ReplyBackdrop(cancel=cancelReply, solid=viewport.prefersReducedTransparency, reduced=viewport.prefersReducedMotion)
             if flying
-              match flightMessage
-                case some(m)
-                  row id="send-flight" testId="send-flight" aria-hidden=true position="absolute" z-index=2 left=12 right=12 bottom=flightBottom
-                    justify-content="flex-end" align-items="flex-end" pointer-events="none" opacity=(flightPhase == 1 ? 0 : (flightPhase == 2 ? 0.86 : 1))
-                    height=(flightPhase == 1 or flightHeight <= draftHeight or flightPhase >= 4 ? "auto" : (flightPhase == 2 ? draftHeight : flightHeight))
-                    overflow=(flightPhase < 4 and flightHeight > draftHeight ? "hidden" : "visible")
-                    translate=`${flightSlide}px ${flightRise}px` transition=flightMotion
-                    row position="relative" flex=1 min-width=0 justify-content="flex-end" scale=(flightPhase == 3 ? flightScale : 1)
-                      transform-origin="100% 100%" transition=(flightPhase >= 3 ? "scale -exact-spring(340, 34, 1)" : "none")
-                      if not m.bigEmoji and not m.isAudio
-                        box position="absolute" left=flightReach top=0 bottom=0 right=20 overflow="hidden"
-                          box position="absolute" inset=0 border-radius=20 background-color=appearance.bubble translate=`${flightNarrowed}px 0px` transition=narrowMotion
-                      box id="flying-balloon" max-width="80%"
-                        if m.isAudio
-                          VoiceStill(appearance=appearance, bars=m.bars, seconds=m.seconds, outgoing=true, speed=voiceSpeed,
-                            dimmed=false, stacked=viewport.accessibilityTextSize, identifier="flying-message")
-                        else if m.bigEmoji
-                          BigEmoji(body=m.body, dimmed=false, identifier="flying-message")
-                        else if m.card.state == "ready"
-                          LinkBalloon(appearance=appearance, runs=m.runs, linkOnly=m.linkOnly, site=m.linkSite, preview=m.card,
-                            outgoing=true, tail=m.endsRun, dimmed=false, identifier="flying-message", open=openLink)
-                        else
-                          RichBalloon(appearance=appearance, runs=m.runs, outgoing=true, tail=m.endsRun, dimmed=false,
-                            identifier="flying-message", open=openLink, shift=flightShift, shiftMotion=narrowMotion)
-                case none
-                  view
+              for m in flightRows key=m.presentationId
+                row id="send-flight" testId="send-flight" aria-hidden=true position="absolute" z-index=2 left=12 right=12 bottom=flightBottom
+                  justify-content="flex-end" align-items="flex-end" pointer-events="none" opacity=(flightPhase == 1 ? 0 : (flightPhase == 2 ? 0.86 : 1))
+                  height=(flightPhase == 1 or flightHeight <= draftHeight or flightPhase >= 4 ? "auto" : (flightPhase == 2 ? draftHeight : flightHeight))
+                  overflow=(flightPhase < 4 and flightHeight > draftHeight ? "hidden" : "visible")
+                  translate=`${flightSlide}px ${flightRise}px` transition=flightMotion
+                  row position="relative" flex=1 min-width=0 justify-content="flex-end" scale=(flightPhase == 3 ? flightScale : 1)
+                    transform-origin="100% 100%" transition=(flightPhase >= 3 ? "scale -exact-spring(340, 34, 1)" : "none")
+                    if not m.bigEmoji and not m.isAudio
+                      box position="absolute" left=flightReach top=0 bottom=0 right=20 overflow="hidden"
+                        box position="absolute" inset=0 border-radius=20 background-color=appearance.bubble translate=`${flightNarrowed}px 0px` transition=narrowMotion
+                    box id="flying-balloon" max-width="80%"
+                      if m.isAudio
+                        VoiceStill(appearance=appearance, bars=m.bars, seconds=m.seconds, outgoing=true, speed=voiceSpeed,
+                          dimmed=false, stacked=viewport.accessibilityTextSize, identifier="flying-message")
+                      else if m.bigEmoji
+                        BigEmoji(body=m.body, dimmed=false, identifier="flying-message")
+                      else if not replying and m.card.state == "ready"
+                        LinkBalloon(appearance=appearance, runs=m.runs, linkOnly=m.linkOnly, site=m.linkSite, preview=m.card,
+                          outgoing=true, tail=m.endsRun, dimmed=false, identifier="flying-message", open=openLink)
+                      else
+                        RichBalloon(appearance=appearance, runs=m.runs, outgoing=true, tail=(replying or m.endsRun), dimmed=false,
+                          identifier="flying-message", open=openLink, shift=flightShift, shiftMotion=narrowMotion)
             // the reply bar and the composer float over the transcript's end, as Beeper's do: the
             // messages under them use the same soft edge as the home bottom bar (one material plus
             // chat.edge-bottom), fading in above the bar and reaching under the home indicator.
@@ -2148,7 +2152,7 @@ component Multiplexer
                   aria-hidden=true background-image="linear-gradient(to top, chat.edge-bottom 0%, transparent 100%)"
               // above the bar, at the right, while the newest message is out of view. Its tap area is
               // 44 points and its circle 28, centred in it, so the circle stays 8 points above the bar.
-              if away and thread.messages.length > 0 and not replying
+              if away and thread.messages.length > 0 and not replying and not flying
                 view position="absolute" bottom="100%" right=12
                   JumpButton(appearance=appearance, count=belowUnread, press=jumpToEnd)
               // this chat's messages waiting on the server (Send Later): how many, and when the first goes.
@@ -2177,61 +2181,64 @@ component Multiplexer
                         button press=loadOriginal testId="retry-original"
                           text "Retry"
                   list id="reply-list" testId="reply-list" appearance="none" virtualized=true scroll-start="end" scrollFollowEnd=true
-                    max-height=replyHeight scroll=repliesScrolled scroll-behavior=(viewport.prefersReducedMotion ? "auto" : "smooth") -exact-scroll-edge-effect="none"
+                    max-height=replyHeight scroll=repliesScrolled scroll-behavior=(viewport.prefersReducedMotion or expandingReply ? "auto" : "smooth") -exact-scroll-edge-effect="none"
                     for m, i in replyRows key=m.presentationId
-                      column id=`focus-row-${m.id}` align-items=(m.isOwn ? "flex-end" : "flex-start") padding="4px 12px 8px"
-                        opacity=(m.id == replyTargetId or replyPhase == 2 or viewport.prefersReducedMotion ? 1 : 0)
-                        transition=(viewport.prefersReducedMotion or m.id == replyTargetId ? "none" : "opacity 155ms 55ms ease-out")
-                        if i == 0 or (match replyRows.at(i - 1) { case some(p) => separateTimes(p.time, m.time, time.utcOffset), case none => false })
-                          DayHeader(time=m.time, now=shown, offset=time.utcOffset, identifier=`reply-time-${m.id}`)
-                        if thread.group and not m.isOwn
-                          text m.senderName font="-exact-caption1" color="-exact-secondary-label" padding="0 14px 2px"
-                        column max-width="80%" min-width=0 align-items=(m.isOwn ? "flex-end" : "flex-start") gap=2
-                          id=`focus-${m.id}` testId=`focus-${m.id}` opacity=(flying and flightId == m.presentationId ? 0 : 1)
-                          animation=(entering and m.presentationId == lastKey ? "incoming 250ms cubic-bezier(.2,.8,.25,1) both" : "none")
-                          if m.isAudio
-                            VoiceBubble(appearance=appearance, bars=m.bars, seconds=m.seconds, outgoing=m.isOwn, current=(voicePlaying == m.id and voiceRoom == openRoom),
-                              playing=(voicePlaying == m.id and voiceRoom == openRoom and not voicePaused and voiceSrc != ""),
-                              loading=(voicePlaying == m.id and voiceSrc == "" and not failed(voiceFile)), time=voiceTime, speed=voiceSpeed,
-                              dimmed=(m.state == "sending"), stacked=viewport.accessibilityTextSize, play=playVoice(m.id), speedUp=speedUp,
-                              scrub=(scrubbing and scrubOn == m.id ? scrubAt : -1), scrubDown=scrubDown(m.id, `focused-voice-${m.id}-wave`),
-                              scrubTap=scrubLand(m.id, m.seconds), scrubDrag=scrubDrag(m.id, `focused-voice-${m.id}-wave`), scrubDrop=scrubDrop(m.id, m.seconds),
-                              identifier=`focused-voice-${m.id}`)
-                          if not m.isAudio or m.body != ""
-                            button appearance="none" press=revealOriginal(m.event) retainFocus=true disabled=(m.event == "")
-                              testId=`show-in-chat-${m.id}` aria-label=`Show in chat: ${messageLine(m)}` max-width="100%" min-width=0
-                              display="flex" flex-direction="column" align-items=(m.isOwn ? "flex-end" : "flex-start") gap=2 text-align="start"
-                              if m.waitingForKey or m.isDeleted
-                                text (m.isDeleted ? "Message deleted" : "Waiting for this message") padding="8px 14px 9px" border-radius=20
-                                  font-style="italic" background-color="-exact-fill" color="-exact-secondary-label"
-                              else if m.bigEmoji
-                                BigEmoji(body=m.body, dimmed=false, identifier=`focused-emoji-${m.id}`)
-                              else
-                                if m.isVideo
-                                  VideoPoster(poster=m.image, width=m.photoWidth, ratio=(m.imageWidth > 0 and m.imageHeight > 0 ? `${m.imageWidth} / ${m.imageHeight}` : "16 / 9"), seconds=m.seconds, dimmed=false)
-                                else if (m.isImage or m.isSticker) and m.image != ""
-                                  image m.image width=`${m.photoWidth}rem` max-width="100%" aspect-ratio=(m.imageWidth > 0 and m.imageHeight > 0 ? `${m.imageWidth} / ${m.imageHeight}` : "4 / 3")
-                                    border-radius=(m.isSticker ? 0 : 18) object-fit="contain" aria-label=messageLine(m)
-                                else if m.isFile
-                                  FileBubble(appearance=appearance, name=m.fileName, size=m.fileSize, outgoing=m.isOwn, progress=m.progress, opening=false, stacked=viewport.accessibilityTextSize)
-                                if m.body != "" or ((m.isImage or m.isSticker) and m.image == "")
-                                  Balloon(appearance=appearance, outgoing=m.isOwn, tail=true, dimmed=false, body=messageLine(m), identifier=`focused-text-${m.id}`)
-                          if m.isAudio and m.body == "" and m.event != ""
-                            button appearance="none" press=revealOriginal(m.event) retainFocus=true testId=`show-in-chat-${m.id}` min-height=44 margin="-8px 10px"
-                              text "Show in Chat" font="-exact-caption1" color="AccentColor"
-                        if m.balloon
-                          view height=6.65
-                        if m.state == "failed"
-                          row gap=12 align-items="center"
-                            text "Not Delivered" font="-exact-footnote" color="-exact-system-red"
-                            button press=retry(m.id) disabled=pending(retried) testId=`focus-retry-${m.id}`
-                              text "Try Again"
-                        StatusLine(label=seenText(m.status, m.statusTime, shown, time.utcOffset), own=m.isOwn, ticks=m.ticks, network=openNetwork,
-                          indent=0, identifier=`focus-status-${m.presentationId}`, direct=(not thread.group),
-                          readBreak=(m.ticks == 3 and not thread.group and (match replyRows.at(i + 1) { case some(n) => n.isOwn and not separateTimes(m.time, n.time, time.utcOffset), case none => false })),
-                          prior=(m.presentationId == priorReceipt and flightRoom == openRoom ? seenText(priorLabel, priorTime, shown, time.utcOffset) : ""),
-                          priorTicks=priorTicks, retaining=retainReceipt, landing=(m.presentationId == flightId and landing),
-                          reduced=(viewport.prefersReducedMotion or flying))
+                      column height=(expandingReply and m.presentationId == flightId ? flightRowHeight : "auto")
+                        column id=`focus-row-${m.id}` flex-shrink=0 align-items=(m.isOwn ? "flex-end" : "flex-start") padding="4px 12px 8px"
+                          opacity=(m.id == replyTargetId or replyPhase == 2 or viewport.prefersReducedMotion ? 1 : 0)
+                          transition=(viewport.prefersReducedMotion or m.id == replyTargetId ? "none" : "opacity 155ms 55ms ease-out")
+                          if i == 0 or (match replyRows.at(i - 1) { case some(p) => separateTimes(p.time, m.time, time.utcOffset), case none => false })
+                            DayHeader(time=m.time, now=shown, offset=time.utcOffset, identifier=`reply-time-${m.id}`)
+                          if thread.group and not m.isOwn
+                            text m.senderName font="-exact-caption1" color="-exact-secondary-label" padding="0 14px 2px"
+                          column max-width="80%" min-width=0 align-items=(m.isOwn ? "flex-end" : "flex-start") gap=2
+                            id=`focus-${m.id}` testId=`focus-${m.id}` opacity=(flying and flightId == m.presentationId ? 0 : 1)
+                            animation=(entering and m.presentationId == lastKey ? "incoming 250ms cubic-bezier(.2,.8,.25,1) both" : "none")
+                            if m.isAudio
+                              VoiceBubble(appearance=appearance, bars=m.bars, seconds=m.seconds, outgoing=m.isOwn, current=(voicePlaying == m.id and voiceRoom == openRoom),
+                                playing=(voicePlaying == m.id and voiceRoom == openRoom and not voicePaused and voiceSrc != ""),
+                                loading=(voicePlaying == m.id and voiceSrc == "" and not failed(voiceFile)), time=voiceTime, speed=voiceSpeed,
+                                dimmed=(m.state == "sending"), stacked=viewport.accessibilityTextSize, play=playVoice(m.id), speedUp=speedUp,
+                                scrub=(scrubbing and scrubOn == m.id ? scrubAt : -1), scrubDown=scrubDown(m.id, `focused-voice-${m.id}-wave`),
+                                scrubTap=scrubLand(m.id, m.seconds), scrubDrag=scrubDrag(m.id, `focused-voice-${m.id}-wave`), scrubDrop=scrubDrop(m.id, m.seconds),
+                                identifier=`focused-voice-${m.id}`)
+                            if not m.isAudio or m.body != ""
+                              button appearance="none" press=revealOriginal(m.event) retainFocus=true disabled=(m.event == "")
+                                testId=`show-in-chat-${m.id}` aria-label=`Show in chat: ${messageLine(m)}` max-width="100%" min-width=0
+                                display="flex" flex-direction="column" align-items=(m.isOwn ? "flex-end" : "flex-start") gap=2 text-align="start"
+                                if m.waitingForKey or m.isDeleted
+                                  text (m.isDeleted ? "Message deleted" : "Waiting for this message") padding="8px 14px 9px" border-radius=20
+                                    font-style="italic" background-color="-exact-fill" color="-exact-secondary-label"
+                                else if m.bigEmoji
+                                  BigEmoji(body=m.body, dimmed=false, identifier=`focused-emoji-${m.id}`)
+                                else
+                                  if m.isVideo
+                                    VideoPoster(poster=m.image, width=m.photoWidth, ratio=(m.imageWidth > 0 and m.imageHeight > 0 ? `${m.imageWidth} / ${m.imageHeight}` : "16 / 9"), seconds=m.seconds, dimmed=false)
+                                  else if (m.isImage or m.isSticker) and m.image != ""
+                                    image m.image width=`${m.photoWidth}rem` max-width="100%" aspect-ratio=(m.imageWidth > 0 and m.imageHeight > 0 ? `${m.imageWidth} / ${m.imageHeight}` : "4 / 3")
+                                      border-radius=(m.isSticker ? 0 : 18) object-fit="contain" aria-label=messageLine(m)
+                                  else if m.isFile
+                                    FileBubble(appearance=appearance, name=m.fileName, size=m.fileSize, outgoing=m.isOwn, progress=m.progress, opening=false, stacked=viewport.accessibilityTextSize)
+                                  if m.body != "" or ((m.isImage or m.isSticker) and m.image == "")
+                                    Balloon(appearance=appearance, outgoing=m.isOwn, tail=true, dimmed=false, body=messageLine(m), identifier=`focused-text-${m.id}`)
+                            if m.isAudio and m.body == ""
+                              button appearance="none" press=revealOriginal(m.event) retainFocus=true testId=`show-in-chat-${m.id}` min-height=44 margin="-8px 10px"
+                                disabled=(m.event == "") aria-hidden=(m.event == "") opacity=(m.event == "" or (flying and flightId == m.presentationId) ? 0 : 1)
+                                transition=(viewport.prefersReducedMotion ? "none" : "opacity 180ms ease-out")
+                                text "Show in Chat" font="-exact-caption1" color="AccentColor"
+                          if m.balloon
+                            view height=6.65
+                          if m.state == "failed"
+                            row gap=12 align-items="center"
+                              text "Not Delivered" font="-exact-footnote" color="-exact-system-red"
+                              button press=retry(m.id) disabled=pending(retried) testId=`focus-retry-${m.id}`
+                                text "Try Again"
+                          StatusLine(label=(transferReceipt and m.presentationId == flightId ? "" : seenText(m.focusStatus, m.focusTime, shown, time.utcOffset)), own=m.isOwn, ticks=m.focusTicks, network=openNetwork,
+                            indent=0, identifier=`focus-status-${m.presentationId}`, direct=(not thread.group),
+                            readGap=(m.focusTicks == 3 and not thread.group and (match replyRows.at(i + 1) { case some(n) => n.isOwn and not separateTimes(m.time, n.time, time.utcOffset), case none => false }) ? 1 : 0),
+                            prior=(retainReceipt and m.presentationId == priorReceipt ? seenText(priorLabel, priorTime, shown, time.utcOffset) : ""),
+                            priorTicks=priorTicks, landing=(m.presentationId == flightId and landing),
+                            spacing=receiptSpacing, reduced=viewport.prefersReducedMotion)
               else if composer.replyTo != "" and not holdingSentDraft
                 ComposerNote(title=(thread.group ? `Replying to ${composer.replyName}` : "Replying"), body=composer.replyBody, cancel=cancelReply, cancelLabel="Cancel Reply",
                   locked=(not composerReady), identifier="reply-bar", cancelIdentifier="cancel-reply")

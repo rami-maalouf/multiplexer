@@ -1,11 +1,12 @@
 import { expect, mock, test } from 'bun:test';
+import type { Result, Write } from './app.contract.d.ts';
 
 mock.module('@exact/clipboard', () => ({ ClipboardItem: class {}, write: async () => {} }));
 mock.module('@exact/notifications', () => ({
   clearAppBadge: async () => {}, closeNotification: async () => {}, notificationStatus: async () => ({}),
   setAppBadge: async () => {}, showNotification: async () => {},
 }));
-const { answer, statusOf } = await import('./app.ts');
+const { answer, overlay, statusOf } = await import('./app.ts');
 const own = { isOwn: true, state: 'sent', readers: [] as { name: string; time: number }[], isDelivered: false };
 const ana = { name: 'Ana', time: 2000 }, ben = { name: 'Ben', time: 3000 };
 
@@ -122,9 +123,55 @@ test('group readers stay on the latest outgoing and incoming messages without a 
     { status: 'Seen by Ben', ticks: 0, readBreak: false },
   ]);
   latest.readers = [ana, ben];
-  expect(await load()).toMatchObject([
+  const read = await load();
+  expect(read).toMatchObject([
     { status: '', ticks: 0, endsRun: false, readBreak: false },
     { status: 'Seen by Ana and Ben', ticks: 3, readBreak: false },
     { status: 'Seen by Ben', ticks: 0, readBreak: false },
   ]);
+  expect(read.map(m => [m.focusStatus, m.focusTime, m.focusTicks])).toEqual(read.map(m => [m.status, m.statusTime, m.ticks]));
+});
+
+test('each focused exchange keeps its own read and confirmed messages independently of the main receipts', async () => {
+  const root = { ...raw('a'), readers: [ana] };
+  const delivered = { ...raw('b'), reply: { event: 'a' } };
+  const newer = { ...raw('other'), readers: [ben] };
+  const load = transcript('focus-read', [
+    root, { ...raw('middle'), reply: { event: 'a' } }, delivered,
+    { ...raw('incoming', false), reply: { event: 'b' }, readers: [ben] },
+    { ...raw('standalone'), isDelivered: false }, newer, raw('latest'),
+  ]);
+  const rows = await load();
+  expect(rows.map(m => m.status)).toEqual(['', '', '', '', '', 'Read', 'Delivered']);
+  expect(rows.map(m => [m.focusStatus, m.focusTime, m.focusTicks])).toEqual([
+    ['Read', ana.time, 3], ['', 0, 0], ['Delivered', 0, 2], ['', 0, 0],
+    ['Sent', 0, 1], ['Read', ben.time, 3], ['Delivered', 0, 2],
+  ]);
+  delivered.readers = [{ ...ana, time: 5000 }];
+  expect((await load()).slice(0, 3).map(m => [m.focusStatus, m.focusTime])).toEqual([['', 0], ['', 0], ['Read', 5000]]);
+  delivered.readers = [];
+  root.readers = [];
+  expect((await load()).slice(0, 3).map(m => m.focusStatus)).toEqual(['', '', 'Delivered']);
+});
+
+test('pending replies keep only the newest pending label per exchange through overlays and echoes', async () => {
+  const a = { ...raw('a'), readers: [ana] };
+  const b = raw('b');
+  const root = await transcript('focus-send', [a, b])();
+  const base: Result<'loadMessages'> = {
+    room: 'focus-send', atStart: true, group: false, firstUnread: '', openAtUnread: false, settling: false, cached: false, messages: root,
+  };
+  const send = (id: number, parent: string): Write => ({
+    id, mutation: 'sent', source: 'sendMessage', args: [base.room, 'Yes', parent, 'send-' + id, 'me', 4100],
+    answered: false, keep() {},
+  });
+  const writes = [send(1, 'a'), send(2, 'a'), send(3, 'b')];
+  const project = (thread: typeof base) => overlay('loadMessages', [base.room, true, 'Ana', 0, 'signal', 'thread'], thread, writes) ?? thread;
+  const pending = project(base);
+  expect(pending.messages.map(m => m.status)).toEqual(['Read', 'Delivered', '', '', 'Sending…']);
+  expect(pending.messages.map(m => m.focusStatus)).toEqual(['Read', 'Delivered', '', 'Sending…', 'Sending…']);
+  const echo = { ...raw('native'), presentationId: 'send-1', reply: { event: 'a' } };
+  const messages = await transcript('focus-send', [a, b, echo])();
+  expect(project({ ...base, messages }).messages.map(m => m.focusStatus)).toEqual(['Read', 'Delivered', 'Delivered', 'Sending…', 'Sending…']);
+  expect(root.map(m => m.focusStatus)).toEqual(['Read', 'Delivered']);
 });

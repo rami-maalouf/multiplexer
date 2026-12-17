@@ -351,6 +351,38 @@ function withKeptOlder(answer: MessagesAnswer, copy: MessagesAnswer | undefined)
   return copy.atStart && start !== '' && shown.messages[0].event === start ? { ...shown, atStart: true } : shown;
 }
 
+// the reply graph gives us fresh rows and resolves the root even for optimistic replies.
+// keep the newest confirmed and explicitly read receipts in each direct exchange. a
+// standalone message is its own exchange until it gets a reply.
+function focusReceipts(rows: Result<'loadMessages'>['messages'], group: boolean) {
+  const confirmed = new Set<string>(), read = new Set<string>(), pending = new Set<string>();
+  for (let i = rows.length - 1; i >= 0; i--) {
+    const m = rows[i];
+    if (group) {
+      m.focusStatus = m.status;
+      m.focusTime = m.statusTime;
+      m.focusTicks = m.ticks;
+      continue;
+    }
+    const root = m.replyRoot;
+    if (!root || !m.isOwn) continue;
+    if (m.state === 'sent') {
+      const newest = !confirmed.has(root);
+      const lastRead = m.focusTicks === 3 && !read.has(root);
+      confirmed.add(root);
+      if (lastRead) read.add(root);
+      if (newest || lastRead) continue;
+    } else if (m.state === 'sending' && !confirmed.has(root) && !pending.has(root)) {
+      pending.add(root);
+      continue;
+    }
+    m.focusStatus = '';
+    m.focusTime = 0;
+    m.focusTicks = 0;
+  }
+  return rows;
+}
+
 /** The chat's screen from the native side's answer (or its copy). */
 function threadOf(answer: MessagesAnswer, roomId: string, isDirect: boolean, roomName: string, utcOffset: number, network: string,
   cached: boolean, opening = false): Result<'loadMessages'> {
@@ -379,6 +411,7 @@ function threadOf(answer: MessagesAnswer, roomId: string, isDirect: boolean, roo
       const media = m.isImage || m.file.name !== undefined || isVideo || m.isSticker || isAudio;
       const bigEmoji = !media && !m.waitingForKey && isBigEmoji(m.body);
       const status = m === confirmed || m === lastRead || !after ? statusOf(m, group) : { status: '', statusTime: 0, ticks: 0 };
+      const focus = !group && m.isOwn && status.status === '' ? statusOf(m, false) : status;
       return {
         id: m.id, presentationId: m.presentationId || m.id, event: m.event, sender: m.sender, senderName: m.senderName, senderInitials: initials(m.senderName), senderPicture: m.senderPicture,
         body: m.body, time: m.time, isOwn: m.isOwn, state: m.state, startsGroup, endsRun, readBreak, showName,
@@ -386,6 +419,7 @@ function threadOf(answer: MessagesAnswer, roomId: string, isDirect: boolean, roo
         isVideo, seconds: isAudio ? secondsOf(m.audio.duration ?? 0) : Math.round((m.video.duration ?? 0) / 1000),
         isSticker: m.isSticker, bigEmoji, isAudio, bars: isAudio ? barsOf(m.audio.waveform ?? []) : [], audioKey: m.audio.key ?? '',
         balloon: !m.waitingForKey && !m.isDeleted && !bigEmoji && (!media || m.body !== ''), runs: runsOf(m.body), ...status,
+        focusStatus: focus.status, focusTime: focus.statusTime, focusTicks: focus.ticks,
         // a text message's first web link, for its preview card (links.ts), and its kept card.
         ...(media || m.waitingForKey || m.isDeleted ? noLink : linkOf(runsOf(m.body))),
         waitingForKey: m.waitingForKey, isEdited: m.isEdited, reactions: m.reactions,
@@ -402,7 +436,7 @@ function threadOf(answer: MessagesAnswer, roomId: string, isDirect: boolean, roo
     });
     const withCards = messages.map((m) => ({ ...m, card: cards.get(m.previewUrl) ?? noCard }));
     return { room: roomId, atStart: answer.atStart, group, firstUnread: answer.firstUnread,
-      openAtUnread: opening && answer.firstUnread !== '', settling: answer.settling, cached, messages: withReplyThreads(withCards) };
+      openAtUnread: opening && answer.firstUnread !== '', settling: answer.settling, cached, messages: focusReceipts(withReplyThreads(withCards), group) };
 }
 
 // the web has no Matrix SDK: it shows the sign-in screen and refuses to sign in.
@@ -1045,5 +1079,5 @@ export const overlay: Overlay = (source, args, answer, writes): ReturnType<Overl
           endsRun: !!raw.reply.event || (!thread.group && m.ticks === 3) || !(sameGroup && m.sender === sender) } : m);
     messages = [...messages, outgoing];
   }
-  return messages === thread.messages ? undefined : { ...thread, messages: withReplyThreads(messages) };
+  return messages === thread.messages ? undefined : { ...thread, messages: focusReceipts(withReplyThreads(messages), thread.group) };
 };

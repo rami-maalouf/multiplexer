@@ -74,8 +74,37 @@ component ReceiptMark
       width=`${size}em` height=`${size}em` flex-shrink=0 scale=(bare ? 0.8 : 1)
       color="-exact-secondary-label" aria-hidden=(label == "") aria-label=label testId=identifier
 
-// under the newest message: "Sending…", "Sent", "Delivered", "Read 4:42 PM" or "Seen by Ana, Ben", on its
-// sender's side; before your own, its receipt mark.
+keyframes receiptArrive
+  from opacity=0 translate="0px -6px" scale=0.94
+  to opacity=1 translate="0px 0px" scale=1
+keyframes receiptLeave
+  to opacity=0 translate="0px 6px" scale=0.95
+
+component ReceiptCaption
+  props
+    value: string
+    mark: number
+    own: bool
+    direct: bool
+    network: string
+    indent: number
+    identifier: string
+  view
+    row font="-exact-caption1" align-items="baseline" justify-content=(own ? "flex-end" : "flex-start")
+      gap="0.3em" min-width=0 width="100%" box-sizing="border-box"
+      padding=(own ? (direct ? `0 ${indent + 20}px 0 0` : `3px ${indent + 6}px 0 0`) : `3px 0 0 ${indent + 6}px`)
+      if mark > 0 and not direct
+        ReceiptMark(level=mark, network=network, size=1.0, label="", identifier=`${identifier}-ticks`)
+      if direct and value.startsWith("Read ")
+        text font="-exact-caption1" color="-exact-secondary-label" min-width=0 testId="status"
+          text "Read" font-weight=600 color="-exact-secondary-label"
+          text value.slice(4) color="-exact-secondary-label"
+      else
+        text value font="-exact-caption1" color="-exact-secondary-label" min-width=0
+          font-weight=(direct and mark > 0 ? 600 : 400) text-align=(own and mark == 0 ? "end" : "start") testId="status"
+
+// keep the slot while its text changes. keyed captions can leave with their actual
+// label and time even after the server has moved the marker to a different row.
 component StatusLine
   props
     label: string
@@ -86,37 +115,32 @@ component StatusLine
     identifier: string
     prior: string
     direct: bool
-    readBreak: bool
+    readGap: number
     priorTicks: number
-    retaining: bool
     landing: bool
+    spacing: string
     reduced: bool
-  state measuredHeight = 0
+  state measuredHeight = 15
   derive previous = prior != "" and label == ""
-  derive reserved = (label != "" or (previous and retaining)) and not (landing and retaining)
-  derive visible = reserved and not landing
+  derive caption = previous ? prior : label
   derive mark = previous ? priorTicks : ticks
-  derive caption = previous ? prior : (label == "" ? "Sent" : label)
   action measure(width: number, height: number)
-    measuredHeight = height
+    if height > 0
+      measuredHeight = height
   view
-    column align-self="stretch" height=(reserved ? measuredHeight + (readBreak ? 23 : 0) : 0) flex-shrink=0 overflow="hidden"
-      transition=(reduced ? "none" : "height 220ms 55ms cubic-bezier(.22,.72,.25,1)")
-      // a status of two lines (a group's readers, large text) starts each line after the mark.
-      row id=identifier resize=measure font="-exact-caption1" align-items="baseline" gap="0.3em"
-        align-self=(own ? "flex-end" : "flex-start") flex-shrink=0 opacity=(visible ? 1 : 0) aria-hidden=(not visible)
-        scale=(visible or previous ? 1 : 0.22) transform-origin="50% 50%"
-        transition=(reduced ? "none" : (visible ? "opacity 180ms ease-out, scale 420ms cubic-bezier(.24,.56,.32,1)" : "opacity 115ms ease-out"))
-        padding=(own ? (direct ? `0 ${indent + 20}px 0 0` : `3px ${indent + 6}px 0 0`) : `3px 0 0 ${indent + 6}px`) max-width="80%" box-sizing="border-box"
-        if mark > 0 and not direct
-          ReceiptMark(level=mark, network=network, size=1.0, label="", identifier=`${identifier}-ticks`)
-        if direct and caption.startsWith("Read ")
-          text font="-exact-caption1" color="-exact-secondary-label" min-width=0 testId="status"
-            text "Read" font-weight=600 color="-exact-secondary-label"
-            text caption.slice(4) color="-exact-secondary-label"
+    column id=`${identifier}-slot` align-self="stretch" height=(caption != "" ? measuredHeight + readGap : 0) flex-shrink=0 overflow="hidden"
+      transition=spacing
+      row id=identifier resize=measure align-self=(own ? "flex-end" : "flex-start") flex-shrink=0
+        width="80%" box-sizing="border-box" aria-hidden=landing
+        if reduced
+          if caption != "" and not landing
+            ReceiptCaption(value=caption, mark=mark, own=own, direct=direct, network=network, indent=indent, identifier=identifier)
         else
-          text caption font="-exact-caption1" color="-exact-secondary-label" min-width=0
-            font-weight=(direct and mark > 0 ? 600 : 400) text-align=(own and ticks == 0 ? "end" : "start") testId="status"
+          for value in (caption == "" or landing ? [] : [caption]) key=value
+            row min-width=0 width="100%" transform-origin=(own ? "100% 50%" : "0% 50%")
+              animation="receiptArrive 245ms 85ms cubic-bezier(.22,.72,.25,1) both"
+              -exact-exit-animation="receiptLeave 125ms ease-out both"
+              ReceiptCaption(value=value, mark=mark, own=own, direct=direct, network=network, indent=indent, identifier=identifier)
 
 // the jump to the newest message, bottom right over the chat while it is out of view, with how
 // many messages are unread ("23" and an arrow, as Beeper has it); the arrow alone when none are.
