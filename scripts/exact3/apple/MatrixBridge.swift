@@ -20,15 +20,71 @@ extension ExactModuleContext {
     var temporary: URL { FileManager.default.temporaryDirectory }
 }
 
-// the native host no longer publishes the session view through the context. bind to the
-// conversation's own window so the send origin includes the native keyboard translation.
-final class ConversationAnchor: ExactNativeInstance {
-    private let anchor = UIView()
-    override var view: UIView { anchor }
-    init(_ module: Matrix, _ events: ExactNativeEvents) {
-        super.init(events: events)
-        anchor.isUserInteractionEnabled = false
-        module.composerAnchor = anchor
+// the worker gets a fresh realm for each invocation. the matrix instance is the
+// common owner of reads and sends, including sends whose sdk echo is still due.
+@MainActor
+final class DeliveryState {
+    private struct Send {
+        let token: UInt64
+        let room: String
+        let id: String
+        let echo: [String: Any]
+    }
+    private var pending: [Send] = []
+    private var visits: [String: (room: String, ticket: String)] = [:]
+    private(set) var store = ""
+    private var user = ""
+    private(set) var generation = UUID()
+
+    func session(_ value: [String: Any]) {
+        let next = value["store"] as? String ?? ""
+        let owner = value["userId"] as? String ?? ""
+        if store == next && user == owner { return }
+        generation = UUID()
+        store = next
+        user = owner
+        pending.removeAll()
+        visits.removeAll()
+    }
+
+    private func echoes(in room: String) -> [[String: Any]] {
+        pending.compactMap { $0.room == room ? $0.echo : nil }
+    }
+
+    func read(_ request: [String: Any], token: UInt64) throws -> [String: Any] {
+        guard let screen = request["screen"] as? String, ["inbox", "thread", "peek"].contains(screen),
+              let room = request["roomId"] as? String else { throw ExactNativeRefusal("invalid screen") }
+        let opening = visits[screen]?.room != room
+        let ticket = String(token)
+        visits[screen] = (room, ticket)
+        return ["store": store, "opening": opening, "ticket": ticket, "pending": echoes(in: room)]
+    }
+
+    func current(_ request: [String: Any]) -> Bool {
+        visits.values.contains { $0.room == request["roomId"] as? String && $0.ticket == request["ticket"] as? String }
+    }
+
+    func start(_ request: [String: Any], token: UInt64) throws {
+        guard !store.isEmpty, let room = request["roomId"] as? String, !room.isEmpty,
+              let id = request["presentationId"] as? String, !id.isEmpty,
+              let echo = request["echo"] as? [String: Any], let args = echo["args"] as? [Any], args.count == 6,
+              args[0] as? String == room, args[3] as? String == id, args[4] as? String == user,
+              !pending.contains(where: { $0.room == room && $0.id == id })
+        else { throw ExactNativeRefusal("invalid or duplicate send for this session") }
+        pending.append(Send(token: token, room: room, id: id, echo: echo))
+    }
+
+    func failed(_ token: UInt64) {
+        pending.removeAll { $0.token == token }
+    }
+
+    func merge(_ answer: [String: Any], room: String) -> [String: Any] {
+        let messages = answer["messages"] as? [[String: Any]] ?? []
+        let visible = Set(messages.compactMap { $0["presentationId"] as? String })
+        pending.removeAll { $0.room == room && visible.contains($0.id) }
+        var result = answer
+        result["pending"] = echoes(in: room)
+        return result
     }
 }
 
@@ -44,19 +100,45 @@ extension Matrix {
         case "yield":
             await Task.yield()
             return "null"
-        case "sendOrigin", "composerSurface", "dropBatch", "session", "keptLinkPreviews":
+        case "session":
+            let value = try call(request)
+            delivery.session(value)
+            return try encode(value)
+        case "readContext":
+            return try encode(delivery.read(request, token: context.requestId))
+        case "sendOrigin", "composerSurface", "dropBatch", "keptLinkPreviews":
             return try encode(call(request))
         case "readFile", "writeFile", "atomicWriteFile", "mkdir", "rm", "stat", "copyFile", "compressImage":
             let json = args.request
             return try await Task.detached(priority: .userInitiated) { try AttachmentFiles.perform(json) }.value
         default:
+            if op == "saveSnapshot" && !delivery.current(request) { return "{}" }
+            let reading = op == "messages" || op == "rooms"
+            if reading && request["store"] as? String != delivery.store { throw ExactNativeRefusal("session changed") }
+            let generation = delivery.generation
             let sending = op == "send" || op == "sendVoice"
-            if sending { notify("thread") }
+            if sending {
+                try delivery.start(request, token: context.requestId)
+                notify("thread")
+            }
             defer { if sending { notify("thread") } }
             return try await withCheckedThrowingContinuation { done in
-                later(request, reply: ExactReply { result in
-                    do { done.resume(returning: try encode(result.get())) }
-                    catch { done.resume(throwing: error) }
+                later(request, reply: ExactReply { [delivery] result in
+                    do {
+                        var answer = try result.get()
+                        if (reading || sending) && generation != delivery.generation { throw ExactNativeRefusal("session changed") }
+                        if op == "signOut" || (op == "signIn" && answer["ok"] as? Bool == true) {
+                            delivery.session([:])
+                        } else if op == "messages" {
+                            answer = delivery.merge(answer, room: request["roomId"] as? String ?? "")
+                        } else if sending && answer["ok"] as? Bool == false {
+                            delivery.failed(context.requestId)
+                        }
+                        done.resume(returning: try encode(answer))
+                    } catch {
+                        if sending { delivery.failed(context.requestId) }
+                        done.resume(throwing: error)
+                    }
                 })
             }
         }

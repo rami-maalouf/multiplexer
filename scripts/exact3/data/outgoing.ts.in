@@ -1,47 +1,42 @@
-// the new worker calls named exports directly. retain the original overlay while
-// waiting for the corresponding matrix presentation id, including after an ack.
-import type { Args, Result, TypeScriptSources } from './app.contract.d.ts';
-import { native, storage, pending, type Outgoing } from './runtime';
+// each ibex invocation has a new realm. let the matrix session keep the original
+// send arguments until its timeline contains the matching presentation id.
+import type { Args, TypeScriptSources } from './app.contract.d.ts';
+import { native, storage, type Outgoing } from './runtime';
 import { overlay, sources } from './legacy';
 
 type Send = 'sendMessage' | 'sendVoice';
-let serial = 0;
+type Request = Parameters<typeof native.later>[0];
 
-async function enqueue<S extends Send>(source: S, args: Args<S>, send: () => Promise<Result<S>> | Result<S>) {
-  const key = args[3];
-  const id = ++serial;
-  const item = {
-    id, source, args, mutation: source === 'sendVoice' ? 'sentVoice' : 'sent',
-    answered: false, reply: undefined as Result<S> | undefined,
-    keep() { pending.set(key, item as Outgoing); },
+function sending<S extends Send>(source: S, args: Args<S>) {
+  return {
+    ...native,
+    later: <T>(request: Request) => native.later<T>({ ...request, echo: { source, args } }),
   };
-  item.keep();
-  try {
-    const reply = await send();
-    item.answered = true;
-    item.reply = reply;
-    if (!reply.ok && pending.get(key)?.id === id) pending.delete(key);
-    return reply;
-  } catch (error) {
-    if (pending.get(key)?.id === id) pending.delete(key);
-    throw error;
-  }
 }
 
 export const sendMessage: TypeScriptSources['sendMessage'] = (...args) =>
-  enqueue('sendMessage', args, () => sources.sendMessage(args, undefined, storage, native));
+  sources.sendMessage(args, undefined, storage, sending('sendMessage', args));
 
 export const sendVoice: TypeScriptSources['sendVoice'] = (...args) =>
-  enqueue('sendVoice', args, () => sources.sendVoice(args, undefined, storage, native));
+  sources.sendVoice(args, undefined, storage, sending('sendVoice', args));
 
 export const loadMessages: TypeScriptSources['loadMessages'] = async (...args) => {
-  const thread = await sources.loadMessages(args, undefined, storage, native);
-  // keep() can reinsert an acknowledged send while a later one is still in flight.
-  const writes = [...pending.values()].filter(w => w.args[0] === thread.room).sort((a, b) => a.id - b.id);
-  if (!writes.length) return thread;
-  for (const write of writes) {
-    const key = write.args[3];
-    if (write.answered || thread.messages.some(row => row.presentationId === key)) pending.delete(key);
-  }
+  let writes: Outgoing[] = [];
+  const bridge = {
+    ...native,
+    async later<T>(request: Request): Promise<T> {
+      const result = await native.later<T>(request);
+      if (request.op === 'readContext' || request.op === 'messages') {
+        const { pending, ...answer } = result as T & { pending: Pick<Outgoing, 'source' | 'args'>[] };
+        writes = pending.map(({ source, args }, id) => ({
+          id, source, args, mutation: source === 'sendVoice' ? 'sentVoice' : 'sent',
+          answered: false, keep() {},
+        } as Outgoing));
+        return answer as T;
+      }
+      return result;
+    },
+  };
+  const thread = await sources.loadMessages(args, undefined, storage, bridge);
   return overlay('loadMessages', args, thread, writes) ?? thread;
 };

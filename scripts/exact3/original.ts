@@ -7,6 +7,9 @@ import { adaptMedia } from './media';
 import { adaptSystem } from './system';
 import { adaptApple } from './apple';
 import { adaptData } from './data';
+import { adaptInteraction } from './interaction';
+import { adaptPresentation } from './presentation';
+import { adaptLayout } from './layout';
 import { adaptActions, adaptContracts } from './contracts';
 
 export function stageOriginal(bin: string, dir: string) {
@@ -16,6 +19,9 @@ export function stageOriginal(bin: string, dir: string) {
   adaptContracts(dir);
   adaptActions(dir);
   adaptApple(dir);
+  adaptInteraction(dir);
+  adaptPresentation(dir);
+  adaptLayout(dir);
   adaptData(dir, bin);
 }
 

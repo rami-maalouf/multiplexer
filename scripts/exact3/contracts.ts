@@ -88,7 +88,6 @@ export function adaptActions(dir: string) {
     ['id="pick-files"', 'id="pick-files" aria-label="Choose files"'],
   ]);
   patch('chat', [['press=info\n                  -exact-press-opacity', 'role="button" press=info\n                  -exact-press-opacity']]);
-  patch('voice', [['box id=identifier\n        testId=identifier', 'box role="button" id=identifier\n        testId=identifier']]);
   patch('info', [['id="info-pick-picture"', 'id="info-pick-picture" aria-label="Choose chat picture"']]);
   patch('spaces', [['id="space-pick-picture"', 'id="space-pick-picture" aria-label="Choose space picture"']]);
   patch('search', [

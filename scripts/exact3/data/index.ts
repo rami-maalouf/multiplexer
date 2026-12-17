@@ -1,5 +1,7 @@
 import { copyFileSync, existsSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { expandEmojiProperties } from './unicode';
+import { adaptState } from './state';
 
 export function adaptData(dir: string, bin: string) {
   const entry = join(dir, 'app.ts');
@@ -35,14 +37,16 @@ export function adaptData(dir: string, bin: string) {
   // ibex needs a provably numeric array index even in a map callback. preserve negative
   // predecessor lookups: .at(-1) there would join the first and last messages in a thread.
   const indices: Edit = [/\b(rows|order|answer\.messages|answer\.rooms|hit|chars|escaped)\[([ijk])( [+-] 1)?\]/g, '$1[+$2$3]'];
+  const pattern = readFileSync(legacy, 'utf8').match(/^const EMOJI = .*;$/m)?.[0];
+  if (!pattern) throw Error('missing emoji detection pattern');
   patch('legacy.ts', [
+    [pattern, expandEmojiProperties(pattern)],
     // browser routing now lives in the foreground provider. this probe never embeds keys.
     ["import { appLinkSources } from './app-links.ts';\n", ''],
     ['  ...appLinkSources,\n', ''],
     ["import.meta.env.KLIPY_KEY ?? ''", "''"],
     [/\(globalThis as \{ scheduler.*;/, "native.later<void>({ op: 'yield' });"],
-    ["import type { Answer, Overlay, Result, Sources, Storage } from './app.contract.d.ts';", "import type { Overlay, Result } from './app.contract.d.ts';\nimport { type Sources, type Storage, native, pending } from './runtime';"],
-    ['  threadCopies.clear();', '  threadCopies.clear();\n  pending.clear();'],
+    ["import type { Answer, Overlay, Result, Sources, Storage } from './app.contract.d.ts';", "import type { Overlay, Result } from './app.contract.d.ts';\nimport { type Sources, type Storage, native } from './runtime';"],
     ['type Native = NonNullable<Parameters<Answer>[4]>;', 'type Native = typeof native;'],
     ['const sources: Sources = {', 'export const sources: Sources = {'],
     [/export const answer: Answer[^]*?sources\[source\]\(args, store, storage, native\);/, ''],
@@ -93,4 +97,5 @@ import type { TypeScriptSources } from './app.contract.d.ts';
 import { sources } from './legacy';
 ${source.join('\n')}
 `);
+  adaptState(dir);
 }

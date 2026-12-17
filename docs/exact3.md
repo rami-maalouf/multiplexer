@@ -1,14 +1,15 @@
 # Running Mux on current Exact
 
 Expo moved Exact 3 to [expo/exact](https://github.com/expo/exact). On 2026-12-17
-we built upstream [904e0aa8a](https://github.com/expo/exact/tree/904e0aa8a629f69436b97e29dfacd24c43322aaf).
+we built upstream [6c7e54973](https://github.com/expo/exact/tree/6c7e54973a4256d6b2686857aea2c661113bb969).
 It contains the former Exact 3 tip `91afbe0b4`. Exact 2 has a separate history.
 Keep its [pinned host](../patches/exact/README.md) for the shipping iPhone and Mac
-apps, including build 18. See [Expo's migration guide](https://github.com/expo/exact/blob/904e0aa8a629f69436b97e29dfacd24c43322aaf/docs/site/pages/migrate.md).
+apps, including build 18. See [Expo's migration guide](https://github.com/expo/exact/blob/6c7e54973a4256d6b2686857aea2c661113bb969/docs/site/pages/migrate.md).
 
 The [original screens](../scripts/exact3/original.ts) compile after compatibility
-changes in a staging directory. The iOS host rejects the result before launch.
-This is the path to test for a framework-only upgrade.
+changes in a staging directory. The iOS host accepts the complete app, including its
+original multiline composer, bubble layout and reply logic. Use the
+[original build](#check-the-original-screens) to evaluate the upgrade.
 
 The [iPhone preview](../apps/mux3/app.contract) builds
 against an unmodified checkout and opens a working sample inbox. It continues
@@ -30,7 +31,7 @@ export EXACT_ROOT="$PWD/../exact/current"
 git clone https://github.com/expo/exact.git "$EXACT_ROOT"
 (
   cd "$EXACT_ROOT" &&
-  git checkout --detach 904e0aa8a629f69436b97e29dfacd24c43322aaf &&
+  git checkout --detach 6c7e54973a4256d6b2686857aea2c661113bb969 &&
   bun install --frozen-lockfile &&
   CARGO_PROFILE_DEV_DEBUG=0 CARGO_INCREMENTAL=0 cargo build --locked --bin contract --bin exact --bin exact-apple-tool --bin exact-ts-build
 )
@@ -94,22 +95,56 @@ and composer use the existing data logic through 91 typed exports. Tests
 replace the native boundary and exercise the inbox, composer, pending sends,
 voice replies and transcript storage. They require both environment variables.
 
-The diagnostic copy has its own app ID and Keychain service. It omits the
-shipping extension, App Group, Observe setup, feedback form and GIF key. Do
-not distribute it. On `904e0aa8a` the source report `contract-ios.json` is
-empty and `host-ios.json` has 73 errors, including repeated findings for
-SVG properties. The command deliberately exits nonzero. Examples include
-the keyboard toolbar, paste events, menu roles, layout transitions and audio.
-The following independent native build also stops on the date-time picker
-and unsupported styles.
+To build the original screens with the Apple host and MatrixCore, keep the
+environment variables above and run the following from the repository root.
 
 ```sh
-"$EXACT_ROOT/target/debug/exact-apple-tool" build simulator --app "$stage/app.contract" development core
+./scripts/build-mux3.sh simulator original
+xcrun simctl install "$SIMULATOR" research/mux3/original/Mux.app
+xcrun simctl launch --terminate-running-process "$SIMULATOR" org.exact.skeleton.mux-original-core.development
+bun scripts/exact3/smoke.ts "$SIMULATOR" original
+./scripts/build-mux3.sh device original
 ```
 
-After host support lands, the next step is to supply MatrixCore, MatrixRustSDK
-and MatrixSDKFFI under `modules/matrix/ios/Frameworks/<sdk>` and verify native
-linking, module behavior and the original UI on the simulator.
+The original build has its own app ID, URL scheme, Keychain service and
+container. It omits the shipping extension, App Group, Observe setup,
+feedback form and GIF key. Keep it local. Only use the sample or the approved
+test accounts. The device output in `research/mux3/original/device/Mux.app`
+is unsigned. Compiler, host, plan and build reports are under
+`research/mux3/original/{simulator,device}`.
+
+The 73 iOS errors reproduced on `6c7e54973` before the compatibility changes.
+The [adapters](../scripts/exact3/) run on a fresh copy. They keep the original
+screens and replace unavailable behavior in a few places.
+
+- The keyboard resizes the page. The original text area grows with its input.
+  Native views report dimensions and unread-row visibility. A paste delegate
+  handles attachments while leaving ordinary text to the editor.
+- Local providers use AVPlayer for voice notes, UIKit for photo and document
+  selection and native material for fades. The upload indicator uses a native
+  progress ring. Grouped buttons declare their disabled colors explicitly.
+- The scheduler edits one local timestamp with two controls. Menus use sheets,
+  and picture editors push onto the navigation stack so the system picker
+  can present. Some zoom transitions, wrapping around links, animation pivots
+  and the reply fade differ from the previous host.
+
+The smoke test uses AXe on a dedicated signed-out simulator. It opens the
+sample inbox, types a multiline draft in six-character groups and verifies
+the entire sent text above the cleared field. The sample contains no live
+delivery states. Full chat and focused reply checks use separate synthetic data.
+
+To reproduce [lost input during very fast typing](exact-feedback/issues/20261217-report-refused-text-input-during-rapid.md),
+relaunch at the signed-out welcome screen and run
+`bun scripts/exact3/smoke.ts "$SIMULATOR" original --burst`. This sends
+the same keys without pauses. The test stops before sending if the draft is
+incomplete. Keep this a release blocker until the host preserves the text.
+
+The native JavaScript runtime starts a fresh realm for every data call.
+The Matrix session owns pending text and voice writes until it sees their
+presentation IDs. It also supplies unique media paths and tracks snapshot
+reads. The build expands the emoji properties that the runtime cannot parse
+and packages PNG copies of the network logos. A simulator run is important
+because the source and host checks alone missed both runtime failures.
 
 ## Reproduce the baseline without the adapters
 

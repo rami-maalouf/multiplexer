@@ -234,6 +234,16 @@ Later-lane evidence (2026-11-04): communities and Requests, finding 122; New Spa
 | 201 | Document static framework discovery for Apple native views. | About three minutes | P3 | [details](issues/20261217-apple-static-frameworks.md) |
 | 202 | Identify source checks omitted from a successful macOS plan. | About one minute | P3 | [details](issues/20261217-macos-plan.md) |
 | 203 | Document the native TypeScript tool layout for Apple builds. | About one minute | P3 | [details](issues/20261217-native-typescript-tools.md) |
+| 204 | Preserve source locations through the iOS literal color check. | About nine minutes | P3 | [details](issues/20261217-show-binding-locations-in-literal-color.md) |
+| 205 | Explain the single payload limit on native view events. | About two minutes | P3 | [details](issues/20261217-describe-the-payload-limit-on-native.md) |
+| 206 | Document which dialog dismissal checks require a native host. | About two minutes | P3 | [details](issues/20261217-document-dialog-dismissal-in-headless-tests.md) |
+| 207 | Surface bytecode initialization errors before launch. | About 3 minutes | P3 | [details](issues/20261217-surface-bytecode-initialization-errors-before-launch.md) |
+| 208 | Report unsupported image formats during Apple packaging. | About 1 minute | P3 | [details](issues/20261217-warn-when-bundled-svg-files-cannot.md) |
+| 209 | Migrate the tint of custom glass buttons. | About 1 minute | P3 | [details](issues/20261217-migrate-glass-tint-on-custom-buttons.md) |
+| 210 | Explain route presentation and keyboard sizing for a nested screen. | About 2 minutes | P3 | [details](issues/20261217-explain-conflicts-between-route-and-column.md) |
+| 211 | Document which state survives between data calls. | About 3 minutes | P3 | [details](issues/20261217-document-javascript-state-isolation-between-app.md) |
+| 212 | A burst of edits can lose characters when the input queue fills. | About 6 minutes | P1 | [details](issues/20261217-report-refused-text-input-during-rapid.md) |
+| 213 | Keep the third line of a growing text area visible. | About 2 minutes | P2 | [details](issues/20261217-keep-the-final-line-visible-in.md) |
 
 2026-12-12 added interrupted-drag evidence to 151 and a copied build directory reproduction to 30.
 

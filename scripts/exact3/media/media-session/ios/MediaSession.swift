@@ -37,6 +37,8 @@ final class MediaSessionModule: ExactModule {
         [
             Viewfinder.tag: Viewfinder.factory { Viewfinder($0, $1) },
             Waveform.tag: Waveform.factory { Waveform($0, $1) },
+            VoicePlayback.tag: VoicePlayback.factory { _, events in VoicePlayback(events: events) },
+            VoiceSeeker.tag: VoiceSeeker.factory { _, events in VoiceSeeker(events: events) },
         ]
     }
 

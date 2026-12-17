@@ -1,0 +1,7 @@
+  action pickLaterDay(day: string):
+    let minutes = (floor(shown / 60000) + time.utcOffset) % 1440
+    let clock = laterWhen == "" ? `${(100 + floor(minutes / 60)).toString().slice(1)}:${(100 + minutes % 60).toString().slice(1)}` : laterWhen.slice(11)
+    laterWhen = `${day}T${clock}`
+  action pickLater(clock: string):
+    let day = laterWhen == "" ? formatDate(shown, time.utcOffset, "iso") : laterWhen.slice(0, 10)
+    laterWhen = `${day}T${clock}`

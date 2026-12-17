@@ -1,6 +1,10 @@
 // run against a dedicated, signed-out iphone simulator with the preview already open.
 const udid = Bun.argv[2];
-if (!udid) throw Error('usage: bun scripts/exact3/smoke.ts <simulator-udid>');
+const variant = Bun.argv[3] ?? 'preview';
+const burst = Bun.argv[4] === '--burst';
+if (!udid || !['preview', 'original'].includes(variant) || (burst && variant !== 'original')) {
+  throw Error('usage: bun scripts/exact3/smoke.ts <simulator-udid> [preview|original [--burst]]');
+}
 const axe = (...args: string[]) => {
   const run = Bun.spawnSync([process.env.AXE ?? 'axe', ...args, '--udid', udid]);
   if (run.exitCode !== 0) throw Error(run.stderr.toString() || 'simulator interaction failed');
@@ -35,12 +39,41 @@ function receiptVisible(items: Element[]) {
 }
 
 // refuse to enter a transcript unless this run entered the built-in fixture from the welcome screen.
+const body = 'I can bring the little camera and we can take the long way around the island after dinner. Does that work for you?';
+await waitFor('the signed-out welcome screen', has('Explore sample inbox'));
 tap('Explore sample inbox');
+await waitFor('the offline inbox', has('Sample Inbox'));
 tap('Maya Chen, unread');
+if (variant === 'original') {
+  const field = (items: Element[]) => items.find(item => item.AXUniqueId === 'sample-composer');
+  await waitFor('the original sample composer', items => !!field(items));
+  await Bun.sleep(500);
+  axe('tap', '--id', 'sample-composer', '--wait-timeout', '4');
+  // axe sends a key every 6 ms. keep the unpaced case as a separate input stress test.
+  if (burst) {
+    axe('type', body);
+  } else {
+    for (let i = 0; i < body.length; i += 6) {
+      axe('type', body.slice(i, i + 6));
+      await Bun.sleep(150);
+    }
+  }
+  await waitFor('a growing multiline composer', items => {
+    const draft = field(items);
+    return draft?.AXValue === body && draft.frame.height > 56;
+  });
+  axe('tap', '--id', 'sample-send');
+  await waitFor('the sent bubble above the cleared composer', items => {
+    const sent = items.find(item => item.AXLabel === body);
+    const input = field(items);
+    return !!sent && !!input && !input.AXValue && sent.frame.y + sent.frame.height <= input.frame.y;
+  });
+  console.log('passed original launch, sample inbox, multiline input and send');
+  process.exit(0);
+}
 tap('2 Replies');
 await waitFor('focused replies', has('Close replies'));
 axe('tap', '--id', 'mux-composer', '--wait-timeout', '4');
-const body = 'I can bring the little camera and we can take the long way around the island after dinner. Does that work for you?';
 axe('type', body);
 await waitFor('the entire draft', items => editor(items)?.AXValue === body);
 tap('Send');

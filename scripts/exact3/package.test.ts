@@ -39,3 +39,14 @@ test('reject mismatched hosts and unsafe overrides before signing', () => {
   }
   expect(() => metadata(manifest, host, 'macos')).toThrow();
 });
+
+test('the original screens install separately from both the preview and production app', () => {
+  const source = { ...manifest, app: { ...manifest.app, id: 'com.ramimaalouf.multiplexer.exact3.contract' } };
+  const bundle = { ...host, CFBundleIdentifier: 'org.exact.skeleton.mux-original-core.development' };
+  const result = metadata(source, bundle, 'simulator');
+  expect(result.CFBundleIdentifier).toEqual(bundle.CFBundleIdentifier);
+  expect(result.CFBundleURLTypes).toEqual([{ CFBundleURLSchemes: ['mux-original-experiment'] }]);
+  expect(metadata(source, bundle, 'device').CFBundleIdentifier).toEqual(source.app.id);
+  expect(() => metadata(source, host, 'simulator')).toThrow();
+  expect(() => metadata(manifest, bundle, 'device')).toThrow();
+});

@@ -8,6 +8,7 @@ type MediaStream = { id: string, tracks: MediaStreamTrack[], denied: bool }
 type TakenPhoto = { path: string, type: string, size: number, width: number, height: number }
 type MediaRecorderInfo = { id: string, duration: number }
 type RecordedMedia = { path: string, duration: number }
+type VoicePosition = { message: string, seconds: number, fraction: number }
 type SpeechRecognitionInfo = { id: string, error: option<string> }
 type SpeechAlternative = { transcript: string }
 type SpeechResult = { alternatives: SpeechAlternative[] }
@@ -34,3 +35,20 @@ module:
   view audio-waveform:
     prop track: string
     prop tint: string
+  view voice-playback:
+    prop file: string
+    prop voiceID: string
+    prop silenced: bool
+    prop offsetSeconds: number
+    prop seekSerial: number
+    prop speed: number
+    event ticked(value: number)
+    event completed()
+    event interrupted()
+    event resumed()
+  view voice-seeker:
+    prop voiceID: string
+    prop seconds: number
+    prop fraction: number
+    event scrubbed(value: VoicePosition)
+    event landed(value: VoicePosition)

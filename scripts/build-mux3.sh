@@ -2,7 +2,16 @@
 # build the isolated iphone port with stock exact and the same matrix libraries as mux.
 set -euo pipefail
 root="$(cd "$(dirname "$0")/.." && pwd -P)"
-app="$root/apps/mux3"
+output="$root/research/mux3"
+variant="${2:-preview}"
+case "$variant" in
+  original)
+    app="$root/apps/multiplexer"
+    output="$output/original"
+    ;;
+  preview) app="$root/apps/mux3" ;;
+  *) echo "usage: scripts/build-mux3.sh [simulator|device] [preview|original]" >&2; exit 2 ;;
+esac
 export EXACT_ROOT="${EXACT_ROOT:-${EXACT3:-$root/../exact/current}}"
 if [[ ! -d "$EXACT_ROOT" ]]; then echo "set EXACT_ROOT to the current Exact checkout. see docs/exact3.md." >&2; exit 2; fi
 EXACT_ROOT="$(cd "$EXACT_ROOT" && pwd -P)"
@@ -17,18 +26,18 @@ case "$platform" in
   simulator)
     family=iphonesimulator
     suffix=-simulator
-    bundle="$root/research/mux3/Mux.app"
+    bundle="$output/Mux.app"
     ;;
   device)
     family=iphoneos
     suffix=""
-    bundle="$root/research/mux3/device/Mux.app"
+    bundle="$output/device/Mux.app"
     ;;
-  *) echo "usage: scripts/build-mux3.sh [simulator|device]" >&2; exit 2 ;;
+  *) echo "usage: scripts/build-mux3.sh [simulator|device] [preview|original]" >&2; exit 2 ;;
 esac
 target="arm64-apple-ios$minimum$suffix"
 ffi="$sdk/MatrixSDKFFI.xcframework/ios-arm64$suffix"
-work="$root/research/mux3/$platform"
+work="$output/$platform"
 export CARGO_PROFILE_DEV_DEBUG="${CARGO_PROFILE_DEV_DEBUG:-0}" CARGO_INCREMENTAL="${CARGO_INCREMENTAL:-0}"
 if [[ ! -f "$ffi/libmatrix_sdk_ffi.a" ]] || ! compgen -G "$sdk/sdk-*.swift" >/dev/null; then
   "$root/scripts/setup-matrix-sdk.sh"
@@ -37,15 +46,27 @@ mkdir -p "$work"
 stage="$(mktemp -d "$work/staging.XXXXXX")"
 trap 'rm -rf "$stage"' EXIT
 # only app sources and this target's frameworks belong in the host input.
-src="$stage/mux3"
-apple="$src/modules/apple"
+if [[ "$variant" == original ]]; then
+  src="$stage/mux-original"
+  result=0
+  bun "$root/scripts/exact3/original.ts" "$EXACT_ROOT" "$src" || result=$?
+  for report in contract-ios.json host-ios.json; do
+    if [[ -f "$src/$report" ]]; then mv "$src/$report" "$work/$report"; fi
+  done
+  if [[ "$result" != 0 ]]; then echo "see reports in $work" >&2; exit "$result"; fi
+  apple="$src/modules/matrix/ios"
+else
+  src="$stage/mux3"
+  apple="$src/modules/apple"
+  mkdir -p "$apple"
+  cp "$app"/{app.json,app.contract} "$src/"
+  cp "$app"/modules/apple/*.swift "$sdk/PhotoScrollView.swift" "$apple/"
+  { printf 'import MatrixCore\n'; cat "$sdk/PhoneContacts.swift"; } > "$apple/PhoneContacts.swift"
+  (cd "$src"; "$bin/contract" build app.contract --target ios --json --errors-only)
+fi
 frameworks="$apple/Frameworks/$family"
 mkdir -p "$frameworks"
-cp "$app"/{app.json,app.contract} "$src/"
-cp "$app"/modules/apple/*.swift "$sdk/PhotoScrollView.swift" "$apple/"
-{ printf 'import MatrixCore\n'; cat "$sdk/PhoneContacts.swift"; } > "$apple/PhoneContacts.swift"
 cd "$src"
-"$bin/contract" build app.contract --target ios --json --errors-only
 "$bin/exact" build ios --plan --sdk "$platform" --json > "$work/plan.json" || { cat "$work/plan.json" >&2; exit 1; }
 sdkpath="$(xcrun --sdk "$family" --show-sdk-path)"
 inputs="$( { xcrun swiftc --version 2>&1; echo "$sdkpath $target"; shasum -a 256 "$root/scripts/build-mux3.sh" "$ffi"/Headers/MatrixSDKFFI/*; } | shasum -a 256 )"
@@ -87,19 +108,27 @@ source_app="$(plutil -extract result.bundle raw "$work/build.json")"
 cp -R "$source_app" "$stage/Mux.app"
 cd "$stage/Mux.app"
 assets="$root/apps/multiplexer/assets"
-bun "$root/scripts/exact3/sample.ts" SampleInbox.json
-bun -e '
-  const { emojiGroups } = await import(process.argv[1])
-  const groups = emojiGroups.map(([id, name, list]) => ({
-    id, name,
-    entries: list.trim().split("\n").map(row => {
-      const [id, name, words = ""] = row.split("\t")
-      if (!id || !name) throw Error("invalid reaction data")
-      return { id, name, keywords: (name + " " + words).toLowerCase() }
-    })
-  }))
-  await Bun.write("Reactions.json", JSON.stringify(groups))
-' "$root/apps/multiplexer/emoji.ts"
+if [[ "$variant" == original ]]; then
+  cp "$src/PrivacyInfo.xcprivacy" .
+  networks="assets/networks"
+else
+  networks="."
+  bun "$root/scripts/exact3/sample.ts" SampleInbox.json
+  bun -e '
+    const { emojiGroups } = await import(process.argv[1])
+    const groups = emojiGroups.map(([id, name, list]) => ({
+      id, name,
+      entries: list.trim().split("\n").map(row => {
+        const [id, name, words = ""] = row.split("\t")
+        if (!id || !name) throw Error("invalid reaction data")
+        return { id, name, keywords: (name + " " + words).toLowerCase() }
+      })
+    }))
+    await Bun.write("Reactions.json", JSON.stringify(groups))
+  ' "$root/apps/multiplexer/emoji.ts"
+  sips -z 320 320 "$assets/mux-icon.png" --out MuxMark.png >/dev/null
+fi
+mkdir -p "$networks"
 for file in "$assets"/networks/*.svg; do
   name="$(basename "$file" .svg)"
   if [[ "$name" == discord ]]; then
@@ -107,13 +136,12 @@ for file in "$assets"/networks/*.svg; do
     sed -E 's/ 0 0([01])([.-])/ 0 0 \1 \2/g' "$file" > "$stage/discord.svg"
     file="$stage/discord.svg"
   fi
-  sips -s format png -z 72 72 "$file" --out "$name.png" >/dev/null
+  sips -s format png -z 90 90 "$file" --out "$networks/$name.png" >/dev/null
 done
 for size in 120 180; do
   sips -z "$size" "$size" "$assets/mux-icon.png" --out "Mux$size.png" >/dev/null
 done
-sips -z 320 320 "$assets/mux-icon.png" --out MuxMark.png >/dev/null
-bun "$root/scripts/exact3/package.ts" "$app/app.json" "$platform"
+bun "$root/scripts/exact3/package.ts" "$src/app.json" "$platform"
 if [[ "$platform" == simulator ]]; then
   codesign --force --sign - --preserve-metadata=entitlements . >&2
   codesign --verify --strict .

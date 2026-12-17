@@ -12,6 +12,10 @@ const { EXACT_ROOT, EXACT_TS_TOOLS_DIR } = process.env;
 describe.skipIf(!EXACT_ROOT || !EXACT_TS_TOOLS_DIR)('original sources on current exact', () => {
   const files = new Map<string, string>();
   const requests: string[] = [];
+  const pending = new Map<string, { source: string; args: unknown[] }>();
+  const prepared: string[] = [];
+  let activeStore = '';
+  let batch = 0;
   let root: string;
   let dir: string;
   let store = '';
@@ -33,16 +37,32 @@ describe.skipIf(!EXACT_ROOT || !EXACT_TS_TOOLS_DIR)('original sources on current
       async ask({ request }: { request: string }) {
         const req = JSON.parse(request);
         requests.push(req.op);
+        const echoes = () => [...pending.values()].filter(row => row.args[0] === req.roomId);
         switch (req.op) {
-          case 'session': return JSON.stringify({ userId: '', store });
+          case 'session':
+            if (activeStore !== store) pending.clear();
+            activeStore = store;
+            return JSON.stringify({ userId: store ? 'sender' : '', store });
+          case 'readContext':
+            return JSON.stringify({ store, opening: false, ticket: String(requests.length), pending: echoes() });
+          case 'saveSnapshot':
+            expect(JSON.parse(req.text)).not.toHaveProperty('pending');
+            return '{}';
+          case 'dropBatch': return JSON.stringify({ id: String(++batch) });
+          case 'mkdir': return '{}';
+          case 'compressImage':
+            prepared.push(req.destination);
+            return JSON.stringify({ path: req.destination, type: 'image/jpeg', size: 50, width: 10, height: 10 });
           case 'composerSurface': return JSON.stringify({ desktop: false, groupedGlass: true });
           case 'sendOrigin': return JSON.stringify({ available: true, x: 11, width: 121, height: 60, bottom: 475 });
           case 'readFile': return JSON.stringify(files.has(req.path) ? { text: files.get(req.path) } : { code: 'ENOENT' });
           case 'writeFile': files.set(req.path, req.text); return JSON.stringify({ ok: true });
           case 'typing': return JSON.stringify({ room: req.roomId, active: true });
-          case 'messages': return JSON.stringify({ atStart: true, firstUnread: '', settling: false, messages: [] });
+          case 'messages': return JSON.stringify({ atStart: true, firstUnread: '', settling: false, messages: [], pending: echoes() });
           case 'sendVoice':
-          case 'send': return JSON.stringify({ ok: true, id: req.presentationId });
+          case 'send':
+            pending.set(req.presentationId, req.echo);
+            return JSON.stringify({ ok: true, id: req.presentationId });
           default: throw Error('unexpected request ' + req.op);
         }
       },
@@ -52,6 +72,65 @@ describe.skipIf(!EXACT_ROOT || !EXACT_TS_TOOLS_DIR)('original sources on current
   afterAll(() => {
     mock.restore();
     if (root) rmSync(root, { recursive: true, force: true });
+  });
+
+  test('the ios host admits the original screens and their native controls', () => {
+    const check = Bun.spawnSync([resolve(EXACT_ROOT!, 'target/debug/exact'), 'check', 'ios', '--json'], { cwd: dir });
+    const report = JSON.parse(check.stdout.toString());
+    const errors = report.findings.filter((item: { severity: string }) => item.severity === 'error');
+    expect(errors).toEqual([]);
+    expect(report.verdict, check.stderr.toString()).toBe('pass');
+    expect(check.exitCode).toBe(0);
+  }, 90_000);
+
+  test('dynamic bubble colors, typing pulses and reply motion survive migration', () => {
+    const read = (name: string) => readFileSync(join(dir, name + '.contract'), 'utf8');
+
+    // admission alone would also pass with a hardcoded tint or no animation.
+    expect(read('bubble')).toContain('svg color=fill');
+    expect(read('bubble')).toContain('fill="currentColor"');
+    for (const delay of [0, 160, 320]) {
+      expect(read('typing')).toContain(`pulseDot 1050ms ${delay}ms ease-in-out infinite both`);
+    }
+    expect(read('typing')).toContain('animation=(still ? "none"');
+    expect(read('reply-focus')).toContain('screen-fade kind="reply"');
+    expect(read('details')).not.toContain('kind="reply"');
+    expect(read('attach')).toContain('transfer-ring width=size height=size fraction=fraction');
+    expect(read('info')).toContain('grid-template-columns="repeat(3, 1fr)"');
+    expect(read('info')).toContain('grid-template-columns="repeat(4, 1fr)"');
+    expect(read('settings').match(/input type="checkbox" switch/g)).toHaveLength(2);
+    expect(read('app')).toContain('transition=flightMotion');
+    // the screen property alone leaves a pushed route with an extra back button.
+    const routes = read('app');
+    expect(routes).toContain('sample "/sample":');
+    expect(routes).toContain('navigationBar="none" navigationScroll="sample-rooms"');
+    expect(routes).toContain('testId="leave-sample" buttonStyle="glass"');
+    expect(routes).toContain('derive replyHeight = max(84, viewport.height - replyBarHeight');
+    expect(routes).toContain('camera "/room/:id/camera" fullscreen');
+    expect(routes).toContain('portrait "/room/:id/portrait" fullscreen');
+    expect(routes).toContain('photo "/room/:id/photo/:message" fullscreen');
+    expect(routes).toContain('video "/room/:id/video/:message" fullscreen');
+  });
+
+  test('the existing composer and unread tracking keep their ios callbacks', () => {
+    const source = readFileSync(join(dir, 'app.contract'), 'utf8');
+    expect(source).toContain('interactive-widget="resizes-content"');
+    expect(source).toContain('textarea id="composer"');
+    expect(source).toContain('textarea id="sample-composer"');
+    expect(source).not.toMatch(/textarea id="(?:sample-)?composer"[^]*?padding="13px 0"\s+border="none"\s+background-color="transparent"\s+line-height=1\.25/);
+    expect(source).toContain('background-color=appearance.tint');
+    const welcome = readFileSync(join(dir, 'welcome.contract'), 'utf8');
+    expect(welcome).toContain('-exact-glass-tint=appearance.bubble');
+    expect(welcome).toContain('assets/networks/${network}.png');
+    expect(source).toContain('pasted=composerPaste');
+    expect(source).toContain('bounds-reader measured=replyBarResized');
+    expect(source).toContain('bounds-reader item=m.id exposed=sawMessage');
+    expect(source).toContain('!m.isOwn && !seenUnread.includes(m.id)');
+    const permissions = JSON.parse(readFileSync(join(dir, 'app.json'), 'utf8')).apple.permissions;
+    expect(permissions.NSMicrophoneUsageDescription).toBeTruthy();
+    expect(permissions.NSCameraUsageDescription).toBeTruthy();
+    expect(permissions.NSContactsUsageDescription).toBeTruthy();
+    expect(permissions.NSSpeechRecognitionUsageDescription).toBeTruthy();
   });
 
   test('the staged app is separate from shipping sessions, feedback and distribution', () => {
@@ -85,22 +164,80 @@ describe.skipIf(!EXACT_ROOT || !EXACT_TS_TOOLS_DIR)('original sources on current
 
   test('identical texts and a voice reply survive acknowledgement until the session changes', async () => {
     const api = await app();
+    store = 'first-store';
+    await api.currentSession();
     const messages = async (room: string) => (await api.loadMessages(room, true, 'Sample', 0, 'signal', 'thread')).messages;
     expect(await messages('room')).toEqual([]);
     for (const key of ['send-1', 'send-2']) {
       await api.sendMessage('room', 'hi', '', key, 'sender', 45);
     }
-    await api.sendVoice('room', { path: 'app:/tmp/voice/test.ogg', duration: 7400, size: 400, waveform: [0.1, 1] },
+    await api.sendVoice('room', { recording: 'note', path: 'app:/tmp/voice/test.ogg', duration: 7400, size: 400,
+      waveform: [0.1, 1], seconds: 7, bars: [] },
       'send-1', 'send-3', 'sender', 46);
     const rows = await messages('room');
     expect(rows.map((row: { presentationId: string }) => row.presentationId)).toEqual(['send-1', 'send-2', 'send-3']);
     expect(rows[2]).toMatchObject({ isAudio: true, hasReply: true, replyBody: 'hi' });
+    expect((await messages('room')).map((row: { presentationId: string }) => row.presentationId))
+      .toEqual(['send-1', 'send-2', 'send-3']);
     expect(await messages('other')).toEqual([]);
     store = 'another-store';
     await api.currentSession();
     store = '';
     await api.currentSession();
     expect(await messages('room')).toEqual([]);
+  });
+
+  test.skipIf(process.platform !== 'darwin')('native sends retire only on matching timeline ids, failure or session change', () => {
+    // exercise the actual session owner without launching the ios app or contacting an account.
+    const bridge = readFileSync(join(dir, 'modules/matrix/ios/MatrixBridge.swift'), 'utf8');
+    const refusal = bridge.match(/^struct ExactNativeRefusal:[^]*?^}/m)?.[0];
+    const delivery = bridge.match(/^@MainActor\nfinal class DeliveryState [^]*?^}/m)?.[0];
+    const probe = `import Foundation
+${refusal}
+${delivery}
+let delivery = DeliveryState()
+delivery.session(["store": "first", "userId": "owner"])
+let context = ["screen": "thread", "roomId": "room"]
+let first = try delivery.read(context, token: 1)
+let next = try delivery.read(context, token: 2)
+precondition(first["opening"] as? Bool == true)
+precondition(next["opening"] as? Bool == false)
+precondition(!delivery.current(["ticket": "1", "roomId": "room"]))
+precondition(delivery.current(["ticket": "2", "roomId": "room"]))
+@MainActor func stage(_ id: String, _ token: UInt64) throws {
+    let args: [Any] = ["room", "same message", "", id, "owner", 10]
+    let echo: [String: Any] = ["source": "sendMessage", "args": args]
+    try delivery.start(["roomId": "room", "presentationId": id, "echo": echo], token: token)
+}
+@MainActor func visible(_ room: String, _ ids: [String] = []) -> [String] {
+    let reply = delivery.merge(["messages": ids.map { ["presentationId": $0] }], room: room)
+    let rows = reply["pending"] as! [[String: Any]]
+    return rows.map { ($0["args"] as! [Any])[3] as! String }
+}
+try stage("a", 3)
+try stage("b", 4)
+precondition(visible("other", ["a"]).isEmpty)
+precondition(visible("room") == ["a", "b"])
+precondition(visible("room", ["b"]) == ["a"])
+delivery.failed(3)
+precondition(visible("room").isEmpty)
+try stage("c", 5)
+delivery.session(["store": "second", "userId": "owner"])
+precondition(visible("room").isEmpty)
+`;
+    const run = Bun.spawnSync(['swift', '-swift-version', '6', '-'], { stdin: Buffer.from(probe) });
+    expect(run.exitCode, run.stderr.toString()).toBe(0);
+  }, 30_000);
+
+  test('two independently picked photos with the same name get separate originals and thumbnails', async () => {
+    const api = await app();
+    const stage = (key: string) => api.stageMedia([{ photo: true, file: {
+      path: `app:/tmp/picked/${key}/thumbnail.jpg`, name: 'thumbnail.jpg', type: 'image/jpeg',
+      width: 1200, height: 600, size: 80000,
+    } }]);
+    await Promise.all([stage('first'), stage('second')]);
+    expect(batch).toBe(2);
+    expect(new Set(prepared).size).toBe(4);
   });
 
   test('transcripts round-trip through the file bridge without overwriting another account', async () => {

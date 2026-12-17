@@ -28,3 +28,10 @@ module:
     prop descriptionText: string
   view conversation-anchor:
     prop room: string
+    prop enabled: bool
+    prop editing: string
+    event pasted(paths: string[])
+  view bounds-reader:
+    prop item: string = ""
+    event measured(height: number)
+    event exposed(id: string)

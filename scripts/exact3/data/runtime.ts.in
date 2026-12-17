@@ -8,7 +8,6 @@ async function later<T = Record<string, unknown>>(request: Request): Promise<T> 
 
 export const native = { available: true, later };
 export type Outgoing = Extract<Write, { source: 'sendMessage' | 'sendVoice' }>;
-export const pending = new Map<string, Outgoing>();
 export type Storage = {
   fs: Pick<FileSystem, 'readFile' | 'writeFile' | 'atomicWriteFile' | 'mkdir' | 'rm' | 'stat' | 'copyFile' | 'compressImage'>;
 };

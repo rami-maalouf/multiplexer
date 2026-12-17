@@ -44,11 +44,15 @@ export function adaptApple(dir: string) {
     if (file === 'Matrix.swift') {
       source = source.replace('let exactModule: ExactModule.Type = Matrix.self', '')
         .replace('ExactNativeFactory { _,', 'ExactNativeFactory(for: Matrix.self) { _,')
-        .replace('return views', `views["conversation-anchor"] = ExactNativeFactory(for: Matrix.self, firstFrame: true) { module, _, events in
-            ConversationAnchor(module, events)
+        .replace('return views', `views["conversation-anchor"] = ExactNativeFactory(for: Matrix.self, firstFrame: true) { module, props, events in
+            try ConversationAnchor(module, props, events)
+        }
+        views["bounds-reader"] = ExactNativeFactory(for: Matrix.self, firstFrame: true) { _, props, events in
+            try BoundsReader(props, events)
         }
         return views`)
         .replace('override class var views:', `weak var composerAnchor: UIView?
+    let delivery = DeliveryState()
     var revisions: [String: Double] = [:]
     var subscriptions: [UInt64: AsyncStream<MatrixRevisions>.Continuation] = [:]
 

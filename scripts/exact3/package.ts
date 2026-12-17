@@ -2,10 +2,12 @@ import { strict as assert } from 'node:assert';
 
 export const simulatorID = 'org.exact.skeleton.mux3-core.development';
 const deviceID = 'com.ramimaalouf.multiplexer.exact3';
+const originalID = deviceID + '.contract';
+const originalSimulatorID = 'org.exact.skeleton.mux-original-core.development';
 
 type Manifest = {
   app: { id: string; name: string };
-  host: { ios: { minimumOS: string; deviceFamily: string[]; statusBarHidden: boolean; buildNumber: string } };
+  host: { ios: { minimumOS: string; deviceFamily: string[]; statusBarHidden?: boolean; buildNumber?: string } };
   apple: { permissions: Record<string, string> };
 };
 
@@ -13,10 +15,12 @@ type Manifest = {
 export function metadata(manifest: Manifest, built: Record<string, unknown>, platform: string) {
   const { app, host: { ios }, apple: { permissions } } = manifest;
   assert(platform === 'simulator' || platform === 'device');
-  assert.equal(app.id, deviceID);
+  const original = app.id === originalID;
+  assert(original || app.id === deviceID);
+  const simulator = original ? originalSimulatorID : simulatorID;
   assert.equal(built.MinimumOSVersion, ios.minimumOS);
   assert.deepEqual(built.UIDeviceFamily, ios.deviceFamily.map(name => ({ iphone: 1, ipad: 2 })[name]));
-  assert.equal(built.CFBundleIdentifier, simulatorID);
+  assert.equal(built.CFBundleIdentifier, simulator);
   // expo explore identifies simulator archives from the plist before launching them.
   const sdk = platform === 'simulator' ? 'iPhoneSimulator' : 'iPhoneOS';
   if (built.DTPlatformName !== undefined) assert.equal(built.DTPlatformName, sdk.toLowerCase());
@@ -29,11 +33,11 @@ export function metadata(manifest: Manifest, built: Record<string, unknown>, pla
     ...built, ...permissions,
     DTPlatformName: sdk.toLowerCase(),
     CFBundleSupportedPlatforms: [sdk],
-    UIStatusBarHidden: ios.statusBarHidden,
-    CFBundleIdentifier: platform === 'simulator' ? simulatorID : deviceID,
-    CFBundleName: app.name, CFBundleDisplayName: 'Mux 3',
-    CFBundleVersion: ios.buildNumber, CFBundleIconFiles: ['Mux120.png', 'Mux180.png'],
-    CFBundleURLTypes: [{ CFBundleURLSchemes: ['mux3-experiment'] }],
+    UIStatusBarHidden: ios.statusBarHidden ?? false,
+    CFBundleIdentifier: platform === 'simulator' ? simulator : app.id,
+    CFBundleName: app.name, CFBundleDisplayName: original ? 'Mux Exact' : 'Mux 3',
+    CFBundleVersion: ios.buildNumber ?? '1', CFBundleIconFiles: ['Mux120.png', 'Mux180.png'],
+    CFBundleURLTypes: [{ CFBundleURLSchemes: [original ? 'mux-original-experiment' : 'mux3-experiment'] }],
   };
 }
 
