@@ -1,5 +1,12 @@
 import SwiftUI
 
+extension Color {
+    static let incomingBubble = Color(uiColor: UIColor { traits in
+        if traits.userInterfaceStyle == .dark { return UIColor(red: 38/255, green: 38/255, blue: 41/255, alpha: 1) }
+        return UIColor(red: 233/255, green: 233/255, blue: 235/255, alpha: 1)
+    })
+}
+
 extension ChatLine {
     // a joined emoji, a flag or a keycap is one character. plain digits stay text.
     var largeEmoji: Bool {
@@ -65,12 +72,26 @@ struct ReplyReference: View {
                 if group { Text(quote.author).fontWeight(.semibold) }
                 Text(quote.text.isEmpty ? "Original message" : quote.text).lineLimit(2)
             }
-            .font(.subheadline)
+            .font(.caption2)
             .multilineTextAlignment(.leading)
             .foregroundStyle(.secondary)
-            .padding(.vertical, 6).padding(.horizontal, 12)
-            .overlay { RoundedRectangle(cornerRadius: 17).strokeBorder(.quaternary) }
-            .frame(minHeight: 44).contentShape(Rectangle())
+            .padding(.vertical, 5).padding(.horizontal, 11)
+            .overlay { RoundedRectangle(cornerRadius: 17).strokeBorder(Color(uiColor: .separator)) }
+            .overlay(alignment: quote.own ? .bottomTrailing : .bottomLeading) {
+                let tail = Path { path in
+                    path.move(to: CGPoint(x: 14, y: 3))
+                    path.addCurve(to: CGPoint(x: 3, y: 7), control1: CGPoint(x: 9, y: 3), control2: CGPoint(x: 8, y: 7))
+                    path.addCurve(to: CGPoint(x: 3, y: 1), control1: CGPoint(x: 5, y: 4), control2: CGPoint(x: 5, y: 3))
+                }
+                tail.fill(Color(uiColor: .systemBackground))
+                    .overlay { tail.stroke(Color(uiColor: .separator), lineWidth: 1) }
+                    .frame(width: 16, height: 8)
+                    .scaleEffect(x: quote.own ? -1 : 1, y: 1)
+                    .offset(x: quote.own ? -2 : 2, y: 5)
+            }
+            // expand the hit target without subtracting space from a wrapped reference.
+            .padding(.bottom, 8).frame(minHeight: 32, alignment: .top)
+            .contentShape(Rectangle().inset(by: -6))
         }
         .buttonStyle(.plain)
         .accessibilityHint("Opens the original message and its replies")
@@ -84,16 +105,14 @@ struct ReplyConnector: View {
 
     var body: some View {
         Path { path in
-            path.move(to: CGPoint(x: 0, y: 0))
-            path.addQuadCurve(to: CGPoint(x: 22, y: 23), control: CGPoint(x: 0, y: 23))
-            path.addLine(to: CGPoint(x: 31, y: 23))
+            path.move(to: CGPoint(x: 2, y: 2))
+            path.addCurve(to: CGPoint(x: 23, y: 23), control1: CGPoint(x: 2, y: 15), control2: CGPoint(x: 10, y: 23))
+            path.addLine(to: CGPoint(x: 34, y: 23))
         }
-        .stroke(.quaternary, style: StrokeStyle(lineWidth: 3, lineCap: .round))
-        .frame(width: 32, height: 25)
+        .stroke(Color(uiColor: .systemFill), style: StrokeStyle(lineWidth: 4, lineCap: .round))
+        .frame(width: 36, height: 26)
         .scaleEffect(x: own ? -1 : 1, y: 1)
-        .padding(.horizontal, 15)
-        .frame(maxWidth: .infinity, alignment: own ? .trailing : .leading)
-        .allowsHitTesting(false).accessibilityHidden(true)
+        .accessibilityHidden(true)
     }
 }
 
@@ -132,7 +151,7 @@ struct ReceiptText: View {
 struct TypingIndicator: View {
     let incoming: Namespace.ID
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    private let fill = MessageFill(own: false, tail: true, color: Color(uiColor: .systemGray5))
+    private let fill = MessageFill(own: false, tail: true, color: .incomingBubble)
 
     var body: some View {
         Group {

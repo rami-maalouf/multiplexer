@@ -176,7 +176,11 @@ final class Messenger: ObservableObject {
     func preview() {
         guard phase == .signedOut else { return }
         notice = nil
-        sample = SampleInbox()
+        do { sample = try SampleInbox() }
+        catch {
+            notice = "Couldn’t open the sample inbox. Reinstall this build to restore its sample conversations."
+            return
+        }
         chats = sample?.chats ?? []
         communities = [InboxLabel(id: "outdoors", name: "Outdoors",
                                   members: Set(chats.filter { ["Weekend hikes", "Cycling club"].contains($0.name) }.map(\.id)))]

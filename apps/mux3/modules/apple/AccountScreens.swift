@@ -4,42 +4,70 @@ import MatrixCore
 struct WelcomeScreen: View {
     @ObservedObject var model: Messenger
     @State private var login = false
-    @ScaledMetric private var mark: CGFloat = 96
+    @Environment(\.dynamicTypeSize) private var type
+    @AppStorage("accent") private var accent = Accent.blue
+    @ScaledMetric private var actionSize: CGFloat = 17
+
     var body: some View {
+        let mark: CGFloat = type.isAccessibilitySize ? 84 : 96
         GeometryReader { frame in
             ScrollView {
-                VStack(spacing: 24) {
-                    Spacer(minLength: 32)
-                    Image(uiImage: UIImage(named: "MuxMark.png") ?? UIImage()).resizable().scaledToFit()
-                        .frame(width: min(122, mark)).clipShape(RoundedRectangle(cornerRadius: min(122, mark) * 0.23))
-                        .accessibilityHidden(true)
-                    VStack(spacing: 9) {
-                        Text("Mux").font(.largeTitle.bold())
-                        Text("All your chats in one inbox.").font(.title3).foregroundStyle(.secondary)
-                    }
-                    HStack(spacing: 14) {
-                        ForEach(["whatsapp", "signal", "instagram", "telegram", "matrix"], id: \.self) { name in
-                            NetworkMark(network: name, size: 30)
+                VStack(spacing: 0) {
+                    Spacer(minLength: 0)
+                    VStack(spacing: type.isAccessibilitySize ? 16 : 24) {
+                        Image(uiImage: UIImage(named: "MuxMark.png") ?? UIImage()).resizable().scaledToFit()
+                            .frame(width: mark, height: mark)
+                            .clipShape(RoundedRectangle(cornerRadius: mark * 0.23, style: .circular))
+                            .accessibilityHidden(true)
+                        VStack(spacing: 9) {
+                            Text("Mux").font(.largeTitle.bold()).accessibilityAddTraits(.isHeader)
+                            Text("All your chats in one inbox.").font(.title3).foregroundStyle(.secondary)
                         }
+                        HStack(spacing: 14) {
+                            ForEach(["whatsapp", "signal", "instagram", "telegram", "matrix"], id: \.self) { name in
+                                NetworkMark(network: name, size: 30)
+                            }
+                        }
+                        .accessibilityElement(children: .ignore)
+                        .accessibilityLabel("WhatsApp, Signal, Instagram, Telegram, Matrix")
                     }
-                    Spacer(minLength: 48)
+                    Spacer(minLength: 0)
                     VStack(spacing: 12) {
-                        Button { login = true } label: {
-                            Text("Sign in with Matrix").fontWeight(.semibold).frame(maxWidth: .infinity, minHeight: 34)
+                        if !login, let notice = model.notice { InlineWarning(text: notice) }
+                        Button { login = true } label: { signInLabel }
+                            .buttonStyle(.plain)
+                            .accessibilityIdentifier("open-login")
+                        Button { model.preview() } label: {
+                            Text("Explore sample inbox")
+                                .font(.system(size: min(34, actionSize), weight: .medium))
+                                .frame(maxWidth: .infinity, minHeight: 46)
+                                .contentShape(Rectangle())
                         }
-                        .buttonStyle(.borderedProminent).buttonBorderShape(.capsule).controlSize(.large)
-                        Button("Explore sample inbox") { model.preview() }
-                            .fontWeight(.medium).frame(minHeight: 44)
-                        Text("Preview build · Separate sign-in").font(.footnote).foregroundStyle(.secondary)
+                        .accessibilityIdentifier("explore-sample")
                     }
-                    .padding(.bottom, 16)
+                    .padding(.top, type.isAccessibilitySize ? 24 : 36)
                 }
                 .multilineTextAlignment(.center)
-                .frame(maxWidth: 430, minHeight: frame.size.height)
-                .padding(.horizontal, 26).frame(maxWidth: .infinity)
+                .padding(.horizontal, 26).padding(.top, 28).padding(.bottom, 16)
+                .frame(maxWidth: 448, minHeight: frame.size.height)
+                .frame(maxWidth: .infinity)
             }
         }
         .sheet(isPresented: $login) { LoginSheet(model: model) }
+    }
+
+    @ViewBuilder private var signInLabel: some View {
+        let title = Text("Sign in with Matrix")
+            .font(.system(size: min(34, actionSize)))
+            .foregroundStyle(.white)
+            .padding(.horizontal, 16).padding(.vertical, 12)
+            .frame(maxWidth: .infinity, minHeight: 54)
+            .contentShape(Capsule())
+        if #available(iOS 26.0, *) {
+            title.glassEffect(.regular.tint(accent.bubble).interactive(), in: Capsule())
+        } else {
+            title.background(accent.bubble, in: Capsule())
+        }
     }
 }
 

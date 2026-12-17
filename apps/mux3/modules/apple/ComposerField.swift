@@ -6,7 +6,7 @@ struct ComposerField: UIViewRepresentable {
     @Binding var text: String
     @Binding var focused: Bool
     let label: String
-    let maxLines: Int
+    let maxHeight: CGFloat
     let pasteAttachment: ((NSItemProvider) -> Void)?
 
     func makeCoordinator() -> Coordinator { Coordinator(self) }
@@ -45,10 +45,7 @@ struct ComposerField: UIViewRepresentable {
         let line = ceil(font.lineHeight + max(0, font.leading))
         if text.isEmpty { return CGSize(width: width, height: line) }
         let height = uiView.sizeThatFits(CGSize(width: width, height: .greatestFiniteMagnitude)).height
-        // body uses positive leading at normal sizes and negative leading at the largest sizes.
-        let spacing = font.lineHeight + font.leading
-        let limit = ceil(spacing * CGFloat(maxLines) - min(0, font.leading))
-        return CGSize(width: width, height: max(line, min(height, limit)))
+        return CGSize(width: width, height: max(line, min(height, maxHeight - 26)))
     }
 
     private func bodyFont(_ context: Context) -> UIFont {

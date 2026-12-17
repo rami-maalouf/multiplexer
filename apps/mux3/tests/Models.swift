@@ -141,7 +141,7 @@ enum ModelTests {
         let group = ChatTranscript([own, incoming])
         precondition(group.rows(direct: false).map(\.receipt) == ["Seen by Fred and Lola", "Seen by Ana, Ben and 2 others"])
         precondition(group.rows(direct: true).map(\.receipt) == [read, ""])
-        let sample = ChatTranscript(SampleInbox(now: noon).messages["sample-0"]!).rows(direct: true)
+        let sample = try ChatTranscript(SampleInbox(now: noon).messages["sample-maya"]!).rows(direct: true)
         precondition(sample[4].replyCount == 2 && sample[5].receipt.hasPrefix("Read ") && sample[7].receipt == "Delivered")
         let legacyQuote = try JSONDecoder().decode(Quote.self, from: Data(#"{"id":"old","author":"You","text":"draft"}"#.utf8))
         precondition(legacyQuote.own)
@@ -175,7 +175,17 @@ enum ModelTests {
             let server = try JSONDecoder().decode(ServerFeatures.self, from: Data(json.utf8))
             precondition(server.delayedMessages == supported)
         }
-        let sample = SampleInbox(now: date)
+        let sample = try SampleInbox(now: date)
+        precondition(sample.chats.filter(\.pinned).map(\.name) == ["Maya Chen", "Studio crew", "Leo Brooks"])
+        precondition(sample.chats.filter(\.unread).count == 5 && sample.chats.allSatisfy { !$0.muted })
+        precondition(sample.messages["sample-table"]?.last?.text == "I can bring the salad.")
+        let avery = sample.chats.first { $0.id == "sample-avery" }!
+        precondition(avery.previewReceipt(latest: nil) == .seen)
+        var newer = sample.messages[avery.id]!.last!
+        newer.status = "Delivered"
+        precondition(avery.previewReceipt(latest: newer) == .delivered)
+        newer.deleted = true
+        precondition(avery.previewReceipt(latest: newer) == nil)
         let reminders = (0...66).map { i in
             Chat(id: "room-\(i)", name: "name", network: "matrix", preview: "", date: date,
                  reminder: date.addingTimeInterval(Double(i)))
@@ -233,10 +243,12 @@ enum ModelTests {
             + [locked, literal]
         let draft = ComposerDraft(text: "keep this", quote: lines.last!.quoteValue)
         var recent = RecentChats()
-        recent.remember(inbox: sample.chats)
-        for chat in sample.chats { recent.remember(room: chat.room, lines: lines, draft: draft) }
+        // exercise eviction independently of the number of conversations in the sample.
+        let historyRooms = [maya] + reminders.prefix(16)
+        recent.remember(inbox: historyRooms)
+        for chat in historyRooms { recent.remember(room: chat.room, lines: lines, draft: draft) }
         precondition(recent.history.count == 16 && recent.history[maya.room] == nil)
-        precondition(recent.history[sample.chats.last!.room]?.first?.id == "21")
+        precondition(recent.history[historyRooms.last!.room]?.first?.id == "21")
         recent.remember(inbox: [maya])
         precondition(recent.history.isEmpty && recent.drafts == [maya.room: draft])
         let directory = URL.temporaryDirectory.appending(path: UUID().uuidString)

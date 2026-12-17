@@ -29,8 +29,8 @@ struct AttachmentPicker: View {
         } label: {
             Group {
                 if preparing { ProgressView() }
-                else { Image(systemName: "plus").font(.system(size: 21, weight: .semibold)) }
-            }.frame(width: 44, height: 44).background(Color(uiColor: .secondarySystemFill), in: Circle())
+                else { Image(systemName: "plus").font(.system(size: 20)) }
+            }.frame(width: 48, height: 48).contentShape(Circle()).muxGlass(in: Circle())
         }
         .foregroundStyle(.primary)
         .accessibilityLabel("Attach")

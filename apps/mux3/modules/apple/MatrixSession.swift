@@ -63,9 +63,13 @@ struct MatrixSession {
 
 extension Chat {
     init(_ room: RoomSummary) {
-        self.init(id: room.id, name: room.name, network: room.network, preview: room.lastMessage,
+        let groupSender = !room.isOneToOne && !room.lastIsOwn && !room.lastSenderName.isEmpty &&
+            room.lastSenderName != room.name && !room.lastMessage.isEmpty
+        let preview = groupSender ? room.lastSenderName + ": " + room.lastMessage : room.lastMessage
+        self.init(id: room.id, name: room.name, network: room.network, preview: preview,
                   date: Date(timeIntervalSince1970: Double(room.lastTimestamp) / 1000),
-                  own: room.lastIsOwn, count: room.unreadCount, marked: room.isMarkedUnread,
+                  own: room.lastIsOwn, receipt: Receipt(rawValue: room.lastStatus),
+                  count: room.unreadCount, marked: room.isMarkedUnread,
                   muted: room.isMuted, pinned: room.isPinned, direct: room.isOneToOne,
                   box: room.isArchived ? .archive : room.isLowPriority ? .low : .inbox,
                   avatarKey: room.avatarName, opens: room.opens,

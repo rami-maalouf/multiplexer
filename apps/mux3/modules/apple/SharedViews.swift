@@ -24,7 +24,7 @@ enum Accent: String, CaseIterable {
 
     var bubble: Color {
         switch self {
-        case .blue: return Color(red: 0.04, green: 0.38, blue: 0.84)
+        case .blue: return Color(red: 0, green: 114 / 255, blue: 239 / 255)
         case .indigo: return Color(red: 0.32, green: 0.27, blue: 0.79)
         case .teal: return Color(red: 0, green: 0.42, blue: 0.45)
         case .pink: return Color(red: 0.76, green: 0.07, blue: 0.33)
@@ -38,11 +38,14 @@ struct CircleAction: View {
     var icon: String
     var label: String
     var action: () -> Void
+    @Environment(\.dynamicTypeSize) private var type
+
     var body: some View {
         Button(action: action) {
-            Image(systemName: icon).font(.system(size: 21, weight: .semibold))
+            Image(systemName: icon).font(.system(size: type.isAccessibilitySize ? 20 : 17, weight: .medium))
                 .frame(width: 44, height: 44)
-                .background(.thinMaterial, in: Circle())
+                .contentShape(Circle())
+                .muxGlass(in: Circle())
         }
         .buttonStyle(.plain)
         .accessibilityLabel(label)
@@ -69,26 +72,43 @@ struct NetworkMark: View {
 
 struct Avatar: View {
     var chat: Chat
-    var size: CGFloat = 54
+    var size: CGFloat = 48
     var account: MatrixAccount?
+    var showsNetwork = true
+    var showsAllNetworks = true
     @State private var picture: UIImage?
+    @ScaledMetric(relativeTo: .headline) private var rowFont: CGFloat = 17
+    @ScaledMetric(relativeTo: .title) private var pinFont: CGFloat = 28
+
+    private var initialSize: CGFloat {
+        if size == 48 { return min(rowFont, 20) }
+        if size == 80 { return min(pinFont, 36) }
+        return size * 0.4
+    }
+
     var body: some View {
-        let palette: [Color] = [.indigo, .teal, .orange, .purple, .pink, .blue, .green]
-        let color = palette[chat.id.utf8.reduce(0) { $0 + Int($1) } % palette.count]
+        let networks = showsAllNetworks ? chat.networks : [chat.network]
         ZStack {
-            Circle().fill(color.gradient)
+            Circle().fill(Color(uiColor: .tertiarySystemFill))
             if let picture {
                 Image(uiImage: picture).resizable().scaledToFill()
             } else {
-                Text(chat.initials).font(.system(size: size * 0.36, weight: .semibold, design: .rounded))
-                    .foregroundStyle(.white).lineLimit(1).minimumScaleFactor(0.65)
+                Text(chat.initials).font(.system(size: initialSize, weight: .semibold))
+                    .foregroundStyle(Color(uiColor: .secondaryLabel)).lineLimit(1).minimumScaleFactor(0.65)
             }
         }
         .frame(width: size, height: size).clipShape(Circle())
+        .background(Color(uiColor: .systemBackground), in: Circle())
         .overlay(alignment: .bottomTrailing) {
-            NetworkMark(network: chat.network, size: size * 0.36)
-                .padding(2).background(Color(uiColor: .systemBackground), in: RoundedRectangle(cornerRadius: size * 0.14))
-                .offset(x: 2, y: 2)
+            if showsNetwork, networks.count > 1 || chat.network != "matrix" {
+                HStack(spacing: 1) {
+                    ForEach(networks.indices, id: \.self) { index in
+                        NetworkMark(network: networks[index], size: 15)
+                    }
+                }
+                .padding(1.5).background(Color(uiColor: .systemBackground), in: RoundedRectangle(cornerRadius: 5))
+                .offset(x: networks.count > 1 ? 6 : 2, y: 2)
+            }
         }
         .accessibilityHidden(true)
         .task(id: chat.avatarKey) {
@@ -170,6 +190,14 @@ struct OfflineNotice: View {
 }
 
 extension View {
+    @ViewBuilder func muxGlass<S: Shape>(in shape: S = Capsule(), interactive: Bool = true) -> some View {
+        if #available(iOS 26.0, *) {
+            glassEffect(.regular.interactive(interactive), in: shape)
+        } else {
+            background(.regularMaterial, in: shape)
+        }
+    }
+
     @ViewBuilder func chatAnchor() -> some View {
         if #available(iOS 18.0, *) {
             defaultScrollAnchor(.bottom, for: .initialOffset)

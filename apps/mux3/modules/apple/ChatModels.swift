@@ -17,12 +17,17 @@ struct Destination: Identifiable, Equatable, Codable {
 }
 
 struct Chat: Identifiable, Equatable, Codable {
+    enum Receipt: String, Codable {
+        case sent, delivered, seen
+    }
+
     let id: String
     var name: String
     var network: String
     var preview: String
     var date: Date
     var own = false
+    var receipt: Receipt?
     var count = 0
     var marked = false
     var muted = false
@@ -48,6 +53,17 @@ struct Chat: Identifiable, Equatable, Codable {
 
     var expanded: [Chat] { rooms.map(opening) }
     var unread: Bool { count > 0 || marked }
+    func previewReceipt(latest: ChatLine?) -> Receipt? {
+        guard own, !preview.isEmpty else { return nil }
+        guard let latest, latest.date == date else { return receipt }
+        if latest.deleted == true { return nil }
+        switch latest.status {
+        case "Read": return .seen
+        case "Delivered": return .delivered
+        case "Sent": return .sent
+        default: return nil
+        }
+    }
     var room: String { opens ?? id }
     var initials: String {
         name.split(separator: " ").prefix(2).compactMap(\.first).map(String.init).joined().uppercased()
@@ -301,59 +317,51 @@ struct SampleInbox {
     var messages: [String: [ChatLine]] = [:]
     var saved: [SavedLine] = []
 
-    init(now: Date = .now) {
-        let seeds: [(String, String, String, Int)] = [
-            ("Maya Chen", "signal", "See you by the ferry at six?", 2),
-            ("Studio crew", "whatsapp", "Nora: I just shared the new cover.", 4),
-            ("Leo Brooks", "instagram", "That last shot is my favourite.", 0),
-            ("The Sunday Table", "whatsapp", "Sam: I can bring the bread.", 7),
-            ("Avery Kim", "telegram", "Sent the invite for Thursday.", 0),
-            ("Sofia Patel", "messenger", "I’ll be there in ten minutes", 0),
-            ("Design exchange", "discord", "Jo: The prototype is ready to try.", 3),
-            ("Ellis Green", "signal", "Thanks for the book recommendation!", 0),
-            ("Weekend hikes", "whatsapp", "Dev: What about the east trail?", 0),
-            ("Sam Rivera", "matrix", "Just got home. That was fun.", 1),
-            ("Amina Ali", "linkedin", "It was great meeting you.", 0),
-            ("Book club", "telegram", "Zoe: Are we still on for next week?", 0),
-            ("Jamie Park", "signal", "I’ll send the rest tomorrow.", 0),
-            ("Priya Singh", "whatsapp", "Coffee after the screening?", 0),
-            ("Film nights", "discord", "Cam: Tickets go on sale Friday.", 0),
-            ("Alex Lopez", "matrix", "Let’s catch up soon.", 0),
-            ("Cycling club", "telegram", "Jules: Saturday at the usual spot.", 0),
-            ("Chris Jones", "signal", "Found the photos from May!", 0)
-        ]
-        for (index, seed) in seeds.enumerated() {
-            let (name, network, text, count) = seed
-            let id = "sample-\(index)"
-            let date = now.addingTimeInterval(-Double(index * index * 360 + 90))
-            let group = text.contains(": ")
-            let own = [4, 7, 12].contains(index)
-            chats.append(Chat(id: id, name: name, network: network, preview: text, date: date,
-                              own: own, count: count, muted: index == 6, pinned: index < 3, direct: !group,
-                              box: index == 17 ? .archive : index == 16 ? .low : .inbox))
-            let author = group ? String(text.prefix(while: { $0 != ":" })) : name
-            let replies = index == 0 ? [
-                "How was the ride over?", "Perfect weather. Hardly anyone on the trail.",
-                "Are you free later?", "Yes! I was thinking we could go to the island.",
-                "That sounds great. Want to bring dinner?", "I can pick something up on the way.",
-                "I’ll bring a picnic blanket.", "And your camera if you have room!"
-            ] : []
-            let lines = replies + [group ? String(text.dropFirst(author.count + 2)) : text]
-            messages[id] = lines.enumerated().map { i, body in
-                let mine = i == lines.count - 1 ? own : i % 2 == 1
-                let key = "\(id)-\(i)"
-                let sent = date.addingTimeInterval(Double(i - lines.count + 1) * 110)
-                let read = mine && !(index == 0 && i == 7)
-                return ChatLine(id: key, sender: mine ? "You" : author, text: body,
-                                date: sent, own: mine, status: read ? "Read" : mine ? "Delivered" : "",
-                                event: key, editable: mine, readAt: read ? sent.addingTimeInterval(20) : nil)
+    private struct Fixture: Decodable {
+        struct Room: Decodable {
+            let id, name, network, lastSender, lastMessage, lastStatus: String
+            let isDirect, lastIsOwn: Bool
+            let lastTime: Double
+            let unread: Int
+        }
+        struct Message: Decodable {
+            let id, room, body: String
+            let own, read: Bool
+            let replyTo: String?
+            let time: Double
+        }
+        let rooms: [Room]
+        let messages: [Message]
+    }
+
+    init(now: Date = .now) throws {
+        guard let url = Bundle.main.url(forResource: "SampleInbox", withExtension: "json") else {
+            throw CocoaError(.fileNoSuchFile)
+        }
+        let fixture = try JSONDecoder().decode(Fixture.self, from: Data(contentsOf: url))
+        let messagesByRoom = Dictionary(grouping: fixture.messages, by: \.room)
+        for room in fixture.rooms {
+            let id = "sample-\(room.id)"
+            let prefix = room.isDirect || room.lastIsOwn ? "" : room.lastSender + ": "
+            chats.append(Chat(id: id, name: room.name, network: room.network, preview: prefix + room.lastMessage,
+                              date: now.addingTimeInterval(room.lastTime / 1000), own: room.lastIsOwn,
+                              receipt: Chat.Receipt(rawValue: room.lastStatus), count: room.unread,
+                              pinned: ["maya", "studio", "leo"].contains(room.id), direct: room.isDirect))
+            var lines: [ChatLine] = []
+            for message in messagesByRoom[room.id] ?? [] {
+                let key = "sample-\(message.id)"
+                let sent = now.addingTimeInterval(message.time / 1000)
+                let read = message.own && message.read
+                let name = room.isDirect ? room.name : room.lastSender
+                var line = ChatLine(id: key, sender: message.own ? "You" : name, text: message.body,
+                                    date: sent, own: message.own, status: read ? "Read" : message.own ? "Delivered" : "",
+                                    event: key, editable: message.own, readAt: read ? sent.addingTimeInterval(20) : nil)
+                if let original = message.replyTo {
+                    line.quote = lines.first(where: { $0.id == "sample-" + original })?.quoteValue
+                }
+                lines.append(line)
             }
-            if index == 0, var picnic = messages[id] {
-                let original = picnic[4].quoteValue
-                picnic[5].quote = original
-                picnic[7].quote = original
-                messages[id] = picnic
-            }
+            messages[id] = lines
         }
     }
 }

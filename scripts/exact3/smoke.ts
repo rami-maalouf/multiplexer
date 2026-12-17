@@ -57,7 +57,7 @@ await waitFor('the voice review controls', has('Choose audio file'));
 await Bun.sleep(500);
 tap('Cancel');
 await waitFor('the restored conversation', items =>
-  !has('Choose audio file')(items) && has('Search messages')(items) && receiptVisible(items));
+  !has('Choose audio file')(items) && has('More')(items) && receiptVisible(items));
 // the same text labels the original and two references. use the most recent reference button.
 const original = 'That sounds great. Want to bring dinner?';
 const reference = flatten(JSON.parse(axe('describe-ui'))).findLast(item =>
@@ -72,7 +72,7 @@ await waitFor('the receipt in the reopened exchange', receiptVisible);
 tap(original);
 const originalVisible = (items: Element[]) => {
   const row = items.find(item => item.role === 'AXStaticText' && item.AXLabel === original);
-  const bar = items.find(item => item.AXLabel === 'Search messages');
+  const bar = items.find(item => item.AXLabel === 'More');
   const field = editor(items);
   return !!row && !!bar && !!field && row.frame.y >= bar.frame.y + bar.frame.height &&
     row.frame.y + row.frame.height < field.frame.y;

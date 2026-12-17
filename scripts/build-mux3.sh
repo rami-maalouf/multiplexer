@@ -87,6 +87,7 @@ source_app="$(plutil -extract result.bundle raw "$work/build.json")"
 cp -R "$source_app" "$stage/Mux.app"
 cd "$stage/Mux.app"
 assets="$root/apps/multiplexer/assets"
+bun "$root/scripts/exact3/sample.ts" SampleInbox.json
 bun -e '
   const { emojiGroups } = await import(process.argv[1])
   const groups = emojiGroups.map(([id, name, list]) => ({

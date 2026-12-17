@@ -26,13 +26,13 @@ struct ThreadScreen: View {
     @AppStorage("accent") private var accent = Accent.blue
     @AppStorage("receipts") private var receipts = false
     @State private var typing = false
+    @State private var bubbleInset: CGFloat = 0
     @State private var replies = TranscriptPosition()
     @State private var pinnedOwnID: String?
     @State private var loadingOriginal = false
     @State private var nextSend = UUID().uuidString
+    @State private var departing: String?
     @State private var typingAfter: String?
-    @Namespace private var outgoing
-    @Namespace private var draftText
     @Namespace private var incoming
     @Namespace private var selection
     @Namespace private var related
@@ -57,11 +57,10 @@ struct ThreadScreen: View {
     @State private var pendingForward: Chat?
     @State private var selected: ChatLine?
     @Environment(\.dynamicTypeSize) private var type
+    @Environment(\.verticalSizeClass) private var heightClass
 
-    var body: some View {
-        let all = thread.rows()
-        return VStack(spacing: 0) {
-            if thread.focusedReplyID == nil { header } else { replyHeader }
+    private func conversation(_ all: [ChatLine]) -> some View {
+        VStack(spacing: 0) {
             if thread.focusedReplyID == nil, let choices = thread.chat.destinations {
                 DestinationTabs(choices: choices, room: thread.room, switchRoom: switchRoom)
                     .disabled(thread.sending || thread.editing != nil)
@@ -74,6 +73,8 @@ struct ThreadScreen: View {
                 }
             }
             messages(all)
+                .zIndex(1)
+                .onGeometryChange(for: CGFloat.self) { max(0, $0.size.width - 24) * 0.2 } action: { bubbleInset = $0 }
                 .overlay(alignment: .top) {
                     if copyingPhoto != nil {
                         Label("Copying photo…", systemImage: "doc.on.doc")
@@ -90,8 +91,31 @@ struct ThreadScreen: View {
             }
             composer.layoutPriority(1)
         }
+    }
+
+    var body: some View {
+        let all = thread.rows()
+        return GeometryReader { bounds in
+            // build 18 lets the toolbar use 16 points of the home indicator band.
+            // use the full inset when the keyboard occupies the bottom edge.
+            let bottom = bounds.safeAreaInsets.bottom
+            let tuck = heightClass != .compact && (24...50).contains(bottom)
+            conversation(all).padding(.bottom, tuck ? -16 : 0)
+        }
+        .safeAreaInset(edge: .top, spacing: 0) {
+            ChatHeader(chat: model.chat(for: thread.room) ?? thread.chat, model: model,
+                       back: { typing = false; back() }, info: { info = true },
+                       search: { typing = false; searching = true },
+                       closeReplies: thread.focusedReplyID == nil ? nil : closeReplies)
+        }
         .tint(accent.color)
         .animation(thread.loading || thread.paging ? nil : sendMotion, value: all.last?.presentationID)
+        .task(id: departing) {
+            guard let departing else { return }
+            do { try await Task.sleep(for: .milliseconds(240)) } catch { return }
+            guard departing == self.departing else { return }
+            withAnimation(.easeOut(duration: 0.14)) { self.departing = nil }
+        }
         .onAppear { thread.start() }
         .onChange(of: thread.draft.quote?.id) { _, target in
             if target == nil && thread.focusedReplyID != nil { closeReplies() }
@@ -184,29 +208,6 @@ struct ThreadScreen: View {
         }
     }
 
-    private var header: some View {
-        let chat = model.chat(for: thread.room) ?? thread.chat
-        return HStack(spacing: 8) {
-            CircleAction(icon: "chevron.left", label: "Back") { typing = false; back() }
-            Button { info = true } label: {
-                HStack(spacing: 10) {
-                    if !type.isAccessibilitySize { Avatar(chat: chat, size: 40, account: model.account) }
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(chat.name).font(.headline)
-                            .lineLimit(type.isAccessibilitySize && !typing ? 2 : 1).minimumScaleFactor(0.75)
-                        if !type.isAccessibilitySize {
-                            Text(chat.network.capitalized).foregroundStyle(.secondary).font(.caption)
-                        }
-                    }
-                    Spacer(minLength: 0)
-                }.contentShape(Rectangle())
-            }.buttonStyle(.plain).accessibilityLabel("Chat info, " + chat.name)
-            CircleAction(icon: "magnifyingglass", label: "Search messages") { typing = false; searching = true }
-        }
-        .padding(.horizontal, 14).padding(.vertical, 7)
-        .background(.bar)
-    }
-
     private func messages(_ all: [ChatLine]) -> some View {
         let focused = thread.focusedReplyID != nil
         // the recorder covers both transcripts. let the new waveform enter once it's visible.
@@ -221,28 +222,14 @@ struct ThreadScreen: View {
             if let target = thread.focusedReplyID {
                 Rectangle().fill(.thinMaterial)
                     .overlay(Color(uiColor: .systemBackground).opacity(reduceTransparency ? 1 : 0.35))
+                    .ignoresSafeArea(.container, edges: .vertical)
+                    .padding(.bottom, -300)
                     .onTapGesture(perform: closeReplies)
                     .accessibilityHidden(true)
                 transcript(thread.rows(focusedOn: target), focused: true, holding: held)
                     .accessibilityAction(.escape, closeReplies)
             }
         }
-    }
-
-    private var replyHeader: some View {
-        HStack(spacing: 8) {
-            Color.clear.frame(width: 44, height: 44)
-            Spacer(minLength: 0)
-            VStack(spacing: 4) {
-                if !type.isAccessibilitySize { Avatar(chat: thread.chat, size: 44, account: model.account) }
-                Text(thread.chat.name).font(.headline).lineLimit(1)
-            }
-            Spacer(minLength: 0)
-            CircleAction(icon: "xmark", label: "Close replies", action: closeReplies)
-                .accessibilityIdentifier("cancel-reply")
-        }
-        .padding(.horizontal, 14).padding(.vertical, 6)
-        .background(.bar)
     }
 
     private var latestIncoming: String { thread.lines.last(where: { !$0.own })?.presentationID ?? "" }
@@ -286,7 +273,7 @@ struct ThreadScreen: View {
                             updatePosition(position, focused: focused, proxy: proxy)
                         }
                 }
-                .padding(.horizontal, 14).padding(.top, 10)
+                .padding(.horizontal, 12).padding(.top, 10)
                 .frame(minHeight: focused ? replies.height : nil, alignment: .bottom)
                 .coordinateSpace(name: space)
                 .background {
@@ -312,6 +299,7 @@ struct ThreadScreen: View {
                            value: shown.last(where: { $0.own && $0.status == "Read" })?.presentationID)
             }
             .chatAnchor()
+            .scrollClipDisabled(departing != nil)
             .followLatest(pinned && jump == nil && thread.highlight == nil && !thread.paging)
             .scrollDismissesKeyboard(.interactively)
             .overlay {
@@ -398,9 +386,11 @@ struct ThreadScreen: View {
 
     private func rowTransition(_ item: ChatLine, entering: Bool) -> AnyTransition {
         guard entering, !thread.loading, !thread.paging, !reduceMotion else { return .identity }
+        // outgoing text and its background already move from the editor in this transaction.
+        if item.own && item.attachment == nil { return .identity }
         let insertion: AnyTransition = item.own
             ? .offset(y: 24).combined(with: .opacity)
-            : .scale(scale: 0.78, anchor: .bottomLeading).combined(with: .opacity)
+            : .scale(scale: 0.88, anchor: .bottomLeading).combined(with: .opacity)
         return .asymmetric(insertion: insertion, removal: .opacity)
     }
 
@@ -438,14 +428,15 @@ struct ThreadScreen: View {
         let indent = reference?.own == item.own && !type.isAccessibilitySize
         let tail = focused || item.readBreak || !item.sameSender(as: next) || next?.quote != nil || next?.continuesGroup(after: item) == false
         return VStack(spacing: 0) {
-            if dateBreak && (!focused || previous != nil || !Calendar.current.isDateInToday(item.date)) {
-                Text(item.date.formatted(date: .abbreviated, time: .shortened))
+            if dateBreak {
+                Text(Calendar.current.isDateInToday(item.date) ? "Today " + item.date.formatted(date: .omitted, time: .shortened)
+                    : item.date.formatted(date: .abbreviated, time: .shortened))
                     .font(.caption.weight(.medium)).foregroundStyle(.secondary).padding(.vertical, 8)
             }
             if !focused && item.id == thread.firstUnread {
                 Text("New messages").font(.caption.weight(.medium)).foregroundStyle(accent.color).padding(.bottom, 6)
             }
-            if let reference, !item.replyAdjacent || dateBreak {
+            if let reference, !item.replyAdjacent || dateBreak || type.isAccessibilitySize {
                 ReplyReference(quote: reference, group: !thread.direct) { showReplies(reference) }
             }
             if item.waitingForKey == true {
@@ -453,19 +444,26 @@ struct ThreadScreen: View {
             } else {
                 bubble(item, showSender: showSender, focused: focused, tail: tail)
                     .padding(item.own ? .trailing : .leading, indent ? 54 : 0)
-                    .background(alignment: .top) {
+                    .overlay(alignment: reference?.own == true ? .topTrailing : .topLeading) {
                         if let reference, !type.isAccessibilitySize {
-                            ReplyConnector(own: reference.own)
+                            Button { showReplies(reference) } label: {
+                                ReplyConnector(own: reference.own)
+                                    .frame(width: 64, height: 44, alignment: .top)
+                                    .contentShape(Rectangle())
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityLabel("Show replies")
                         }
                     }
             }
-            if !focused && item.replyCount > 0 && !item.event.isEmpty {
+            let adjacent = next?.replyAdjacent == true && next?.continuesGroup(after: item) == true
+            if !focused && item.replyCount > 0 && (item.replyCount > 1 || !adjacent) && !item.event.isEmpty {
                 Button(item.replyCount == 1 ? "1 Reply" : "\(item.replyCount) Replies") { showReplies(item.quoteValue) }
-                    .font(.caption.weight(.medium)).padding(.horizontal, 14)
-                    .frame(minHeight: 32).frame(maxWidth: .infinity, alignment: item.own ? .trailing : .leading)
+                    .font(.caption.weight(.medium)).padding(.horizontal, 19)
+                    .frame(minHeight: 44).contentShape(Rectangle()).padding(.vertical, -12).frame(maxWidth: .infinity, alignment: item.own ? .trailing : .leading)
             }
         }
-        .padding(.bottom, (tail ? 7 : 2) + (item.readBreak ? (focused ? 1 : 4) : 0))
+        .padding(.bottom, (tail ? (focused ? 7 : 9) : 2) + (item.readBreak ? (focused ? 1 : 4) : 0))
         .background(thread.highlight == item.id ? accent.color.opacity(0.19) : .clear, in: RoundedRectangle(cornerRadius: 12))
     }
 
@@ -496,7 +494,7 @@ struct ThreadScreen: View {
     private func bubble(_ item: ChatLine, showSender: Bool, focused: Bool, tail: Bool) -> some View {
         let avatar = !thread.direct && !item.own && !focused && !type.isAccessibilitySize
         return HStack(spacing: 0) {
-            if item.own { Spacer(minLength: type.isAccessibilitySize ? 12 : 54) }
+            if item.own { Spacer(minLength: type.isAccessibilitySize ? 12 : max(54, bubbleInset)) }
             VStack(alignment: item.own ? .trailing : .leading, spacing: 0) {
                 if showSender {
                     Text(item.sender).font(.caption.weight(.medium)).foregroundStyle(.secondary)
@@ -512,7 +510,7 @@ struct ThreadScreen: View {
                 .overlay(alignment: .bottomLeading) {
                     if avatar && tail { senderFace(item).offset(x: -36) }
                 }
-                .padding(.bottom, tail ? 7 : 0)
+                .padding(.bottom, tail ? 6.65 : 0)
                 if focused && item.attachment != nil && !item.event.isEmpty {
                     Button("Show in Chat") { reveal(item) }
                         .font(.caption).frame(minHeight: 32)
@@ -536,12 +534,13 @@ struct ThreadScreen: View {
                     if item.edited { Text("Edited").font(.caption2).foregroundStyle(.secondary).padding(.horizontal, 8) }
                     if !item.receipt.isEmpty {
                         ReceiptText(line: item, direct: thread.direct, scope: focused ? related : selection)
+                            .opacity(departing == item.presentationID ? 0 : 1)
                     }
                 }
             }
             .padding(.leading, avatar ? 36 : 0)
             .animation(reduceMotion ? nil : .easeInOut(duration: 0.24), value: item.receipt)
-            if !item.own { Spacer(minLength: type.isAccessibilitySize ? 12 : 54) }
+            if !item.own { Spacer(minLength: type.isAccessibilitySize ? 12 : max(54, bubbleInset)) }
         }
     }
 
@@ -559,8 +558,7 @@ struct ThreadScreen: View {
     }
 
     private func bubbleContent(_ item: ChatLine, tail: Bool, focused: Bool) -> some View {
-        let fill = item.own ? accent.bubble : Color(uiColor: .systemGray5)
-        let sender = !reduceMotion && item.own && focused == (thread.focusedReplyID != nil)
+        let fill = item.own ? accent.bubble : Color.incomingBubble
         let large = item.largeEmoji
         return VStack(alignment: .leading, spacing: 6) {
             if item.attachment != nil {
@@ -570,23 +568,18 @@ struct ThreadScreen: View {
                 }
             }
             if !item.text.isEmpty {
-                let text = MessageText(text: item.text, own: item.own, detectLinks: !focused && !large)
+                MessageText(text: item.text, own: item.own, detectLinks: !focused && !large)
                     .font(large ? .system(size: min(emojiSize, 72)) : .body)
                     .opacity(large && item.status == "Sending" ? 0.6 : 1)
-                if sender {
-                    text.matchedGeometryEffect(id: item.presentationID, in: draftText, properties: .position, anchor: .topLeading)
-                } else { text }
             }
             if item.text.isEmpty && item.attachment == nil { Text(item.deleted == true ? "Message deleted" : "Message unavailable").italic() }
         }
         .foregroundStyle(item.own ? Color.white : .primary)
-        .padding(.horizontal, large ? 2 : 14).padding(.vertical, large ? 0 : 9)
+        .padding(.horizontal, large ? 2 : 14).padding(.top, large ? 0 : 8).padding(.bottom, large ? 0 : 9)
         .frame(minWidth: 44)
         .background {
             let background = MessageFill(own: item.own, tail: tail, color: large ? .clear : fill)
-            if sender {
-                background.matchedGeometryEffect(id: item.presentationID, in: outgoing)
-            } else if !reduceMotion && !focused && !item.own, let typingAfter,
+            if !reduceMotion && !focused && !item.own, let typingAfter,
                       typingAfter != item.presentationID, item.presentationID == latestIncoming {
                 background.matchedGeometryEffect(id: "typing", in: incoming, anchor: .bottomLeading)
             } else { background }
@@ -595,7 +588,8 @@ struct ThreadScreen: View {
 
     @ViewBuilder private func interactiveBubble(_ item: ChatLine, focused: Bool, tail: Bool) -> some View {
         let bubble = bubbleContent(item, tail: tail, focused: focused)
-            .matchedGeometryEffect(id: item.presentationID, in: focused && !isTarget(item) ? related : selection, properties: .position)
+            .matchedGeometryEffect(id: item.presentationID, in: focused && !isTarget(item) ? related : selection,
+                                   properties: .position, anchor: .bottomLeading)
         Group {
             if focused && item.attachment == nil && !item.event.isEmpty {
                 Button { reveal(item) } label: { bubble }
@@ -690,6 +684,9 @@ struct ThreadScreen: View {
         let id = nextSend
         let keep = thread.focusedReplyID != nil
         Task {
+            // reserve the receipt's final space immediately, then reveal it once the
+            // outgoing bubble has cleared the previous read marker.
+            if thread.editing == nil && !reduceMotion { departing = id }
             nextSend = UUID().uuidString
             await thread.send(keepingReply: keep, presentationID: id)
         }
@@ -742,56 +739,119 @@ struct ThreadScreen: View {
                     } label: { Image(systemName: "xmark.circle.fill").font(.system(size: 20)).frame(width: 44, height: 44) }.accessibilityLabel("Cancel")
                 }.padding(.horizontal, 4)
             }
+            composerRow
+        }.padding(.horizontal, 12).padding(.vertical, 6)
+    }
+
+    private var composerRow: some View {
+        let voiceOffered = thread.editing == nil && thread.draft.text.isEmpty
+        let network = thread.chat.network.lowercased()
+        let showNetwork = voiceOffered && network != "matrix" && !type.isAccessibilitySize
+        let fieldMotion = Animation.timingCurve(0.32, 0.72, 0, 1, duration: 0.3)
+        return HStack(alignment: .bottom, spacing: 8) {
+            AttachmentPicker(thread: thread, pasted: $pasted)
             HStack(alignment: .bottom, spacing: 8) {
-                AttachmentPicker(thread: thread, pasted: $pasted)
-                HStack(alignment: .bottom, spacing: 9) {
-                    if !type.isAccessibilitySize {
-                        NetworkMark(network: thread.chat.network, size: 22).padding(.vertical, 10)
-                    }
-                    let placeholder = thread.focusedReplyID == nil ? "Message" : "Reply"
-                    ComposerField(text: $thread.draft.text, focused: $typing, label: placeholder,
-                                  maxLines: type.isAccessibilitySize ? 2 : 6,
-                                  pasteAttachment: thread.editing == nil && !thread.sending && model.phase != .offline
-                                      ? { pasted.append($0) } : nil)
-                        .matchedGeometryEffect(id: nextSend, in: draftText, properties: .position, anchor: .topLeading)
-                        .overlay(alignment: .topLeading) {
-                            if thread.draft.text.isEmpty {
-                                Text(placeholder).foregroundStyle(Color(uiColor: .placeholderText)).lineLimit(1)
-                                    .allowsHitTesting(false).accessibilityHidden(true)
-                            }
-                        }
-                        .padding(.vertical, 10)
-                        .background { Color.clear.contentShape(Rectangle()).onTapGesture { typing = true } }
-                    if thread.editing == nil && !thread.draft.canSend {
-                        Button {
-                            typing = false
-                            previousVoice = thread.rows().last(where: { $0.own && $0.attachment == .audio })?.presentationID ?? ""
-                            voice = true
-                        } label: {
-                            Image(systemName: "mic.fill").font(.system(size: 21)).frame(width: 44, height: 44)
-                        }.disabled(thread.sending || model.phase == .offline).accessibilityLabel("Voice message")
-                    } else {
-                        Button(action: send) {
-                            Image(systemName: thread.editing == nil ? "arrow.up.circle.fill" : "checkmark.circle.fill")
-                                .font(.system(size: 34, weight: .medium)).frame(width: 44, height: 44)
-                        }
-                        .contextMenu {
-                            if thread.canSchedule && thread.editing == nil && thread.draft.canSend {
-                                Button("Send later", systemImage: "clock") { typing = false; scheduling = true }
-                            }
-                        }
-                        .disabled(!thread.draft.canSend || thread.sending || model.phase == .offline).accessibilityLabel("Send")
-                    }
+                if showNetwork {
+                    NetworkMark(network: network, size: 20)
+                        .padding(.bottom, 14)
+                        .transition(.opacity)
                 }
-                .padding(.leading, 12).padding(.trailing, 1)
-                .background {
-                    let field = RoundedRectangle(cornerRadius: 23).fill(Color(uiColor: .secondarySystemFill))
-                    if !reduceMotion && thread.draft.canSend && thread.editing == nil {
-                        field.matchedGeometryEffect(id: nextSend, in: outgoing)
-                    } else { field }
+                messageEditor
+            }
+            .padding(.leading, 14)
+            .padding(.trailing, voiceOffered ? 14 : 48)
+            .frame(minHeight: 48)
+            .background {
+                if !reduceMotion && thread.draft.canSend && thread.editing == nil {
+                    // one match moves the text and fill together, even if the transcript reflows.
+                    Color.clear.matchedGeometryEffect(id: nextSend,
+                        in: thread.focusedReplyID == nil ? selection : related,
+                        properties: .position, anchor: .bottomLeading)
                 }
             }
-        }.padding(.horizontal, 12).padding(.vertical, 7)
+            .background { Color.clear.contentShape(Rectangle()).onTapGesture { typing = true } }
+            .background {
+                // native glass samples the scroll view even while a matched bubble crosses it.
+                // uncover the text immediately, then restore the field as the bubble lifts.
+                let shape = RoundedRectangle(cornerRadius: 24, style: .circular)
+                Color.clear.muxGlass(in: shape, interactive: false)
+                    .opacity(departing == nil ? 1 : 0)
+                    .animation(departing == nil ? .easeOut(duration: 0.12) : nil, value: departing)
+                    .allowsHitTesting(false)
+            }
+            .overlay(alignment: .bottomTrailing) {
+                if !voiceOffered { sendControl }
+            }
+            .zIndex(1)
+            if voiceOffered {
+                Button {
+                    typing = false
+                    previousVoice = thread.rows().last(where: { $0.own && $0.attachment == .audio })?.presentationID ?? ""
+                    voice = true
+                } label: {
+                    Image(systemName: "waveform").font(.system(size: 20))
+                        .frame(width: 48, height: 48).contentShape(Circle())
+                }
+                .buttonStyle(.plain)
+                .muxGlass(in: Circle())
+                .disabled(thread.sending || model.phase == .offline)
+                .accessibilityLabel("Voice message")
+                .transition(reduceMotion ? .opacity : .scale(scale: 0.45).combined(with: .opacity))
+            }
+        }
+        .animation(reduceMotion ? nil : fieldMotion.delay(voiceOffered ? 0.07 : 0), value: voiceOffered)
+    }
+
+    private var messageEditor: some View {
+        let network = thread.chat.network
+        let name = switch network.lowercased() {
+        case "whatsapp": "WhatsApp"
+        case "linkedin": "LinkedIn"
+        default: network.capitalized
+        }
+        let prompt = network.lowercased() == "matrix" || type.isAccessibilitySize ? "Message" : "Reply on " + name
+        let placeholder = thread.focusedReplyID == nil ? prompt : "Reply"
+        return ComposerField(text: $thread.draft.text, focused: $typing, label: placeholder,
+                             maxHeight: type.isAccessibilitySize ? 240 : 140,
+                             pasteAttachment: thread.editing == nil && !thread.sending && model.phase != .offline
+                                 ? { pasted.append($0) } : nil)
+            .overlay(alignment: .topLeading) {
+                if thread.draft.text.isEmpty {
+                    Text(placeholder).foregroundStyle(Color(uiColor: .placeholderText)).lineLimit(1)
+                        .allowsHitTesting(false).accessibilityHidden(true)
+                }
+            }
+            .padding(.vertical, 13)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .layoutPriority(1)
+    }
+
+    private var sendControl: some View {
+        let icon = Image(systemName: thread.editing == nil ? "arrow.up" : "checkmark")
+            .font(.system(size: 16, weight: .medium)).foregroundStyle(.white)
+            .frame(width: 32, height: 32)
+        return Button(action: send) {
+            Group {
+                if #available(iOS 26.0, *) {
+                    icon.glassEffect(.regular.tint(accent.color).interactive(), in: Circle())
+                } else {
+                    icon.background(accent.color, in: Circle())
+                }
+            }
+            .frame(width: 48, height: 48).contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .contextMenu {
+            if thread.canSchedule && thread.editing == nil && thread.draft.canSend {
+                Button("Send later", systemImage: "clock") { typing = false; scheduling = true }
+            }
+        }
+        .disabled(!thread.draft.canSend || thread.sending || model.phase == .offline)
+        .accessibilityLabel(thread.editing == nil ? "Send" : "Save edit")
+        .transition(reduceMotion ? .opacity : .asymmetric(
+            insertion: .scale(scale: 0.5).combined(with: .opacity)
+                .animation(.timingCurve(0.32, 0.72, 0, 1, duration: 0.28).delay(0.06)),
+            removal: .opacity.animation(.easeIn(duration: 0.09))))
     }
 }
 
