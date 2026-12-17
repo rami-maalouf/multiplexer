@@ -183,7 +183,10 @@ test('an ordinary refresh cannot abandon an in-flight batch', async () => {
   expect(shown).toEqual(['!a:example.org', '!b']);
 });
 
-for (const change of [['@other', true, true], ['@me', false, true], ['@me', true, false]] as const) {
+const changes: Parameters<DesktopNotificationDelivery['configure']>[] = [
+  ['@other', true, true], ['@me', false, true], ['@me', true, false],
+];
+for (const change of changes) {
   test(`account or permission changes cancel pending deliveries: ${JSON.stringify(change)}`, async () => {
     const delivery = new DesktopNotificationDelivery();
     const generation = delivery.configure('@me', true, true);
