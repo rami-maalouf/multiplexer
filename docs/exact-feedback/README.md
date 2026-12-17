@@ -314,6 +314,8 @@ it must keep `!/.exact/diary/`.
 
 ## Sent to the Exact team
 
+Simulator comparison, 2026-12-17. Expo confirmed receipt `a72260ea-9a04-4479-a20f-f869b13ea06e` for the [approved diary](../../apps/multiplexer/.exact/diary/sent/2026-12-17-simulator-comparison.md) alone. The request included zero commands and zero attachments. The other 22 diaries, command log and cursor retained their original hashes.
+
 Current Exact migration, 2026-12-17. Expo confirmed receipt `44da0809-eb85-4654-9b81-5dc20e0a0a96` for the [approved diary](../../apps/multiplexer/.exact/diary/sent/2026-12-17-current-exact.md) alone. The request included zero commands and zero attachments. The other 22 diaries, command log and cursor retained their original hashes.
 
 Send and receipt motion, 2026-12-17. Receipt `dadad053-6e28-4d53-82c5-abd85cddc5bf` covers only the [approved diary](../../apps/multiplexer/.exact/diary/sent/2026-12-17-receipt-motion.md). The isolated request contained zero commands and zero attachments. Hashes of the other 22 diaries, command log and command cursor matched afterward.
