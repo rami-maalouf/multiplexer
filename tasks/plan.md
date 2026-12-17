@@ -4,6 +4,8 @@ Mux (formerly Multiplexer) combines many chat networks into one inbox on a serve
 
 ## Status
 
+**Migration feedback (2026-12-17).** Expo [confirmed receipt](../docs/exact-feedback/README.md#sent-to-the-exact-team) of the approved migration diary alone. The submission contained no commands or attachments.
+
 **Current Exact (2026-12-17).** Upstream `expo/exact` at `ed529cc29` contains the former Exact 3 tip. The shipping app still has 14 compiler errors per Apple target after migrating all 63 contracts and adding the clipboard grant. The [separate iPhone port](../docs/exact3.md) builds with unmodified Exact for simulator and unsigned device. It reuses MatrixCore and continues the earlier native interface from `c161de5`. Keep the shipping app, Mac build, AppDrop and build 18 on their existing host. Live test accounts, signed device behavior, notification routing, distribution and desktop parity remain open.
 
 **iPhone build 18 (2026-12-17).** The [main AppDrop](https://appdrop.app/d/nb2nfrv68c) serves `bae7612` as revision 16 with recipient signing. It contains the message motion, focused replies and receipt changes below. The original Mux installation on the iPhone 16 Pro now reports 0.1.0 build 18. [Release checks](todo.md#iphone-build-18-2026-12-17) cover both packages and the in-place update. Neither signed-in app was opened.

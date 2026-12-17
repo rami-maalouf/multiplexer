@@ -2,6 +2,8 @@
 
 ## Current Exact migration (2026-12-17)
 
+- [x] Send only the [approved migration diary](../apps/multiplexer/.exact/diary/sent/2026-12-17-current-exact.md) to Expo. Verify the [receipt](../docs/exact-feedback/README.md#sent-to-the-exact-team) and the unchanged hashes of the other 22 diaries, command log and cursor.
+
 - [x] Confirm `91afbe0b4` is an ancestor of upstream `ed529cc29`. Run all 63 shipping contracts through the migrator in a fresh directory. The compiler and Exact source checks failed on both Apple targets. The macOS plan alone passed. [Repeat the checks](../docs/exact3.md).
 - [x] Build the native iPhone port with stock Exact, MatrixCore and the vendor FFI, using SDK-specific static frameworks. Verify the development bundle, simulator signature, target architectures and unsigned device build. Keep the production bundle and sign-in data separate.
 - [x] Exercise the sample inbox, focused multiline send, return to chat, voice review and cancellation, reference jump, and a short follow-up with the keyboard open. Inspect [focused replies](evidence/iphone-current-exact-20261217/replies.png), [largest text](evidence/iphone-current-exact-20261217/large.png), [jump](evidence/iphone-current-exact-20261217/jump.png) and [delivery](evidence/iphone-current-exact-20261217/room.png). The Xcode runner reported a first-launch version mismatch. AXe drove the dedicated simulator.
