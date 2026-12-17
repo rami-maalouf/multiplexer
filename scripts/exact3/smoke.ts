@@ -24,7 +24,8 @@ function flatten(items: Element[]): Element[] {
 async function waitFor(description: string, ready: (items: Element[]) => boolean) {
   const deadline = Date.now() + 8000;
   do {
-    if (ready(flatten(JSON.parse(axe('describe-ui'))))) return;
+    const items = flatten(JSON.parse(axe('describe-ui')));
+    if (ready(items)) return items;
     await Bun.sleep(200);
   } while (Date.now() < deadline);
   throw Error('Timed out waiting for ' + description);
@@ -40,6 +41,23 @@ function receiptVisible(items: Element[]) {
 
 // refuse to enter a transcript unless this run entered the built-in fixture from the welcome screen.
 const body = 'I can bring the little camera and we can take the long way around the island after dinner. Does that work for you?';
+if (variant === 'original') {
+  // relaunch can restore the last sample screen. leave only a recognized
+  // fixture, then require the signed-out entry point on every run.
+  const room = (items: Element[]) => items.some(item =>
+    item.AXUniqueId === 'sample-composer' && item.AXLabel === 'Sample reply');
+  const inbox = (items: Element[]) => items.some(item => item.AXUniqueId === 'leave-sample');
+  const start = await waitFor('welcome or a restored sample screen', items =>
+    has('Explore sample inbox')(items) || room(items) || inbox(items));
+  if (room(start)) {
+    axe('tap', '--id', 'back', '--wait-timeout', '5');
+    await waitFor('the restored sample inbox', inbox);
+    await Bun.sleep(500);
+  }
+  if (room(start) || inbox(start)) {
+    axe('tap', '--id', 'leave-sample', '--wait-timeout', '5');
+  }
+}
 await waitFor('the signed-out welcome screen', has('Explore sample inbox'));
 tap('Explore sample inbox');
 await waitFor('the offline inbox', has('Sample Inbox'));
