@@ -325,6 +325,8 @@ it must keep `!/.exact/diary/`.
 
 ## Sent to the Exact team
 
+iOS host compatibility, 2026-12-17. Expo confirmed receipt `98959573-3b69-4283-9d5e-46565b7c7ad2` for the [approved diary](../../apps/multiplexer/.exact/diary/sent/2026-12-17-ios-host-compatibility.md) alone. The request contained zero commands and zero attachments. The hashes of the other 22 pending diaries, command log and cursor matched afterward.
+
 Original screens, 2026-12-17. Expo confirmed receipt `ac333748-2920-4b9b-af09-68ab593eaae2` for the [approved diary](../../apps/multiplexer/.exact/diary/sent/2026-12-17-original-contracts.md) alone. The request included zero commands and zero attachments. The other 22 diaries, command log and cursor retained their original hashes.
 
 Simulator comparison, 2026-12-17. Expo confirmed receipt `a72260ea-9a04-4479-a20f-f869b13ea06e` for the [approved diary](../../apps/multiplexer/.exact/diary/sent/2026-12-17-simulator-comparison.md) alone. The request included zero commands and zero attachments. The other 22 diaries, command log and cursor retained their original hashes.
