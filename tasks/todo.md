@@ -1,5 +1,18 @@
 # Mux: tasks
 
+## Focused replies and read receipts (2026-12-17)
+
+- [x] Send only the [approved reply diary](../apps/multiplexer/.exact/diary/sent/2026-12-16-reply-threads.md) in isolation. Record the [receipt](../docs/exact-feedback/README.md#sent-to-the-exact-team) and verify all other pending diaries and the log remained unchanged.
+- [x] Inspect the two focused-reply clips and both receipt screenshots. Reproduce the old direct jump, repeated sender names and disappearing read marker with fictional messages on the native iPhone host.
+- [x] Replace the stripe with a [compact reference on the original author’s side](evidence/iphone-replies-20261217/inline.png). Skip repeated text for adjacent originals. Keep the author in groups. Show the loaded descendant count for separated replies.
+- [x] Open the [focused exchange](evidence/iphone-replies-20261217/focused.png) from a quote, a count or Reply. Preserve unsent text on close. Tapping the original [centers it in the full chat](evidence/iphone-replies-20261217/jump.png). Verify [voice and multiline messages](evidence/iphone-replies-20261217/long-voice.png), the [small phone keyboard](evidence/iphone-replies-20261217/keyboard-se.png), and [retry for an unavailable original](evidence/iphone-replies-20261217/unavailable.png).
+- [x] Separate the last read outgoing message from a new delivery. Measure about 35 points of clear space from the read timestamp to the following bubble at standard text size. Check [a second reply with Reduce Motion](evidence/iphone-replies-20261217/reduced-motion.png). Never infer a quiet delivery or silenced notifications.
+- [x] Open a reference at the end of 28 additional replies. Verify the [original is visible](evidence/iphone-replies-20261217/long-start.png) on entry and the [new send is visible](evidence/iphone-replies-20261217/long-end.png) above the keyboard after scrolling. Align [same-side replies and their receipts](evidence/iphone-replies-20261217/same-side.png). Inspect the installed simulator recording at normal speed and in individual frames.
+- [x] Check nested and pending replies, native id replacement, deleted and encrypted messages, duplicate and cyclic links, and receipt changes. All 106 Bun tests passed. Strict TypeScript passed with temporary host-package declarations. Six offline Swift tests passed, including three new jump cases. The iOS typecheck used the pinned SDK.
+- [x] Compare all 162 staged contract, TypeScript and Swift sources with the project after removing the fictional conversation. Rebuild after restoring the original file dates and check the signed-out welcome screen in both the installed app and the test host.
+- [x] Run iOS verification again after the [stale fixture](../docs/exact-feedback/issues/20261209-generated-release-inputs-invalidate-development-verify.md) was removed from the installed build. All 20 native tests passed. Light, dark and relaunch checks had no findings. All 22 screens fit at the largest text size. The suite covers the signed-out and sample routes. The optional Lean check requires Lake, which was unavailable.
+- [ ] Confirm with two authorized live test devices, including an older original across a pagination boundary, and check interactive swipes on hardware. Simulator drives used the production screen with fictional data on an isolated build. No live account was used.
+
 ## iPhone message motion (2026-12-16)
 
 - [x] Send only the [approved diary](../apps/multiplexer/.exact/diary/sent/2026-12-16-message-motion.md) to the Exact team. Record the [receipt](../docs/exact-feedback/README.md#sent-to-the-exact-team) and verify the other 22 diaries and seven command entries stayed local.
