@@ -409,7 +409,9 @@ extension MatrixAccount {
     /// before it. The message's id in the chat, or nil when it is further back: the chat then
     /// shows its newest messages.
     public func showMessage(roomId: String, eventId: String, limit: Int = 1000, timeout: TimeInterval = 30) async throws -> String? {
+        guard !eventId.isEmpty else { return nil }
         let live = try await liveTimeline(roomId, limit: 20, timeout: timeout)
+        live.items.since = await chatMarks().cleared[roomId] ?? 0
         let id = try await live.show(event: eventId, context: 5, limit: limit)
         // the messages it shows now were loaded before: no change of the timeline's says so.
         if id != nil { notify(.room(roomId)) }
@@ -453,13 +455,13 @@ extension MatrixAccount {
 }
 
 extension TimelineItems {
-    /// The id the chat gives the message with this event id, if the timeline holds it.
-    func messageId(ofEvent eventId: String) -> String? {
+    // a raw event ends pagination, even if the chat does not display it.
+    func containsEvent(_ eventId: String) -> Bool {
         read { items, _ in
-            items.first { item in
+            items.contains { item in
                 if case .eventId(eventId)? = item.asEvent()?.eventOrTransactionId { return true }
                 return false
-            }?.uniqueId().id
+            }
         }
     }
 }

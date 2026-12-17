@@ -791,27 +791,26 @@ final class LiveTimeline: @unchecked Sendable {
     /// room's start, then shows from `context` messages before it (never fewer than it shows).
     /// The message's id in the chat, or nil when it is not that far back.
     func show(event eventId: String, context: Int, limit: Int) async throws -> String? {
+        guard !eventId.isEmpty else { return nil }
         await waitForFill()
         var paged = 0
-        while true {
-            if let id = items.messageId(ofEvent: eventId) {
-                let all = items.messages(), first = lock.withLock { firstShown }
-                let at = all.firstIndex { $0.id == id } ?? 0, shownFrom = all.firstIndex { $0.id == first } ?? all.count
-                if at - context < shownFrom { lock.withLock { firstShown = all[max(0, at - context)].id } }
-                return id
-            }
-            if reachedStart || paged >= limit {
+        while !items.containsEvent(eventId) {
+            if reachedStart || items.reachesCut || paged >= limit {
                 // the last page's diffs may still be on their way.
                 await items.settle()
-                guard items.messageId(ofEvent: eventId) != nil else { return nil }
-                continue
+                break
             }
+            try Task.checkCancellation()
             let resets = items.resetCount
-            let start = try await timeline.paginateBackwards(numEvents: 50)
-            paged += 50
+            let count = min(50, limit - paged)
+            let start = try await timeline.paginateBackwards(numEvents: UInt16(count))
+            paged += count
             lock.withLock { startAtReset = start ? resets : nil }
             await items.settle(quiet: 0.15, limit: 2)
         }
+        try Task.checkCancellation()
+        let rows = items.messages().map { ($0.id, $0.eventId) }
+        return lock.withLock { revealEvent(eventId, in: rows, context: context, firstShown: &firstShown) }
     }
 
     /// `show(event:)` for the read receipt's message, once per receipt: a chat whose receipt is
