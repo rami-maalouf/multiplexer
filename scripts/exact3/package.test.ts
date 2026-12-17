@@ -1,0 +1,35 @@
+import { expect, test } from 'bun:test';
+import manifest from '../../apps/mux3/app.json';
+import { metadata, simulatorID } from './package';
+
+const host = {
+  CFBundleExecutable: 'Skeleton',
+  CFBundleIdentifier: simulatorID,
+  MinimumOSVersion: '17.0',
+  UIDeviceFamily: [1, 2],
+  UIApplicationSceneManifest: { UIApplicationSupportsMultipleScenes: false },
+};
+
+test('the development bundle keeps the host scene and includes the permission prompts', () => {
+  const simulator = metadata(manifest, host, 'simulator');
+  expect(simulator).toMatchObject({ ...host, ...manifest.apple.permissions });
+  expect(simulator.CFBundleVersion).toBe(manifest.host.ios.buildNumber);
+  expect(simulator.UIStatusBarHidden).toBe(false);
+  const device = metadata(manifest, host, 'device');
+  expect(device.CFBundleIdentifier).toBe('com.ramimaalouf.multiplexer.exact3');
+  expect(device.CFBundleURLTypes).toEqual([{ CFBundleURLSchemes: ['mux3-experiment'] }]);
+});
+
+test('reject mismatched hosts and unsafe overrides before signing', () => {
+  for (const changes of [{ UIDeviceFamily: [1] }, { MinimumOSVersion: '18.0' }, { CFBundleIdentifier: 'com.ramimaalouf.multiplexer' }]) {
+    expect(() => metadata(manifest, { ...host, ...changes }, 'simulator')).toThrow();
+    expect(() => metadata(manifest, { ...host, ...changes }, 'device')).toThrow();
+  }
+  const shipping = { ...manifest, app: { ...manifest.app, id: 'com.ramimaalouf.multiplexer' } };
+  expect(() => metadata(shipping, host, 'device')).toThrow();
+  for (const override of [{ NSMicrophoneUsageDescription: ' ' }, { CFBundleExecutable: 'other' }]) {
+    const permissions = { ...manifest.apple.permissions, ...override };
+    expect(() => metadata({ ...manifest, apple: { permissions } }, host, 'device')).toThrow();
+  }
+  expect(() => metadata(manifest, host, 'macos')).toThrow();
+});
