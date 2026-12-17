@@ -1,5 +1,12 @@
 # Mux: tasks
 
+## iPhone build 18 (2026-12-17)
+
+- [x] Push `bae7612` on main. Verify the pinned Exact Apple host at `79621e7ce`, matching MatrixCore source copies and 15 passing publishing, installation and configuration tests.
+- [x] Update the [existing AppDrop](https://appdrop.app/d/nb2nfrv68c) from build 17, revision 15 to build 18, revision 16. Confirm the original bundle and recipient signing with an independent readback. The archive passed 13 checks, including GIF configuration, production push, sender photos and matching symbols. The remaining test requires a separate App Store distribution export.
+- [x] Export that same archive for the original direct installation. Verify executable UUIDs for the app, extension and three frameworks, both signatures, device profiles, shared access and development push. Install in place on the paired iPhone 16 Pro. Device metadata showed Mux 0.1.0 changing from build 17 to 18, the same identifier and no new icon. Mux 3 remained on build 1. Neither app was launched. Frame pacing on a signed-in phone remains unverified.
+- [x] Use the installed CoreDevice tools for version checks and installation. Xcode's newer device and simulator wrappers stalled in first-launch setup. Ending only those setup subprocesses let the wrappers run the installed tools and the release build complete. No system configuration was changed.
+
 ## Send and receipt motion (2026-12-17)
 
 - [x] Send only the [approved diary](../apps/multiplexer/.exact/diary/sent/2026-12-17-receipt-motion.md). Verify the [receipt](../docs/exact-feedback/README.md#sent-to-the-exact-team), empty attachment and command lists, and unchanged hashes for all 22 remaining diaries, the log and the cursor.
