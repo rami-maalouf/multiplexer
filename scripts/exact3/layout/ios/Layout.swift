@@ -122,6 +122,9 @@ private final class FadeSurface: UIView {
             // both edges meet the same backdrop. keep its blur continuous.
             paint = base
             stops = [(0, 0), (0.4, 0.12), (1, 0)]
+        case "bottom":
+            paint = base.withAlphaComponent(dark ? 0.65 : 0.6)
+            stops = [(0, 1), (0.55, 1), (0.64, 0.94), (0.73, 0.8), (0.82, 0.56), (0.91, 0.24), (1, 0)]
         default:
             paint = kind == "bottom-solid" ? base : base.withAlphaComponent(dark ? 0.6 : 0.55)
             stops = [(0, 1), (1, 0)]

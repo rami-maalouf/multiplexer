@@ -245,6 +245,10 @@ Later-lane evidence (2026-11-04): communities and Requests, finding 122; New Spa
 | 212 | A burst of edits can lose characters when the input queue fills. | About 6 minutes | P1 | [details](issues/20261217-report-refused-text-input-during-rapid.md) |
 | 213 | Keep the third line of a growing text area visible. | About 2 minutes | P2 | [details](issues/20261217-keep-the-final-line-visible-in.md) |
 | 214 | Removing a temporary bubble before a text field dismisses the keyboard. | About 6 minutes | P2 | [details](issues/20261217-preserve-focus-when-a-sibling-disappears.md) |
+| 215 | `scrollIntoView` with `offset` ignores `behavior="smooth"` on iOS and snaps in one frame. | About 15 minutes | P2 | [details](issues/20261217-honor-smooth-behavior-with-scroll-offset.md) |
+| 216 | `frame()` inside a negative-margin virtualized list is shifted upward by the route-to-list origin gap. | About 20 minutes | P2 | [details](issues/20261217-align-action-frames-inside-negative-margin-scroll.md) |
+| 217 | `GestureBridge` spring-animates `opacity` on a `swiperight` element even when `transition` lists only `translate`. | About 10 minutes | P3 | [details](issues/20261217-limit-gesture-bridge-spring-to-authored-transitions.md) |
+| 218 | `scrollFollowEnd` snaps `contentOffset` without animation when row heights change or a typing row appends. | Observed in replay | P3 | [details](issues/20261217-animate-scroll-follow-end-on-row-height-changes.md) |
 
 2026-12-12 added interrupted-drag evidence to 151 and a copied build directory reproduction to 30.
 

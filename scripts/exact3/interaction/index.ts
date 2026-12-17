@@ -58,6 +58,17 @@ export function adaptInteraction(dir: string) {
     ['use overscroll-lights, conversation-anchor', 'use overscroll-lights, conversation-anchor, bounds-reader'],
     [/(action (?:measuredInboxHeader|replyBarResized)\()width: number, /g, '$1'],
     ['  state inboxHeaderHeight = 0', '  state lastDiagnostic = ""\n  state inboxHeaderHeight = 0'],
+    ['scrollIntoView("reply-list", lastReplyKey, offset=1000000, behavior="smooth")',
+      'scrollIntoView("reply-list", lastReplyKey, block="end", behavior="smooth")'],
+    ['scrollIntoView("transcript", lastKey, offset=1000000, behavior="smooth")',
+      'scrollIntoView("transcript", lastKey, block="end", behavior="smooth")'],
+    // keep send-handoff opacity off the swipeable box so the gesture bridge does not spring-fade it.
+    [/^( +)(box id=`bubble-\$\{m\.id\}`\n(?:\1  .*\n)+?)\1  opacity=\(held == m\.id \|\| \(flying && flightId == m\.presentationId\) \? 0 : 1\)\n((?:\1  .*\n)+?)(?= +if m\.isEdited:)/m,
+      (_, indent, before, after) => indent + 'view max-width="100%" opacity=(held == m.id || (flying && flightId == m.presentationId) ? 0 : 1):\n' +
+        (indent + before + after).replace(/^(?=.)/gm, '  ')],
+    [/^( +)(box position="relative"\n(?:\1  .*\n)+?)\1  opacity=\(held == m\.id \|\| \(flying && flightId == m\.presentationId\) \? 0 : 1\)\n((?:\1  .*\n)+?)(?=\1\/\/ its transcript under it)/m,
+      (_, indent, before, after) => indent + 'view max-width="100%" opacity=(held == m.id || (flying && flightId == m.presentationId) ? 0 : 1):\n' +
+        (indent + before + after).replace(/^(?=.)/gm, '  ')],
     ['after(300, revealNow, wait=idle, max=1000)', 'after(300, revealNow)'],
     [/interactive-widget=\(top\(nav\).*\)/, 'interactive-widget="resizes-content"'],
     ['column flex-shrink=0 role="toolbar" toolbarPlacement="keyboard":', 'column flex-shrink=0:'],
@@ -67,7 +78,7 @@ export function adaptInteraction(dir: string) {
     // room for the floating bar, including its 16 point overlap when idle.
     ['(replyOrigin.available ? replyOrigin.bottom : viewport.height * 0.6)', 'viewport.height'],
     ['margin-bottom=(composerSurface.desktop ? 0 : -100)', 'margin-bottom=(composerFocus || compactHeight ? -60 : -44)'],
-    ['padding-bottom=(composerSurface.desktop ? 8 : 100)', 'padding-bottom=(composerFocus || compactHeight ? 60 : 44)'],
+    ['padding-bottom=(composerSurface.desktop ? 8 : 100)', 'padding-bottom=(composerFocus || compactHeight ? 60 : 44)\n                    scroll-padding-bottom=(composerFocus || compactHeight ? 60 : 44)'],
     ['padding-top=(sampleUnderGlass ? 162 : 8)', 'padding-top=(sampleUnderGlass ? 100 : 8)'],
     // use the text view's actual line metrics. forcing 1.25 can clip the
     // third line even when the native value contains the entire draft.
@@ -100,6 +111,14 @@ export function adaptInteraction(dir: string) {
   }
   patch('details-members.contract', [
     ['action sawMessage(id: string, e: IntersectionObserverEntry):\n    if e.isIntersecting && ', 'action sawMessage(id: string):\n    if '],
+    ['scrollIntoView("transcript", lastKey, offset=1000000, behavior="smooth")',
+      'scrollIntoView("transcript", lastKey, block="end", behavior="smooth")'],
+  ]);
+  patch('send-members.contract', [
+    ['scrollIntoView("transcript", id, offset=1000000, behavior="smooth")',
+      'scrollIntoView("transcript", id, block="end", behavior="smooth")'],
+    ['        let end = fieldBottom - field.height - 6 - (composerSurface.desktop ? 8 : 0) - below - remaining\n        let displayed = replying ? fieldBottom + row.y + row.height - field.y - field.height : row.y + row.height',
+      '        let settledField = composer.text == "" && composer.attachments.length == 0 && !viewport.accessibilityTextSize && !composerSurface.desktop ? min(field.height, 48) : field.height\n        let end = fieldBottom - settledField - 6 - (composerSurface.desktop ? 8 : 0) - below - remaining\n        let listFrame = frame("transcript")\n        let pageBounds = frame("conversation")\n        let scrollShift = !listFrame.unavailable && !pageBounds.unavailable ? max(0, pageBounds.y - listFrame.y) : 0\n        let displayed = replying ? fieldBottom + row.y + row.height - field.y - field.height : row.y + row.height + scrollShift'],
   ]);
   // the apple host resolves named theme symbols at compile time.
   const mark = read('details.contract').match(/    image \(level == 3 .*\n((?:      .*\n)+)/);

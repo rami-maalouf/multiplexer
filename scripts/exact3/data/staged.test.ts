@@ -127,6 +127,12 @@ describe.skipIf(!EXACT_ROOT || !EXACT_TS_TOOLS_DIR)('original sources on current
     const welcome = readFileSync(join(dir, 'welcome.contract'), 'utf8');
     expect(welcome).toContain('-exact-glass-tint=appearance.bubble');
     expect(welcome).toContain('assets/networks/${network}.png');
+    expect(source).toContain('scroll-padding-bottom=(composerFocus || compactHeight ? 60 : 44)');
+    expect(source).toContain('scrollIntoView("transcript", lastKey, block="end", behavior="smooth")');
+    expect(source).toContain('view max-width="100%" opacity=(held == m.id || (flying && flightId == m.presentationId) ? 0 : 1):');
+    expect(readFileSync(join(dir, 'send-members.contract'), 'utf8')).toContain('max(0, pageBounds.y - listFrame.y)');
+    expect(readFileSync(join(dir, 'send-members.contract'), 'utf8')).toContain('scrollIntoView("transcript", id, block="end", behavior="smooth")');
+    expect(readFileSync(join(dir, 'details-members.contract'), 'utf8')).toContain('scrollIntoView("transcript", lastKey, block="end", behavior="smooth")');
     expect(source).toContain('pasted=composerPaste');
     expect(source).toContain('bounds-reader measured=replyBarResized');
     expect(source).toContain('bounds-reader item=m.id exposed=sawMessage');
