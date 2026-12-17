@@ -1,0 +1,47 @@
+// the new worker calls named exports directly. retain the original overlay while
+// waiting for the corresponding matrix presentation id, including after an ack.
+import type { Args, Result, TypeScriptSources } from './app.contract.d.ts';
+import { native, storage, pending, type Outgoing } from './runtime';
+import { overlay, sources } from './legacy';
+
+type Send = 'sendMessage' | 'sendVoice';
+let serial = 0;
+
+async function enqueue<S extends Send>(source: S, args: Args<S>, send: () => Promise<Result<S>> | Result<S>) {
+  const key = args[3];
+  const id = ++serial;
+  const item = {
+    id, source, args, mutation: source === 'sendVoice' ? 'sentVoice' : 'sent',
+    answered: false, reply: undefined as Result<S> | undefined,
+    keep() { pending.set(key, item as Outgoing); },
+  };
+  item.keep();
+  try {
+    const reply = await send();
+    item.answered = true;
+    item.reply = reply;
+    if (!reply.ok && pending.get(key)?.id === id) pending.delete(key);
+    return reply;
+  } catch (error) {
+    if (pending.get(key)?.id === id) pending.delete(key);
+    throw error;
+  }
+}
+
+export const sendMessage: TypeScriptSources['sendMessage'] = (...args) =>
+  enqueue('sendMessage', args, () => sources.sendMessage(args, undefined, storage, native));
+
+export const sendVoice: TypeScriptSources['sendVoice'] = (...args) =>
+  enqueue('sendVoice', args, () => sources.sendVoice(args, undefined, storage, native));
+
+export const loadMessages: TypeScriptSources['loadMessages'] = async (...args) => {
+  const thread = await sources.loadMessages(args, undefined, storage, native);
+  // keep() can reinsert an acknowledged send while a later one is still in flight.
+  const writes = [...pending.values()].filter(w => w.args[0] === thread.room).sort((a, b) => a.id - b.id);
+  if (!writes.length) return thread;
+  for (const write of writes) {
+    const key = write.args[3];
+    if (write.answered || thread.messages.some(row => row.presentationId === key)) pending.delete(key);
+  }
+  return overlay('loadMessages', args, thread, writes) ?? thread;
+};

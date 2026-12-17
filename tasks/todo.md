@@ -2,6 +2,12 @@
 
 ## Current Exact migration (2026-12-17)
 
+- [x] Check the original app against `904e0aa8a` with a fresh copy of the tracked build 18 inputs. The baseline still has 14 import and export errors per platform. Apply adapters only in the [diagnostic copy](../docs/exact3.md#check-the-original-screens). Verify the 63 contracts, 91 TypeScript data exports, separate app identity, pending sends, voice reply and session change. The source compiler passed. The iOS check and Apple build failed before launch.
+- [x] Match the working preview to build 18 on an iPhone 17 simulator with the same local test messages. Check the idle and expanded input, light and dark appearance, reply focus, text and fill moving together, receipt position, voice cancellation and jump to the original. Compare a normal launch with the shared sample inbox and search. Check the largest Dynamic Type size separately, where pinned chats become rows and the reference needs extra space. Verify the installed executable and the sample data against the built app.
+- [x] Run the Swift model suite, 108 app tests and 50 script tests. Nine script tests require other native or signed distribution artifacts. Verify the simulator build and an unsigned device build. No live account, physical installation or distribution change.
+- [x] Send only the [original-screen diary](../apps/multiplexer/.exact/diary/sent/2026-12-17-original-contracts.md) with approval. Verify the [receipt](../docs/exact-feedback/README.md#sent-to-the-exact-team) and the hashes of the other 22 diaries, command log and cursor.
+- [ ] Resolve the 73 iOS findings, including repeated diagnostics. Check the original keyboard toolbar, paste, menus, audio, layout transitions and date picker on a host that implements them. Verify linked native modules, feedback, live messaging, notifications and the Mac separately before replacing the shipping app.
+
 - [x] Compare build 18 and the port on local iPhone 17 simulators with Expo Explore 0.23.1. Capture welcome, inbox, conversation, draft and sent states. Use matched test data for focused replies because the build 18 sample omits them. Verify the offline viewer and the simulator platform metadata required for archive detection.
 
 - [x] Send only the [approved simulator comparison diary](../apps/multiplexer/.exact/diary/sent/2026-12-17-simulator-comparison.md) to Expo. Verify the [receipt](../docs/exact-feedback/README.md#sent-to-the-exact-team) and the unchanged hashes of the other 22 diaries, command log and cursor.
@@ -12,7 +18,7 @@
 - [x] Build the native iPhone port with stock Exact, MatrixCore and the vendor FFI, using SDK-specific static frameworks. Verify the development bundle, simulator signature, target architectures and unsigned device build. Keep the production bundle and sign-in data separate.
 - [x] Exercise the sample inbox, focused multiline send, return to chat, voice review and cancellation, reference jump, and a short follow-up with the keyboard open. Inspect [focused replies](evidence/iphone-current-exact-20261217/replies.png), [largest text](evidence/iphone-current-exact-20261217/large.png), [jump](evidence/iphone-current-exact-20261217/jump.png) and [delivery](evidence/iphone-current-exact-20261217/room.png). The Xcode runner reported a first-launch version mismatch. AXe drove the dedicated simulator.
 - [x] Run the Swift model checks, 108 shipping app tests and 51 script tests. The distribution export check requires a separately signed App Store export. Record findings 198 to 202 in the [feedback index](../docs/exact-feedback/README.md).
-- [ ] Resolve the six unavailable import sites and eight missing exports for the existing UI. Verify the Mac build and production push separately. Confirm live sync, recovery, media capture, receipt timing and cold reminder routing. The designated account credentials were unavailable in this Mac's Keychain. No real account was used.
+- [ ] Verify live sync, recovery, media capture, receipt timing and cold reminder routing with designated test credentials. They were unavailable in this Mac's Keychain. No real account was used.
 
 ## iPhone build 18 (2026-12-17)
 

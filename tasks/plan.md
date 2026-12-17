@@ -4,6 +4,8 @@ Mux (formerly Multiplexer) combines many chat networks into one inbox on a serve
 
 ## Status
 
+**Build 18 on current Exact (2026-12-17).** The [original screen check](../docs/exact3.md#check-the-original-screens) now compiles the 63 migrated contracts and 91 typed data functions against upstream `904e0aa8a` with compatibility changes in a separate directory. The iOS host reports 73 errors, including repeated SVG diagnostics. It cannot yet run the original UI. The working preview still uses separate SwiftUI screens, now with the build 18 sample data, welcome and inbox layout, native text editor, glass controls, compact receipts and focused replies. Keep the production app on its pinned framework. Expo [confirmed receipt](../docs/exact-feedback/README.md#sent-to-the-exact-team) of the approved original-screen diary alone.
+
 **Simulator comparison (2026-12-17).** Expo Explore captured five matching sample screens on iOS 27.2. The full chat comparison used the same synthetic messages in both versions. The port briefly clears the composer before its outgoing bubble becomes visible in the focused reply recording. The development packager now declares the Apple platform so Explore can distinguish a simulator app from a device build. Expo [confirmed receipt](../docs/exact-feedback/README.md#sent-to-the-exact-team) of the approved comparison diary alone.
 
 **Migration feedback (2026-12-17).** Expo [confirmed receipt](../docs/exact-feedback/README.md#sent-to-the-exact-team) of the approved migration diary alone. The submission contained no commands or attachments.

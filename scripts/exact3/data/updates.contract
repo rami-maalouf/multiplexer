@@ -1,0 +1,78 @@
+  // version counters preserve simultaneous changes when the host publishes once per frame.
+  resource matrixUpdates = updates() when session.userId != "" as shape MatrixRevisions else empty()
+  task onRooms when matrixUpdates.rooms > 0 key=matrixUpdates.rooms:
+    after(1, refreshRooms)
+  action refreshRooms:
+    refresh roomList
+    refresh labelList
+    refresh requestList
+    if searching:
+      refresh found
+    if chatSearching:
+      refresh chatFound
+    if top(nav).name == "newConversation":
+      refresh conversationAccounts
+      refresh conversationContacts
+    if top(nav).name == "addSpace":
+      refresh spaceChoices
+    if memberRoom != "":
+      refresh memberDetails
+
+  task onThread when matrixUpdates.thread > 0 key=matrixUpdates.thread:
+    after(1, refreshMessages)
+  action refreshMessages:
+    if openRoom != "":
+      refresh thread
+    if aimedOpen != "":
+      refresh peek
+  task onTyping when matrixUpdates.typing > 0 key=matrixUpdates.typing:
+    after(1, refreshTyping)
+  action refreshTyping:
+    if reading:
+      refresh typing
+  task onInfo when matrixUpdates.info > 0 key=matrixUpdates.info:
+    after(1, refreshInfo)
+  action refreshInfo:
+    if infoRoom != "":
+      refresh chatInfo
+      refresh chatMembers
+      refresh chatMedia
+      refresh chatExpiry
+      if chatSearching:
+        refresh chatFound
+    if memberRoom != "":
+      refresh memberDetails
+  task onSearch when matrixUpdates.search > 0 key=matrixUpdates.search:
+    after(1, refreshSearchResults)
+  action refreshSearchResults:
+    if searching:
+      refresh found
+    if chatSearching:
+      refresh chatFound
+  task onContacts when matrixUpdates.contacts > 0 key=matrixUpdates.contacts:
+    after(1, refreshContacts)
+  action refreshContacts:
+    refresh phoneContacts
+  task onConversationContacts when matrixUpdates.conversationContacts > 0 key=matrixUpdates.conversationContacts:
+    after(1, refreshConversationContacts)
+  action refreshConversationContacts:
+    if top(nav).name == "newConversation":
+      refresh conversationContacts
+  task onProfile when matrixUpdates.profile > 0 key=matrixUpdates.profile:
+    after(1, refreshProfile)
+  action refreshProfile:
+    refresh profile
+  task onSchedule when matrixUpdates.scheduled > 0 key=matrixUpdates.scheduled:
+    after(1, refreshSchedule)
+  action refreshSchedule:
+    refresh scheduledList
+  task onBookmarks when matrixUpdates.bookmarks > 0 key=matrixUpdates.bookmarks:
+    after(1, refreshBookmarks)
+  action refreshBookmarks:
+    refresh bookmarkList
+  task onLinks when matrixUpdates.links > 0 key=matrixUpdates.links:
+    after(1, refreshLinks)
+  action refreshLinks:
+    refresh linkPreviews
+    if openRoom != "":
+      refresh thread

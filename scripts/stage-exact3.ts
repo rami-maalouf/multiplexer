@@ -6,7 +6,7 @@ const app = resolve(import.meta.dir, '../apps/multiplexer');
 // stage only versioned inputs. never copy a signing profile, local keys or native build products.
 export function stageSources(destination: string) {
   const files = Bun.spawnSync(['git', 'ls-files', '-z', '--', '*.contract', '*.ts', 'app.json',
-    'app.tamber', 'assets', 'strings', 'modules/apple', 'extensions', 'PrivacyInfo.xcprivacy'], { cwd: app });
+    'app.tamber', 'assets', 'strings', 'modules/apple', 'PrivacyInfo.xcprivacy'], { cwd: app });
   if (files.exitCode !== 0) throw new Error(files.stderr.toString() || 'could not list the tracked app sources');
   const paths = files.stdout.toString().split('\0').filter(Boolean);
   if (!paths.includes('app.contract')) throw new Error('missing tracked app.contract');
@@ -59,12 +59,7 @@ function main(args: string[]) {
   for (const name of ['contract', 'exact']) {
     if (!existsSync(join(bin, name))) throw new Error(`build the Exact 3 ${name} binary first`);
   }
-  const files = stageSources(cwd);
-  console.log(`Staging ${files.length} contracts in ${cwd}`);
-  for (const file of files) {
-    const step = Bun.spawnSync([join(bin, 'contract'), 'migrate', file], { cwd });
-    if (step.exitCode !== 0) throw new Error(`${file}: ${step.stderr}${step.stdout}`);
-  }
+  migrateSources(cwd, bin);
   // a host plan can succeed before the compiler runs. also check the full source on both targets.
   for (const target of ['ios', 'macos']) {
     const checks = [
@@ -86,6 +81,15 @@ function main(args: string[]) {
         }
       }
     }
+  }
+}
+
+export function migrateSources(cwd: string, bin: string) {
+  const files = stageSources(cwd);
+  console.log(`Staging ${files.length} contracts in ${cwd}`);
+  for (const file of files) {
+    const step = Bun.spawnSync([join(bin, 'contract'), 'migrate', file], { cwd });
+    if (step.exitCode !== 0) throw new Error(`${file}: ${step.stderr}${step.stdout}`);
   }
 }
 

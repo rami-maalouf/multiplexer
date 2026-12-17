@@ -18,7 +18,7 @@ test('an Exact 3 port starts from a separate source tree without build or accoun
     expect(config.packages).toEqual(
       expect.arrayContaining(['@exact/notifications', '@exact/clipboard']));
     expect(existsSync(join(dir, 'modules/apple/Matrix.swift'))).toBe(true);
-    for (const name of ['.env.local', '.exact', 'target', 'modules/apple/MatrixSDKFFI.xcframework']) {
+    for (const name of ['.env.local', '.exact', 'extensions', 'target', 'modules/apple/MatrixSDKFFI.xcframework']) {
       expect(existsSync(join(dir, name))).toBe(false);
     }
     expect(() => stageSources(dir)).toThrow();

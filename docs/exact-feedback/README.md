@@ -224,15 +224,16 @@ Later-lane evidence (2026-11-04): communities and Requests, finding 122; New Spa
 | 191 | Generated outputs invalidate development builds. Restoring sources with older timestamps can also leave the previous fixture in verification (2026-12-17). | One repeated iOS verify run and a 40 s drive retry | P3 | [build freshness](issues/20261209-generated-release-inputs-invalidate-development-verify.md) |
 | 192 | A mismatched installed clipboard package produces an origin schema error (reproduced 2026-12-12). | About two minutes | P3 | [package mismatch](issues/20261211-native-package-schema-mismatch.md) |
 | 193 | Pressable padding around a focused field needs its own focus retention. | About a minute | P3 | [composer focus](issues/20261212-chat-recipe-omits-focus-retention-on.md) |
-| 194 | A migrated controls screen passes the iOS build and launches into a menu error. | About 12 min | P1 | [apple-migration-accepts-menu-controls-that](issues/20261212-apple-migration-accepts-menu-controls-that.md) |
+| 194 | Migrated controls can pass the compiler and fail iOS checks or launch. | About 16 min | P1 | [apple-migration-accepts-menu-controls-that](issues/20261212-apple-migration-accepts-menu-controls-that.md) |
 | 195 | A fullscreen transition does not make the image zoomable. A native pinch needs a separate test driver. | About two minutes of lookup and a native view | P3 | [fullscreen photo](issues/20261212-a-fullscreen-photo-needs-a-native.md) |
 | 196 | The context preview example omits how to stop watching data on dismissal. | About a minute reading the popover reference and iOS host | P3 | [context preview dismissal](issues/20261213-the-context-preview-example-omits-dismissal.md) |
 | 197 | The motion recipe omits when an in-page shared element scrolls its destination into view. | About a minute reading the iOS host | P3 | [shared element scrolling](issues/20261216-shared-element-scroll.md) |
-| 198 | List replacements for removed standard module exports. | About three minutes | P3 | [details](issues/20261217-migration-exports.md) |
+| 198 | List replacements for removed exports, native context APIs and legacy syntax. | About 18 minutes | P3 | [details](issues/20261217-migration-exports.md) |
 | 199 | Expose local notification responses on cold scene connection. | About two minutes | P3 | [details](issues/20261217-notification-launch.md) |
 | 200 | Development bundles omit permission strings and the platform fields Expo Explore uses to identify simulator builds. | About three minutes | P3 | [details](issues/20261217-development-permissions.md) |
 | 201 | Document static framework discovery for Apple native views. | About three minutes | P3 | [details](issues/20261217-apple-static-frameworks.md) |
 | 202 | Identify source checks omitted from a successful macOS plan. | About one minute | P3 | [details](issues/20261217-macos-plan.md) |
+| 203 | Document the native TypeScript tool layout for Apple builds. | About one minute | P3 | [details](issues/20261217-native-typescript-tools.md) |
 
 2026-12-12 added interrupted-drag evidence to 151 and a copied build directory reproduction to 30.
 
@@ -313,6 +314,8 @@ it must keep `!/.exact/diary/`.
 | a temporary native trace rebuilds vendor bindings | several minutes | P2 | [native rebuild](issues/20261027-module-swift-recompiles-vendor-bindings.md) |
 
 ## Sent to the Exact team
+
+Original screens, 2026-12-17. Expo confirmed receipt `ac333748-2920-4b9b-af09-68ab593eaae2` for the [approved diary](../../apps/multiplexer/.exact/diary/sent/2026-12-17-original-contracts.md) alone. The request included zero commands and zero attachments. The other 22 diaries, command log and cursor retained their original hashes.
 
 Simulator comparison, 2026-12-17. Expo confirmed receipt `a72260ea-9a04-4479-a20f-f869b13ea06e` for the [approved diary](../../apps/multiplexer/.exact/diary/sent/2026-12-17-simulator-comparison.md) alone. The request included zero commands and zero attachments. The other 22 diaries, command log and cursor retained their original hashes.
 

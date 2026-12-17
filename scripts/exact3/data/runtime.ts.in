@@ -1,0 +1,39 @@
+import { ask } from 'local/matrix';
+import type { Args, FileSystem, Result, Source, Write } from './app.contract.d.ts';
+
+type Request = Record<string, unknown>;
+async function later<T = Record<string, unknown>>(request: Request): Promise<T> {
+  return JSON.parse(await ask({ request: JSON.stringify(request) })) as T;
+}
+
+export const native = { available: true, later };
+export type Outgoing = Extract<Write, { source: 'sendMessage' | 'sendVoice' }>;
+export const pending = new Map<string, Outgoing>();
+export type Storage = {
+  fs: Pick<FileSystem, 'readFile' | 'writeFile' | 'atomicWriteFile' | 'mkdir' | 'rm' | 'stat' | 'copyFile' | 'compressImage'>;
+};
+export type Sources = {
+  [S in Source]: (args: Args<S>, store: undefined, storage: Storage, module: typeof native) => Result<S> | Promise<Result<S>>;
+};
+
+// only transcripts and reminders pass through the worker. attachment bytes stay in swift.
+const write = async (op: string, path: string, data: ArrayBuffer | Uint8Array) => {
+  await later({ op, path, text: new TextDecoder().decode(data) });
+};
+
+export const storage: Storage = {
+  fs: {
+    async readFile(path) {
+      const result = await later<{ text: string } | { code: string }>({ op: 'readFile', path });
+      if ('code' in result) throw result;
+      return new TextEncoder().encode(result.text).buffer;
+    },
+    writeFile: (path, data) => write('writeFile', path, data),
+    atomicWriteFile: (path, data) => write('atomicWriteFile', path, data),
+    async mkdir(path) { await later({ op: 'mkdir', path }); },
+    async rm(path) { await later({ op: 'rm', path }); },
+    async copyFile(path, destination) { await later({ op: 'copyFile', path, destination }); },
+    stat: path => later({ op: 'stat', path }),
+    compressImage: (path, destination, options) => later({ op: 'compressImage', path, destination, ...options }),
+  },
+};

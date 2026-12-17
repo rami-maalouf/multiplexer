@@ -1,0 +1,31 @@
+type NotificationStatus = {
+  state: string,
+}
+
+type NotificationEvent = {
+  tag: string,
+  data: string,
+  token: string,
+}
+
+type InAppBrowserStatus = {
+  available: bool,
+  overApp: bool,
+}
+
+type BrowserResult = {
+  opened: bool,
+}
+
+module:
+  requires notifications.deliver
+  async notificationStatus() -> NotificationStatus
+  stream notificationSettings: NotificationStatus latest-value
+  async requestNotificationPermission() -> NotificationStatus
+  async showNotification(title: string, body: string, tag: string, data: string, showTrigger: number) -> bool
+  async closeNotification(tag: string) -> bool
+  async setAppBadge(contents: number) -> bool
+  async clearAppBadge() -> bool
+  stream notificationTaps: NotificationEvent latest-value
+  value inAppBrowserStatus: InAppBrowserStatus
+  present openBrowser(url: string) -> BrowserResult
