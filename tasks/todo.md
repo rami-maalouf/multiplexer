@@ -2,6 +2,7 @@
 
 ## iPhone message motion (2026-12-16)
 
+- [x] Send only the [approved diary](../apps/multiplexer/.exact/diary/sent/2026-12-16-message-motion.md) to the Exact team. Record the [receipt](../docs/exact-feedback/README.md#sent-to-the-exact-team) and verify the other 22 diaries and seven command entries stayed local.
 - [x] Inspect three supplied recordings frame by frame. The text narrows before the rise finishes. The old receipt fades as the new one grows below the sent bubble. The typing indicator overlaps the incoming message during the fade. Keep the recordings private.
 - [x] Coordinate the composer, scrolling, waveform and receipt. Keep message identity through local echo and server acknowledgement. Delay the transient pending label for 1.3 seconds, expose failures immediately and retain the last confirmed outgoing receipt when an incoming message arrives.
 - [x] Use one cancellable typing subscription in the visible room. Exclude self and service accounts. No new typing notices are sent. Keep the focused reply on its original side and preserve draft text on dismissal. Desktop and restored drafts retain the compact quote bar.

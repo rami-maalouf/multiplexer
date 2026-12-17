@@ -309,6 +309,8 @@ it must keep `!/.exact/diary/`.
 
 ## Sent to the Exact team
 
+Message motion, 2026-12-16. Receipt `aceba915-35ec-49f2-8eeb-f18610d5dd55` covers only the [approved diary](../../apps/multiplexer/.exact/diary/sent/2026-12-16-message-motion.md). The isolated preview matched the diary with no attachments. The other 22 diaries, all seven command entries and the command cursor stayed unchanged.
+
 Simplicity and performance audit, 2026-12-13. Receipt `54797b3f-82ba-42d4-a0ae-ce2e0a51892a` covers only the [context menu diary](../../apps/multiplexer/.exact/diary/sent/2026-12-13-resource-review.md). The other 22 diaries, four command log entries and all attachments stayed local.
 
 Welcome and sample inbox, 2026-12-13. Receipt `bf33e12f-e1f7-4771-be0b-dcf90eb22c02` covers only the [approved diary](../../apps/multiplexer/.exact/diary/sent/2026-12-13-welcome-sample.md). The other 22 diaries, four command logs and all screenshots stayed local.
