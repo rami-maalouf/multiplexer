@@ -6,7 +6,7 @@ mock.module('@exact/notifications', () => ({
   clearAppBadge: async () => {}, closeNotification: async () => {}, notificationStatus: async () => ({}),
   setAppBadge: async () => {}, showNotification: async () => {},
 }));
-const { overlay } = await import('./app.ts');
+const { answer, overlay } = await import('./app.ts');
 const args = ['room', true, 'Test room', 0, 'matrix', 'thread'] as const;
 const empty: Result<'loadMessages'> = {
   room: 'room', atStart: true, group: false, firstUnread: '', openAtUnread: false, settling: false, cached: false, messages: [],
@@ -16,6 +16,14 @@ const send = (token: string, body = 'Same text', room = 'room', replyTo = ''): W
   args: [room, body, replyTo, token, '@test:example.org', 1000], answered: false, keep() {},
 });
 const project = (base: Result<'loadMessages'>, writes: Write[]) => overlay('loadMessages', [...args], base, writes) ?? base;
+const nativeMessage = (id: string) => ({
+  id, event: '$' + id, sender: '@test:example.org', senderName: 'You', isOwn: true, time: 1000,
+  state: 'sent', body: 'Hello', audio: {}, video: {}, file: {}, reply: {}, readers: [],
+});
+const load = (messages: unknown[]) => {
+  const native = { available: true, watch() {}, later: async () => ({ atStart: true, settling: false, firstUnread: '', messages }) };
+  return answer('loadMessages', [...args], {} as never, {} as never, native as never);
+};
 
 test('send makes room immediately and identical sends have separate row identities', () => {
   const thread = project(empty, [send('send-1'), send('send-2')]);
@@ -80,7 +88,6 @@ test('a text reply can show its voice quote before the remote event arrives', ()
 });
 
 test('voice enqueue passes the prepared file and presentation id to the native queue', async () => {
-  const { answer } = await import('./app.ts');
   const later = mock(async (_request: unknown) => ({ ok: true }));
   const request = voice('voice-1', 'quoted');
   if (request.source !== 'sendVoice') throw new Error('expected a voice write');
@@ -111,4 +118,81 @@ test('the last confirmed receipt stays on its own message during a new send', ()
   const thread = project({ ...empty, messages: [old] }, [voice('voice-2'), send('send-3')]);
   expect(thread.messages.map(m => m.status)).toEqual(['Delivered', '', 'Sending…']);
   expect(thread.messages.map(m => m.ticks)).toEqual([2, 0, 0]);
+});
+
+test('a pending text or voice note breaks the read run until the reader catches up', async () => {
+  const seen = { ...nativeMessage('first'), readers: [{ name: 'Ana', time: 1100 }] };
+  const base = await load([seen]);
+  for (const write of [send('send-2'), voice('voice-2')]) {
+    const pending = project(base, [write]);
+    expect(pending.messages).toMatchObject([
+      { status: 'Read', statusTime: 1100, endsRun: true, readBreak: true },
+      { status: 'Sending…', ticks: 0, readBreak: false, isAudio: write.source === 'sendVoice' },
+    ]);
+    const echo = {
+      ...nativeMessage('second'), presentationId: pending.messages[1].presentationId,
+      audio: write.source === 'sendVoice' ? recording : {}, readers: [{ name: 'Ana', time: 1800 }],
+    };
+    expect(project(await load([seen, echo]), [write]).messages).toMatchObject([
+      { status: '', ticks: 0, endsRun: false, readBreak: false },
+      { status: 'Read', statusTime: 1800, ticks: 3, readBreak: false },
+    ]);
+  }
+  expect(base.messages[0].readBreak).toBe(false);
+});
+
+test('pending voice and nested text replies count once through both native echoes', async () => {
+  const root = nativeMessage('root');
+  const note = voice('voice-2', 'root');
+  const pending = project(await load([root]), [note]);
+  expect(pending.messages).toMatchObject([
+    { replyRoot: '$root', replyCount: 1, endsRun: true },
+    { replyRoot: '$root', replyCount: 0, replyAdjacent: true, replyOwn: true, isAudio: true },
+  ]);
+  const nativeNote = {
+    ...nativeMessage('note'), presentationId: 'voice-2', audio: recording, body: '',
+    reply: { event: '$root', body: root.body, isOwn: true },
+  };
+  const writes = [note, send('send-3', 'Thanks', 'room', '$note')];
+  const nativeText = {
+    ...nativeMessage('text'), presentationId: 'send-3', body: 'Thanks',
+    reply: { event: '$note', body: 'Voice message', isOwn: true },
+  };
+  for (const rows of [[root, nativeNote], [root, nativeNote, nativeText]]) {
+    const { messages } = project(await load(rows), writes);
+    expect(messages).toHaveLength(3);
+    expect(messages).toMatchObject([
+      { replyRoot: '$root', replyCount: 2, replyAdjacent: false },
+      { replyRoot: '$root', replyCount: 1, replyAdjacent: true, endsRun: true },
+      { replyRoot: '$root', replyCount: 0, replyAdjacent: true, replyEvent: '$note' },
+    ]);
+  }
+});
+
+test('an outstanding reply keeps its pending target when the parent gains a native id', async () => {
+  const writes = [send('send-1'), voice('voice-2', 'send-1')];
+  const parent = { ...nativeMessage('root'), presentationId: 'send-1' };
+  for (const base of [empty, await load([{ ...parent, event: '', state: 'sending' }]), await load([parent])]) {
+    const { messages } = project(base, writes);
+    expect(messages[0].replyCount).toBe(1);
+    expect(messages[1]).toMatchObject({ replyAdjacent: true, replyEvent: messages[0].event || 'send-1' });
+  }
+});
+
+test('a restored reply to older history keeps the event without inventing quote text', () => {
+  const { messages } = project(empty, [send('send-1', 'Reply', 'room', '$older')]);
+  expect(messages[0]).toMatchObject({
+    replyEvent: '$older', replyRoot: '$older', replyAdjacent: false, hasReply: false, replyBody: '',
+  });
+});
+
+test('the loaded original supplies an unresolved preview while the server loads its quote', async () => {
+  const parent = { ...nativeMessage('parent'), body: 'Fresh text', senderName: 'Ana', isOwn: false };
+  const reply = { ...nativeMessage('child'), reply: { event: '$parent' } };
+  expect((await load([parent, reply])).messages[1]).toMatchObject({
+    hasReply: true, replyBody: parent.body, replyName: 'Ana', replyOwn: false, replyRoot: '$parent',
+  });
+  expect((await load([{ ...parent, isDeleted: true }, reply])).messages[1]).toMatchObject({
+    hasReply: false, replyBody: '', replyName: '',
+  });
 });

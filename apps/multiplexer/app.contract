@@ -4,7 +4,7 @@ use ClipboardItem from "@exact/clipboard"
 use notificationclick, requestNotificationPermission, notificationStatus, NotificationStatus from "@exact/notifications"
 use EmptyState from "exact:content"
 use Appearance, AccentBadge from "./appearance.contract"
-use Balloon, BalloonBox, Face, Quote, ComposerNote from "./bubble.contract"
+use Balloon, BalloonBox, Face, Quote, ReplyCount, ComposerNote from "./bubble.contract"
 use ReplyBackdrop, ReplyFocus from "./reply-focus.contract"
 use TypingBubble from "./typing.contract"
 use ComposerRow, Attachment, chosenOf, isPicture, AddButton, AddPanel, Tray, FileBubble, UploadRing, sizeText, fileDetail from "./attach.contract"
@@ -15,10 +15,10 @@ use LabelEditor, LabelPicker from "./labels.contract"
 use ChatBar, ComposerNetwork, replyPlaceholder, composerPlaceholder from "./chat.contract"
 use MessageActions, ForwardSheet, ForwardChat, deleteMessageText from "./menu.contract"
 use EmojiSheet, EmojiRow, emojiGroupOf from "./emoji.contract"
-use Run, DayHeader, NewLine, StatusLine, ReceiptMark, JumpButton, BigEmoji, RichBalloon, LinkBalloon, LinkPreview, Sticker, VideoPoster, VideoPlayer, PhotoViewer, MediaBar, SwipeReply, seenText, videoLabel, OlderLine from "./details.contract"
+use Run, dayNumber, DayHeader, NewLine, StatusLine, ReceiptMark, JumpButton, BigEmoji, RichBalloon, LinkBalloon, LinkPreview, Sticker, VideoPoster, VideoPlayer, PhotoViewer, MediaBar, SwipeReply, seenText, videoLabel, OlderLine from "./details.contract"
 use VoiceBar, VoiceBubble, VoiceStill, VoiceButton, VoiceCancel, VoiceStop, RecordingBar, DraftBar from "./voice.contract"
 use NewConversation from "./new-conversation.contract"
-use SearchBar, SearchResults, ChatSearchResults, JumpNote from "./search.contract"
+use SearchBar, SearchResults, ChatSearchResults, JumpNote, Jump from "./search.contract"
 use SettingsScreen, Profile from "./settings.contract"
 use InfoPage, MemberPage, EditGroupSheet, CustomNameSheet, AddMemberSheet from "./info.contract"
 use ScheduledBar, ScheduledScreen, LaterSheet, laterProblem, weekdayOf from "./send-later.contract"
@@ -113,7 +113,7 @@ shape RoomList
 // video's poster ("" for none), seconds its length (0 when unknown). bigEmoji: one to three emoji
 // and nothing else, large with no bubble. balloon: a bubble shows its text (not for a photo, file,
 // video or sticker without a caption, a big emoji, or a message waiting for its key). runs: its
-// text, with its links apart. status: under the chat's newest message, "Sent", "Seen" or
+// text, with its links apart. status: under the latest read or sent message, "Read", "Sent",
 // "Delivered", "Seen" or "Seen by Ana, Ben" ("" for none); statusTime: when a direct chat's other
 // person saw it, or 0; ticks: the marks before your own status (0 none, 1 sent, 2 delivered, 3 read).
 // isDeleted: deleted for everyone, so it has no text, picture or file (no balloon). isEditable:
@@ -136,6 +136,7 @@ shape Message
   state: string
   startsGroup: bool
   endsRun: bool
+  readBreak: bool
   showName: bool
   isImage: bool
   image: string
@@ -151,8 +152,12 @@ shape Message
   hasReply: bool
   replyName: string
   replyBody: string
-  // the quoted message's event: a tap on the quote goes to it.
+  // the direct parent, its side and the oldest known ancestor of this conversation.
   replyEvent: string
+  replyOwn: bool
+  replyRoot: string
+  replyCount: number
+  replyAdjacent: bool
   reactions: Reaction[]
   isFile: bool
   fileName: string
@@ -323,7 +328,10 @@ fn within(until: number, now: number): bool = until == 0 or now < until
 fn countText(n: number): string = n > 99 ? "99+" : n.toString()
 // a chat's name and bridge networks, spoken by its selection row.
 fn chooseLabel(r: Room): string = [r.name].concat(r.networks.filter(n => n != "matrix").map(n => networkName(n))).join(", ")
-// a message in one line, for a reply bar or the forward sheet: its text, else "Photo" or its file's name.
+// compare consecutive messages in the focused conversation, even when other messages came between them.
+fn separateTimes(a: number, b: number, offset: number): bool = b - a > 3600000 or dayNumber(a, offset) != dayNumber(b, offset)
+// leave the curved connector beside a reply on the same side as its parent.
+fn replyInset(m: Message): number = m.replyRoot != "" and m.replyEvent != "" and m.replyOwn == m.isOwn and not m.isDeleted and not m.waitingForKey ? 54 : 0
 fn messageLine(m: Message): string = m.body != "" ? m.body : (m.isImage ? "Photo" : (m.isVideo ? "Video" : (m.isSticker ? "Sticker" : (m.isFile ? m.fileName : (m.isAudio ? "Voice message" : "")))))
 // a chat's composer: the one touched in this launch, else the draft kept in the account's store
 // (saved, once it is this chat's), else an empty one.
@@ -410,6 +418,7 @@ component Multiplexer
   state replyX = 0
   state replyY = 0
   state replyPhase = 0
+  state atReplyEnd = true
   resource time = exactTime() as shape Time
   resource viewport = exactViewport() as shape Viewport
   resource composerSurface = composerSurface() as shape ComposerSurface
@@ -499,10 +508,17 @@ component Multiplexer
   derive composerReady = openRoom != "" and (composers.map(c => c.room).includes(openRoom) or
     (savedDraft.room == openRoom and not pending(savedDraft) and not failed(savedDraft)))
   derive composer = composerOf(composers, openRoom, savedDraft)
-  derive replyTarget = (not composerSurface.desktop and threadShown and editing == "" and composer.replyTo != "" and not holdingSentDraft and replyVisit == `${top(nav).id}`
-    ? first(thread.messages.filter(m => m.id == composer.replyTo or m.event == composer.replyTo)) : none)
-  derive replying = replyTarget != none
-  resource replyOrigin = sendOrigin(replying and not viewport.prefersReducedMotion ? composer.replyTo : "") as shape SendOrigin else empty()
+  derive replying = not composerSurface.desktop and threadShown and editing == "" and composer.replyTo != "" and replyVisit == `${top(nav).id}/${openRoom}`
+  derive replyTarget = replying ? first(thread.messages.filter(m => m.id == composer.replyTo or m.event == composer.replyTo or m.presentationId == composer.replyTo)) : none
+  derive replyTargetId = match replyTarget { case some(m) => m.id, case none => "" }
+  derive replyRoot = match replyTarget { case some(m) => m.replyRoot != "" ? m.replyRoot : (m.event != "" ? m.event : m.presentationId), case none => replying ? composer.replyTo : "" }
+  derive replyRows = replying ? thread.messages.filter(m => m.replyRoot == replyRoot or m.event == replyRoot or m.presentationId == replyRoot) : []
+  derive lastReplyKey = match replyRows.at(-1) { case some(m) => m.presentationId, case none => "" }
+  derive missingOriginal = replying and first(replyRows.filter(m => m.event == replyRoot or m.presentationId == replyRoot)) == none
+  mutation original as shape Jump refreshes thread
+  resource replyOrigin = sendOrigin(replying ? composer.replyTo : "") as shape SendOrigin else empty()
+  state replyBarHeight = 60
+  derive replyHeight = max(84, (replyOrigin.available ? replyOrigin.bottom : viewport.height * 0.6) - replyBarHeight - (viewport.accessibilityTextSize ? 176 : 152) - (missingOriginal ? 52 : 0))
   derive unsavedComposer = composerOf(composers, unsaved, savedDraft)
   derive lastId = match thread.messages.at(-1) { case some(m) => m.id, case none => "" }
   derive lastKey = match thread.messages.at(-1) { case some(m) => m.presentationId, case none => "" }
@@ -524,7 +540,7 @@ component Multiplexer
   derive heldBig = match heldMessage { case some(m) => m.bigEmoji, case none => false }
   derive heldCanEdit = match heldMessage { case some(m) => m.isEditable and within(m.editUntil, shown), case none => false }
   derive heldCanDelete = heldOwn and (match heldMessage { case some(m) => within(m.deleteUntil, shown), case none => true })
-  derive heldRows = 2 + (heldEvent != "" ? 1 : 0) + (heldCanTranscribe ? 1 : 0) + (heldCanShare ? 1 : 0) + (heldCanForward ? 1 : 0) + (heldCanCopy ? 1 : 0) + (heldCanEdit ? 1 : 0) + (heldCanDelete ? 1 : 0)
+  derive heldRows = 1 + (heldEvent != "" ? 2 : 0) + (heldCanTranscribe ? 1 : 0) + (heldCanShare ? 1 : 0) + (heldCanForward ? 1 : 0) + (heldCanCopy ? 1 : 0) + (heldCanEdit ? 1 : 0) + (heldCanDelete ? 1 : 0)
   // the menu's height, so a message low on the screen moves up and the menu fits under it.
   derive heldMenuHeight = heldRows * (viewport.accessibilityTextSize ? 64 : 44) + 12 + (heldCanEdit or heldCanDelete ? 13 : 0)
   // at the largest text sizes the lifted copy is shorter (a photo shrinks to fit), so the menu
@@ -580,7 +596,8 @@ component Multiplexer
     after(1, reloadPeek)
   // the chat is in front, not behind its photo viewer, and the app is too.
   // a chat's kept copy is not what is new on it: reading waits for the live answer (it comes at once).
-  derive reading = top(nav).name == "room" and threadShown and not thread.cached and page.visibilityState == "visible" and not replying
+  derive liveChat = top(nav).name == "room" and threadShown and not thread.cached and page.visibilityState == "visible"
+  derive reading = liveChat and not replying
   // a chat shown from its kept copy asks for the live answer at once (R04).
   task freshenThread when threadShown and thread.cached key=openRoom
     after(1, reloadThread)
@@ -667,11 +684,13 @@ component Multiplexer
     tooLarge = ""
     if not sheet
       editing = ""
+      if replying and composer.text == "" and composer.attachments.length == 0
+        cancelReply()
   action readNow
     send markedRead = markRead(openRoom)
   action keepDraftNow
     if unsaved != "" and composers.map(c => c.room).includes(unsaved)
-      send keptDraft = saveDraft(unsaved, unsavedComposer.text, unsavedComposer.replyTo)
+      send keptDraft = saveDraft(unsaved, unsavedComposer.text, replying and unsaved == openRoom and unsavedComposer.text == "" ? "" : unsavedComposer.replyTo)
       unsaved = ""
   // the newest message is in view while its row's top is above the chat's bottom edge.
   action scrolled(x: number, y: number, e: ScrollEvent)
@@ -851,7 +870,7 @@ component Multiplexer
           // the text is the caption: it goes with the last photo or file, the reply with the first.
           observe("message.media.requested")
           send sentMedia = sendMedia(openRoom, composer.attachments, composer.text.trim(), composer.replyTo)
-          composers = withComposer(composers, Composer(composer, text="", replyTo="", attachments=[]))
+          composers = withComposer(composers, Composer(composer, text="", replyTo=(replying ? composer.replyTo : ""), attachments=[]))
           unsaved = openRoom
           tooLarge = ""
       else if composer.text.trim() != "" and not pending(sent) and not holdingSentDraft
@@ -863,7 +882,7 @@ component Multiplexer
         // end (send-members.contract's flightHold); at the end, it moves with the flight.
         let flies = not (viewport.prefersReducedMotion or frame("conversation").unavailable or frame("composer-glass").unavailable)
         if not flies
-          composers = withComposer(composers, Composer(composer, text="", replyTo=""))
+          composers = withComposer(composers, Composer(composer, text="", replyTo=(replying ? composer.replyTo : "")))
           unsaved = openRoom
       // Send keeps a keyboard that is up (its button retains the composer's focus), and raises none
       // the person put away (a drag down).
@@ -874,7 +893,7 @@ component Multiplexer
     if flightVoice and recordingRoom == flightRoom and recording == "draft" and draftRecording == sentRecording
       releaseVoiceDraft()
     else if not flightVoice and draft.text == flightDraft and draft.replyTo == flightReply
-      composers = withComposer(composers, Composer(draft, text="", replyTo=""))
+      composers = withComposer(composers, Composer(draft, text="", replyTo=(replying and flightRoom == openRoom ? flightReply : "")))
       unsaved = flightRoom
   action restoreSendDraft
     let draft = composerOf(composers, flightRoom, savedDraft)
@@ -946,31 +965,73 @@ component Multiplexer
       case none
         opening = opening
     opening = ""
-  // a swipe right on a bubble, or Reply in its menu: the open chat's composer answers it. The
-  // swipe's haptic is Exact's, at the point where letting go replies; a second one here doubled it.
+  // a reference opens the exchange without moving the transcript underneath it.
+  // swiping also raises the keyboard. tapping a reference leaves the keyboard as it was.
+  action showReplies(event: string, name: string, body: string)
+    if composerSurface.desktop or editing != ""
+      openQuoted(event)
+    else if composerReady and event != ""
+      match first(thread.messages.filter(m => m.event == event))
+        case some(m)
+          focusReply(m.event, m.id, m.isOwn ? "You" : m.senderName, messageLine(m))
+        case none
+          focusReply(event, "", name, body)
   action startReply(id: string, name: string, body: string)
-    if composerReady
-      composers = withComposer(composers, Composer(composer, replyTo=id, replyName=name, replyBody=body))
-      unsaved = openRoom
+    if editing != ""
       held = ""
-      editing = ""
-      if composerSurface.desktop
-        revealing = id
-      else
-        let balloon = frame(`message-${id}`)
-        let source = balloon.unavailable ? frame(`reply-source-${id}`) : balloon
-        replyVisit = `${top(nav).id}`
-        replyPhase = viewport.prefersReducedMotion or source.unavailable or source.provisional ? 2 : 0
-        replyX = source.x
-        replyY = source.y
+    else if composerReady
+      // matrix can attach a reply only once the selected event has a server id.
+      match first(thread.messages.filter(m => m.id == id and m.event != "" and m.state == "sent"))
+        case some(m)
+          focusReply(m.event, id, name, body)
+          focus("composer")
+        case none
+          held = ""
+  action focusReply(target: string, id: string, name: string, body: string)
+    composers = withComposer(composers, Composer(composer, replyTo=target, replyName=name, replyBody=body))
+    unsaved = openRoom
+    held = ""
+    if composerSurface.desktop
+      revealing = id
+    else
+      let balloon = frame(`message-${id}`)
+      let source = balloon.unavailable ? frame(`reply-source-${id}`) : balloon
+      atReplyEnd = true
+      replyVisit = `${top(nav).id}/${openRoom}`
+      replyPhase = viewport.prefersReducedMotion or id == "" or source.unavailable or source.provisional ? 2 : 0
+      replyX = source.x
+      replyY = source.y
+      revealing = ""
+  // page an unloaded ancestor into the live snapshot, without running the search scroll.
+  task resolveOriginal when missingOriginal and not thread.cached key=`${openRoom}/${replyRoot}`
+    after(1, loadOriginal)
+  action loadOriginal
+    send original = showMessage(openRoom, replyRoot)
+  // a keyboard toolbar's lift isn't included in frame(). sample it again once it settles.
+  task replyKeyboard when replying key=`${composerFocus}/${viewport.height}/${panel}`
+    after(360, updateReplyBounds)
+  action updateReplyBounds
+    refresh replyOrigin
+  action repliesScrolled(x: number, y: number, e: ScrollEvent)
+    let end = e.scrollHeight - e.scrollTop - e.clientHeight <= 1
+    if end != atReplyEnd
+      atReplyEnd = end
+  action replyBarResized(width: number, height: number)
+    replyBarHeight = height
+  // only reveal the selection on entry or when a paged target becomes available.
+  // following a later arrival must never pull a reader back to the original.
+  task revealSelection when replying and replyTargetId != "" key=replyTargetId
+    after(1, showSelection)
+  action showSelection
+    match replyTarget
+      case some(m)
+        scrollIntoView("reply-list", m.presentationId, block="nearest", behavior="instant")
+      case none
         revealing = ""
-      focus("composer")
-  // the selected bubble starts at the swipe, then rides the toolbar while
-  // the keyboard opens and as the reply grows to multiple lines.
   task measureReply when replying and replyPhase == 0
-    after(1, placeReply)
+    after(16, placeReply)
   action placeReply
-    let dest = frame("reply-target")
+    let dest = frame(`focus-${replyTargetId}`)
     let field = frame("composer-glass")
     let pageFrame = frame("conversation")
     if viewport.prefersReducedMotion or not replyOrigin.available or dest.unavailable or field.unavailable or pageFrame.unavailable
@@ -983,8 +1044,10 @@ component Multiplexer
     after(16, settleReply)
   action settleReply
     replyPhase = 2
-  // a tap on a reply's quote: the chat pages back to the quoted message and marks it a moment, as
-  // a found message (search-members.contract's jump). An event not known yet does nothing.
+  action revealOriginal(event: string)
+    if event != ""
+      cancelReply()
+      openQuoted(event)
   action openQuoted(event: string)
     if event != ""
       jumpRoom = openRoom
@@ -1000,7 +1063,7 @@ component Multiplexer
   action cancelReply
     replyVisit = ""
     if composerReady
-      composers = withComposer(composers, Composer(composer, replyTo=""))
+      composers = withComposer(composers, Composer(composer, text=(holdingSentDraft ? "" : composer.text), replyTo=""))
       unsaved = openRoom
   // a long press lifts the bubble where it is, with reactions above it and actions under it.
   action hold(id: string, body: string, name: string, own: bool, tail: bool)
@@ -1144,10 +1207,16 @@ component Multiplexer
       observe("message.media.queued")
     toEnd()
   action toEnd
-    scrollIntoView("transcript", lastKey, offset=1000000, behavior="smooth")
+    if replying
+      scrollIntoView("reply-list", lastReplyKey, offset=1000000, behavior="smooth")
+    else
+      scrollIntoView("transcript", lastKey, offset=1000000, behavior="smooth")
   // a send with no flight (Reduce Motion): the chat goes to the sent row at once, when it is there.
   action toSent
-    scrollIntoView("transcript", lastKey, offset=1000000, behavior="instant")
+    if replying
+      scrollIntoView("reply-list", lastReplyKey, offset=1000000, behavior="instant")
+    else
+      scrollIntoView("transcript", lastKey, offset=1000000, behavior="instant")
     sentAway = ""
   action revealNow
     let key = match first(thread.messages.filter(m => m.id == revealing)) { case some(m) => m.presentationId, case none => revealing }
@@ -1694,7 +1763,7 @@ component Multiplexer
                         image "symbol:send" font-size="min(-exact-body, 22px)" color=appearance.onFill opacity=(sampleBody.trim() == "" ? 0.45 : 1)
                 ChatBar(desktop=composerSurface.desktop, name=r.name, picture=r.avatar, initials=r.initials, network=r.network,
                   unread=sampleOthers, back=back, pinned=samplePins.includes(r.id), pin=pinExample(r.id), muted=r.muted, mute=muteExample,
-                  markUnread=unreadExample, info=explainSample, covered=false, tabs=[], shown=r.id, switchTo=openExample,
+                  markUnread=unreadExample, info=explainSample, covered=false, focused=false, close=letGo, tabs=[], shown=r.id, switchTo=openExample,
                   largeText=viewport.accessibilityTextSize, solid=viewport.prefersReducedTransparency, dark=(viewport.prefersColorScheme == "dark"))
               case none
                 button press=back buttonStyle="bordered" testId="sample-return"
@@ -1831,7 +1900,7 @@ component Multiplexer
                     // under the status bar ended in a dark line at the status bar's foot.
                     -exact-scroll-edge-effect="none"
                     testId="transcript"
-                    for m in transcriptRows key=m.presentationId
+                    for m, i in transcriptRows key=m.presentationId
                       // a found message the chat opened at is marked a moment (search-members.contract).
                       column id=`row-${m.id}` intersect=sawMessage(m.id) align-items=(m.isOwn ? "flex-end" : "flex-start") padding="1px 12px" padding-bottom=(m.endsRun ? 8 : 1)
                         background-color=(m.id == jumpedTo ? "-exact-tertiary-fill" : "transparent") transition="background-color 600ms ease"
@@ -1844,11 +1913,17 @@ component Multiplexer
                             DayHeader(time=m.time, now=shown, offset=time.utcOffset, identifier=`day-${m.id}`)
                           if m.id == newLine and newLineRoom == openRoom
                             NewLine()
+                          if m.replyEvent != "" and m.replyRoot != "" and not m.waitingForKey and not m.isDeleted
+                            Quote(name=(thread.group ? m.replyName : ""), body=(m.hasReply ? m.replyBody : "Original message"),
+                              outgoing=m.replyOwn, group=thread.group, adjacent=(m.replyAdjacent and not m.startsGroup), sameSide=(m.replyOwn == m.isOwn),
+                              press=showReplies(m.replyEvent, m.replyName, m.replyBody), message=m.id)
                           if m.showName
                             text m.senderName font="-exact-caption1" color="-exact-secondary-label" padding-left=(thread.group ? 50 : 14)
                               margin-bottom=2
                           // in a group, the sender's picture sits beside the last bubble of their run.
-                          row position="relative" max-width="80%" min-width=0 padding-left=(thread.group and not m.isOwn ? 36 : 0)
+                          row position="relative" max-width="80%" min-width=0
+                            margin-left=(m.isOwn ? 0 : replyInset(m)) margin-right=(m.isOwn ? replyInset(m) : 0)
+                            padding-left=(thread.group and not m.isOwn ? 36 : 0)
                             padding-bottom=(m.endsRun and m.balloon ? 6.65 : 0)
                             transform-origin="0% 80%"
                             animation=(entering and m.presentationId == lastKey ? (crossfadeDots ? "replaceTyping 230ms ease-out both" : "incoming 250ms cubic-bezier(.2,.8,.25,1) both") : "none")
@@ -1860,9 +1935,7 @@ component Multiplexer
                                   aria-label=`${m.senderName}, Profile` testId=`member-face-${m.id}`
                                   Face(picture=m.senderPicture, initials=m.senderInitials, size=28)
                             column id=`reply-source-${m.id}` align-items=(m.isOwn ? "flex-end" : "flex-start") gap=2 min-width=0
-                              opacity=(replying and m.id == composer.replyTo ? 0 : 1)
-                              if m.hasReply and not m.waitingForKey and not m.isDeleted
-                                Quote(name=m.replyName, body=m.replyBody, press=openQuoted(m.replyEvent), message=m.id)
+                              opacity=(replying and replyPhase > 0 and m.id == replyTargetId ? 0 : 1)
                               // a photo keeps its shape while it downloads; a tap opens it, zooming out of its box. A swipe
                               // right answers a photo, a video, a sticker or a file, as a text's bubble (SwipeReply).
                               if m.isImage
@@ -1984,6 +2057,8 @@ component Multiplexer
                                         if x.count > 1
                                           text `${x.count}` font="-exact-footnote" font-weight=600 font-variant-numeric="tabular-nums"
                                             color=(x.isMine ? "AccentColor" : "-exact-secondary-label")
+                          if m.replyCount > 0 and m.event != "" and (m.replyCount > 1 or (match transcriptRows.at(i + 1) { case some(n) => not n.replyAdjacent or n.startsGroup, case none => true }))
+                            ReplyCount(count=m.replyCount, outgoing=m.isOwn, indent=(replyInset(m) + (thread.group and not m.isOwn ? 36 : 0)), press=showReplies(m.event, m.isOwn ? "You" : m.senderName, messageLine(m)), message=m.id)
                           if m.state == "failed"
                             row gap=12 align-items="center"
                               text "Not Delivered" font="-exact-footnote" color="-exact-system-red" testId=`failed-${m.id}`
@@ -1993,9 +2068,9 @@ component Multiplexer
                                 text "Delete"
                           // keep the old slot through landing. the two measured heights trade places together.
                           StatusLine(label=seenText(m.status, m.statusTime, shown, time.utcOffset), own=m.isOwn, ticks=m.ticks, network=openNetwork,
-                            indent=(thread.group and not m.isOwn ? 36 : 0), identifier=`status-${m.presentationId}`,
+                            indent=(replyInset(m) + (thread.group and not m.isOwn ? 36 : 0)), identifier=`status-${m.presentationId}`,
                             prior=(m.presentationId == priorReceipt and flightRoom == openRoom ? seenText(priorLabel, priorTime, shown, time.utcOffset) : ""),
-                            priorTicks=priorTicks, retaining=retainReceipt, landing=(m.presentationId == flightId and landing),
+                            direct=(not thread.group), readBreak=m.readBreak, priorTicks=priorTicks, retaining=retainReceipt, landing=(m.presentationId == flightId and landing),
                             reduced=(viewport.prefersReducedMotion or flying))
                           if m.presentationId == lastKey and crossfadeDots
                             view position="absolute" top=1 left=12 aria-hidden=true pointer-events="none" animation="fadeDots 175ms ease-out both"
@@ -2052,7 +2127,7 @@ component Multiplexer
             // With the keyboard down it sits 16 points into the home indicator's band, low as Beeper's
             // (lower than the inbox's bar); the keyboard lifts it by its box less its bottom padding, so
             // with the keyboard up it still rests on the keyboard's top.
-            column inert=(held != "") flex-shrink=0 position="relative" role="toolbar" toolbarPlacement="keyboard" testId="composer-bar"
+            column inert=(held != "") flex-shrink=0 position="relative" role="toolbar" toolbarPlacement="keyboard" testId="composer-bar" resize=replyBarResized
               margin-bottom=(composerSurface.desktop or compactHeight ? 0 : -16)
               if dropProblem != "" and dropRoom == openRoom
                 row padding="6px 12px" gap=8 align-items="center"
@@ -2092,29 +2167,73 @@ component Multiplexer
                 ComposerNote(title="Editing", body=editOld, cancel=cancelEdit, cancelLabel="Cancel Editing", locked=false,
                   identifier="edit-bar", cancelIdentifier="cancel-edit")
               else if replying
-                match replyTarget
-                  case some(m)
-                    ReplyFocus(name=composer.replyName, own=m.isOwn, group=thread.group, time=m.time, now=shown, offset=time.utcOffset,
-                      shiftX=replyX, shiftY=replyY, phase=replyPhase,
-                      reduced=viewport.prefersReducedMotion, cancel=cancelReply)
-                      if m.isAudio
-                        VoiceStill(appearance=appearance, bars=m.bars, seconds=m.seconds, outgoing=m.isOwn, speed=voiceSpeed, dimmed=false,
-                          stacked=viewport.accessibilityTextSize, identifier="reply-voice")
-                      else if m.bigEmoji
-                        BigEmoji(body=m.body, dimmed=false, identifier="reply-emoji")
-                      else if m.isVideo
-                        VideoPoster(poster=m.image, width=9, ratio="4 / 3", seconds=m.seconds, dimmed=false)
-                      else if (m.isImage or m.isSticker) and m.image != ""
-                        image m.image width=148 height=140 border-radius=(m.isSticker ? 0 : 18) object-fit=(m.isSticker ? "contain" : "cover")
-                          aria-label=messageLine(m) testId="reply-picture"
+                ReplyFocus(shiftX=replyX, shiftY=replyY, phase=replyPhase, reduced=viewport.prefersReducedMotion)
+                  if missingOriginal
+                    row align-items="center" justify-content="center" gap=8 padding="6px 12px"
+                      if pending(original) or thread.cached
+                        progress aria-label="Loading original message" testId="loading-original"
                       else
-                        BalloonBox(appearance=appearance, outgoing=m.isOwn, tail=true, dimmed=false, card=false, identifier="reply-bubble")
-                          text messageLine(m) position="relative" color=(m.isOwn ? appearance.onFill : "-exact-label") white-space="pre-wrap"
-                            overflow-wrap="break-word" hyphens="none" min-width=0 line-clamp=(viewport.accessibilityTextSize ? 2 : 7)
-                  case none
-                    view
+                        text "Original message unavailable" font="-exact-footnote" color="-exact-secondary-label"
+                        button press=loadOriginal testId="retry-original"
+                          text "Retry"
+                  list id="reply-list" testId="reply-list" appearance="none" virtualized=true scroll-start="end" scrollFollowEnd=true
+                    max-height=replyHeight scroll=repliesScrolled scroll-behavior=(viewport.prefersReducedMotion ? "auto" : "smooth") -exact-scroll-edge-effect="none"
+                    for m, i in replyRows key=m.presentationId
+                      column id=`focus-row-${m.id}` align-items=(m.isOwn ? "flex-end" : "flex-start") padding="4px 12px 8px"
+                        opacity=(m.id == replyTargetId or replyPhase == 2 or viewport.prefersReducedMotion ? 1 : 0)
+                        transition=(viewport.prefersReducedMotion or m.id == replyTargetId ? "none" : "opacity 155ms 55ms ease-out")
+                        if i == 0 or (match replyRows.at(i - 1) { case some(p) => separateTimes(p.time, m.time, time.utcOffset), case none => false })
+                          DayHeader(time=m.time, now=shown, offset=time.utcOffset, identifier=`reply-time-${m.id}`)
+                        if thread.group and not m.isOwn
+                          text m.senderName font="-exact-caption1" color="-exact-secondary-label" padding="0 14px 2px"
+                        column max-width="80%" min-width=0 align-items=(m.isOwn ? "flex-end" : "flex-start") gap=2
+                          id=`focus-${m.id}` testId=`focus-${m.id}` opacity=(flying and flightId == m.presentationId ? 0 : 1)
+                          animation=(entering and m.presentationId == lastKey ? "incoming 250ms cubic-bezier(.2,.8,.25,1) both" : "none")
+                          if m.isAudio
+                            VoiceBubble(appearance=appearance, bars=m.bars, seconds=m.seconds, outgoing=m.isOwn, current=(voicePlaying == m.id and voiceRoom == openRoom),
+                              playing=(voicePlaying == m.id and voiceRoom == openRoom and not voicePaused and voiceSrc != ""),
+                              loading=(voicePlaying == m.id and voiceSrc == "" and not failed(voiceFile)), time=voiceTime, speed=voiceSpeed,
+                              dimmed=(m.state == "sending"), stacked=viewport.accessibilityTextSize, play=playVoice(m.id), speedUp=speedUp,
+                              scrub=(scrubbing and scrubOn == m.id ? scrubAt : -1), scrubDown=scrubDown(m.id, `focused-voice-${m.id}-wave`),
+                              scrubTap=scrubLand(m.id, m.seconds), scrubDrag=scrubDrag(m.id, `focused-voice-${m.id}-wave`), scrubDrop=scrubDrop(m.id, m.seconds),
+                              identifier=`focused-voice-${m.id}`)
+                          if not m.isAudio or m.body != ""
+                            button appearance="none" press=revealOriginal(m.event) retainFocus=true disabled=(m.event == "")
+                              testId=`show-in-chat-${m.id}` aria-label=`Show in chat: ${messageLine(m)}` max-width="100%" min-width=0
+                              display="flex" flex-direction="column" align-items=(m.isOwn ? "flex-end" : "flex-start") gap=2 text-align="start"
+                              if m.waitingForKey or m.isDeleted
+                                text (m.isDeleted ? "Message deleted" : "Waiting for this message") padding="8px 14px 9px" border-radius=20
+                                  font-style="italic" background-color="-exact-fill" color="-exact-secondary-label"
+                              else if m.bigEmoji
+                                BigEmoji(body=m.body, dimmed=false, identifier=`focused-emoji-${m.id}`)
+                              else
+                                if m.isVideo
+                                  VideoPoster(poster=m.image, width=m.photoWidth, ratio=(m.imageWidth > 0 and m.imageHeight > 0 ? `${m.imageWidth} / ${m.imageHeight}` : "16 / 9"), seconds=m.seconds, dimmed=false)
+                                else if (m.isImage or m.isSticker) and m.image != ""
+                                  image m.image width=`${m.photoWidth}rem` max-width="100%" aspect-ratio=(m.imageWidth > 0 and m.imageHeight > 0 ? `${m.imageWidth} / ${m.imageHeight}` : "4 / 3")
+                                    border-radius=(m.isSticker ? 0 : 18) object-fit="contain" aria-label=messageLine(m)
+                                else if m.isFile
+                                  FileBubble(appearance=appearance, name=m.fileName, size=m.fileSize, outgoing=m.isOwn, progress=m.progress, opening=false, stacked=viewport.accessibilityTextSize)
+                                if m.body != "" or ((m.isImage or m.isSticker) and m.image == "")
+                                  Balloon(appearance=appearance, outgoing=m.isOwn, tail=true, dimmed=false, body=messageLine(m), identifier=`focused-text-${m.id}`)
+                          if m.isAudio and m.body == "" and m.event != ""
+                            button appearance="none" press=revealOriginal(m.event) retainFocus=true testId=`show-in-chat-${m.id}` min-height=44 margin="-8px 10px"
+                              text "Show in Chat" font="-exact-caption1" color="AccentColor"
+                        if m.balloon
+                          view height=6.65
+                        if m.state == "failed"
+                          row gap=12 align-items="center"
+                            text "Not Delivered" font="-exact-footnote" color="-exact-system-red"
+                            button press=retry(m.id) disabled=pending(retried) testId=`focus-retry-${m.id}`
+                              text "Try Again"
+                        StatusLine(label=seenText(m.status, m.statusTime, shown, time.utcOffset), own=m.isOwn, ticks=m.ticks, network=openNetwork,
+                          indent=0, identifier=`focus-status-${m.presentationId}`, direct=(not thread.group),
+                          readBreak=(m.ticks == 3 and not thread.group and (match replyRows.at(i + 1) { case some(n) => n.isOwn and not separateTimes(m.time, n.time, time.utcOffset), case none => false })),
+                          prior=(m.presentationId == priorReceipt and flightRoom == openRoom ? seenText(priorLabel, priorTime, shown, time.utcOffset) : ""),
+                          priorTicks=priorTicks, retaining=retainReceipt, landing=(m.presentationId == flightId and landing),
+                          reduced=(viewport.prefersReducedMotion or flying))
               else if composer.replyTo != "" and not holdingSentDraft
-                ComposerNote(title=`Replying to ${composer.replyName}`, body=composer.replyBody, cancel=cancelReply, cancelLabel="Cancel Reply",
+                ComposerNote(title=(thread.group ? `Replying to ${composer.replyName}` : "Replying"), body=composer.replyBody, cancel=cancelReply, cancelLabel="Cancel Reply",
                   locked=(not composerReady), identifier="reply-bar", cancelIdentifier="cancel-reply")
               // "+" on the left, the field, and the voice button or Send on the right, each its own glass,
               // as Beeper has them. While recording or as a draft: X replaces "+", Stop or Send replaces
@@ -2178,7 +2297,7 @@ component Multiplexer
                     else
                       textarea id="composer" key=composeKey paste=composerPaste disabled=(not composerReady) value=(editing != "" ? editText : composer.text) input=editDraft focus=composerFocused blur=composerBlurred rows=1 field-sizing="content" max-height=(viewport.accessibilityTextSize ? 240 : 140)
                         placeholder=(replying and composer.attachments.length == 0 ? "Reply" : composerPlaceholder(openNetwork, composer.attachments.length > 0, viewport.accessibilityTextSize))
-                        aria-label=(replying ? `Replying to ${composer.replyName}` : replyPlaceholder(openNetwork)) testId="composer" flex=1 min-width=0 padding="13px 0"
+                        aria-label=(replying ? (thread.group ? `Replying to ${composer.replyName}` : "Reply") : replyPlaceholder(openNetwork)) testId="composer" flex=1 min-width=0 padding="13px 0"
                         border="none" background-color="transparent" line-height=1.25
                   // Send (or an edit's checkmark): the accent's liquid glass (a tinted glass view), 32
                   // points, 8 from the field's end and bottom, over the field's right padding. It floats:
@@ -2228,7 +2347,7 @@ component Multiplexer
             ChatBar(desktop=composerSurface.desktop, name=openName, picture=(match openRoomInfo { case some(r) => r.avatar, case none => "" }),
               initials=(match openRoomInfo { case some(r) => r.initials, case none => "" }), network=openNetwork,
               unread=otherUnread, back=back, pinned=openPinned, pin=togglePinOpen, muted=openMuted, mute=toggleMuteOpen,
-              markUnread=markUnreadOpen, info=openInfo, covered=(held != ""),
+              markUnread=markUnreadOpen, info=openInfo, covered=(held != ""), focused=replying, close=cancelReply,
               tabs=(match openMerge { case some(m) => m.mergeRooms, case none => [] }), shown=openRoom, switchTo=switchMerged,
               largeText=viewport.accessibilityTextSize, solid=viewport.prefersReducedTransparency,
               dark=(viewport.prefersColorScheme == "dark"))
@@ -2318,7 +2437,7 @@ component Multiplexer
                   // the emoji sheet hides the actions, as Beeper's does: they would show through it.
                   if top(nav).name != "reactions"
                     MessageActions(motion=menuPopMotion, origin=(heldOwn ? "100% 0%" : "0% 0%"), maxHeight=heldMenuRoom, canShare=heldCanShare, canForward=heldCanForward, canCopy=heldCanCopy, canEdit=heldCanEdit, canDelete=heldCanDelete,
-                      canBookmark=(heldEvent != ""), bookmarked=heldBookmarked,
+                      hasEvent=(heldEvent != ""), bookmarked=heldBookmarked,
                       reply=startReply(held, heldName, heldBody), share=shareHeld, forward=forwardHeld, copy=copyHeld, canTranscribe=heldCanTranscribe, transcribe=transcribeHeld,
                       markUnread=markUnreadOpen, bookmark=toggleBookmarkHeld, edit=startEdit, delete=askDeleteMessage)
       // a choice of Send Later's menu the server refused.

@@ -1,3 +1,4 @@
+import { withReplyThreads } from './reply-threads.ts';
 import type { Answer, Overlay, Result, Sources, Storage } from './app.contract.d.ts';
 import { ClipboardItem, write } from '@exact/clipboard';
 import { clearAppBadge, closeNotification, notificationStatus, setAppBadge, showNotification } from '@exact/notifications';
@@ -232,7 +233,7 @@ const namesText = (names: string[]): string =>
       : `${names.slice(0, 2).join(', ')} and ${names.length - 2} others`;
 /** What shows under the chat's newest message: yours says "Sending…" until our server has it,
  * then "Sent" until its bridge reports that it reached the other person's device ("Delivered"; only some networks
- * report it) or someone reads it; then a direct chat says "Seen" (with the time the view writes)
+ * report it) or someone reads it; then a direct chat says "Read" (with the time the view writes)
  * and a group "Seen by" who. Under another person's, a group says who else has seen it.
  * ticks: the receipt level before your own message's status: 0 none (sending, failed, or not yours),
  * 1 sent, 2 delivered, 3 read. */
@@ -242,7 +243,7 @@ export const statusOf = (m: Pick<MessagesAnswer['messages'][number], 'isOwn' | '
     if (m.state === 'sending') return { status: 'Sending…', statusTime: 0, ticks: 0 };
     if (m.state !== 'sent') return none;
     if (m.readers.length === 0) return m.isDelivered ? { status: 'Delivered', statusTime: 0, ticks: 2 } : { status: 'Sent', statusTime: 0, ticks: 1 };
-    if (!group) return { status: 'Seen', statusTime: m.readers.reduce((time, r) => Math.max(time, r.time), 0), ticks: 3 };
+    if (!group) return { status: 'Read', statusTime: m.readers.reduce((time, r) => Math.max(time, r.time), 0), ticks: 3 };
   }
   if (!group || m.readers.length === 0) return none;
   const named = m.readers.map((r) => r.name).filter((n) => n !== '');
@@ -357,12 +358,16 @@ function threadOf(answer: MessagesAnswer, roomId: string, isDirect: boolean, roo
     const group = !isDirect && answer.messages.some((m) => !m.isOwn && m.senderName !== roomName);
     // a reply from someone else or an upload in progress doesn't supersede an outgoing receipt.
     const confirmed = answer.messages.findLast(m => m.isOwn && m.state === 'sent');
+    // the read marker stays at the last message the other person has seen.
+    const lastRead = group ? undefined : answer.messages.findLast(m => m.isOwn && m.state === 'sent' && m.readers.length > 0);
     const messages = answer.messages.map((m, i) => {
       const before = answer.messages[i - 1];
       const after = answer.messages[i + 1];
       const startsGroup = before === undefined || !sameMessageGroup(before.time, m.time, utcOffset);
       // a run is one sender's messages in a row; its last bubble has the tail and the sender's picture.
-      const endsRun = after === undefined || after.sender !== m.sender || !sameMessageGroup(m.time, after.time, utcOffset);
+      const continues = after && after.sender === m.sender && sameMessageGroup(m.time, after.time, utcOffset);
+      const readBreak = m === lastRead && !!continues;
+      const endsRun = !continues || readBreak || !!after?.reply.event;
       // a group chat names the sender above the first message of each run.
       const showName = group && !m.isOwn && (startsGroup || before.sender !== m.sender);
       const isVideo = m.video.duration !== undefined;
@@ -373,10 +378,10 @@ function threadOf(answer: MessagesAnswer, roomId: string, isDirect: boolean, roo
       const tall = m.isSticker ? STICKER_SIDE : PHOTO_MAX_HEIGHT;
       const media = m.isImage || m.file.name !== undefined || isVideo || m.isSticker || isAudio;
       const bigEmoji = !media && !m.waitingForKey && isBigEmoji(m.body);
-      const status = m === confirmed || !after ? statusOf(m, group) : { status: '', statusTime: 0, ticks: 0 };
+      const status = m === confirmed || m === lastRead || !after ? statusOf(m, group) : { status: '', statusTime: 0, ticks: 0 };
       return {
         id: m.id, presentationId: m.presentationId || m.id, event: m.event, sender: m.sender, senderName: m.senderName, senderInitials: initials(m.senderName), senderPicture: m.senderPicture,
-        body: m.body, time: m.time, isOwn: m.isOwn, state: m.state, startsGroup, endsRun, showName,
+        body: m.body, time: m.time, isOwn: m.isOwn, state: m.state, startsGroup, endsRun, readBreak, showName,
         isImage: m.isImage && !m.isSticker, image: isVideo ? m.poster : m.image, imageWidth: width, imageHeight: height,
         isVideo, seconds: isAudio ? secondsOf(m.audio.duration ?? 0) : Math.round((m.video.duration ?? 0) / 1000),
         isSticker: m.isSticker, bigEmoji, isAudio, bars: isAudio ? barsOf(m.audio.waveform ?? []) : [], audioKey: m.audio.key ?? '',
@@ -386,8 +391,7 @@ function threadOf(answer: MessagesAnswer, roomId: string, isDirect: boolean, roo
         waitingForKey: m.waitingForKey, isEdited: m.isEdited, reactions: m.reactions,
         isDeleted: m.isDeleted, isEditable: m.isEditable,
         editUntil: editUntil(network, m.time), deleteUntil: deleteUntil(network, m.time),
-        // a reply shows who wrote what it answers once that message is loaded; until then, or if
-        // it cannot load, no quote shows rather than an empty one.
+        replyOwn: m.reply.isOwn ?? false,
         hasReply: (m.reply.body ?? '') !== '',
         replyName: m.reply.isOwn ? 'You' : (m.reply.senderName ?? ''),
         replyBody: m.reply.body ?? '',
@@ -398,7 +402,7 @@ function threadOf(answer: MessagesAnswer, roomId: string, isDirect: boolean, roo
     });
     const withCards = messages.map((m) => ({ ...m, card: cards.get(m.previewUrl) ?? noCard }));
     return { room: roomId, atStart: answer.atStart, group, firstUnread: answer.firstUnread,
-      openAtUnread: opening && answer.firstUnread !== '', settling: answer.settling, cached, messages: withCards };
+      openAtUnread: opening && answer.firstUnread !== '', settling: answer.settling, cached, messages: withReplyThreads(withCards) };
 }
 
 // the web has no Matrix SDK: it shows the sign-in screen and refuses to sign in.
@@ -1020,14 +1024,15 @@ export const overlay: Overlay = (source, args, answer, writes): ReturnType<Overl
     if (room !== roomId || messages.some(m => m.presentationId === presentationId)) continue;
     if (write.answered && !write.reply?.ok) continue;
     if (write.answered) write.keep();
-    const quote = messages.find(m => m.id === replyTo || (replyTo !== '' && m.event === replyTo));
+    const quote = replyTo ? messages.find(m => m.event === replyTo) ?? messages.find(m => m.id === replyTo || m.presentationId === replyTo) : undefined;
     const quoteBody = quote && (quote.body || (quote.isAudio ? 'Voice message' : quote.isImage ? 'Photo'
       : quote.isVideo ? 'Video' : quote.isSticker ? 'Sticker' : quote.fileName));
     const raw: MessagesAnswer['messages'][number] = {
       id: presentationId, presentationId, event: '', sender, senderName: 'You', senderPicture: '',
       body: typeof content === 'string' ? content : '', time, isOwn: true, state: 'sending', isImage: false, image: '', imageWidth: 0, imageHeight: 0,
       waitingForKey: false, isEdited: false, isDeleted: false, isEditable: false,
-      reply: quote ? { senderName: quote.senderName, body: quoteBody, isOwn: quote.isOwn, event: quote.event } : {},
+      reply: quote ? { senderName: quote.senderName, body: quoteBody, isOwn: quote.isOwn, event: quote.event || quote.presentationId || quote.id }
+        : replyTo.startsWith('$') ? { event: replyTo } : {},
       file: {}, progress: -1, reactions: [], isSticker: false, video: {}, poster: '', readers: [],
       audio: typeof content === 'string' ? {} : { isVoice: true, duration: content.duration, waveform: content.waveform },
     };
@@ -1036,8 +1041,9 @@ export const overlay: Overlay = (source, args, answer, writes): ReturnType<Overl
     const sameGroup = previous && sameMessageGroup(previous.time, time, utcOffset);
     outgoing.startsGroup = !sameGroup;
     messages = messages.map((m, i) => i === messages.length - 1
-      ? { ...m, ...(m.ticks ? {} : { status: '', statusTime: 0 }), endsRun: !(sameGroup && m.sender === sender) } : m);
+      ? { ...m, ...(m.ticks ? {} : { status: '', statusTime: 0 }), readBreak: !thread.group && m.ticks === 3 && !!sameGroup,
+          endsRun: !!raw.reply.event || (!thread.group && m.ticks === 3) || !(sameGroup && m.sender === sender) } : m);
     messages = [...messages, outgoing];
   }
-  return messages === thread.messages ? undefined : { ...thread, messages };
+  return messages === thread.messages ? undefined : { ...thread, messages: withReplyThreads(messages) };
 };

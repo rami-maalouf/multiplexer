@@ -28,8 +28,8 @@ fn dayName(t: number, now: number, offset: number): string = dayNumber(now, offs
 // when a direct chat's other person saw the newest message: "4:42 PM" today, "yesterday", the
 // weekday, then the date.
 fn seenWhen(t: number, now: number, offset: number): string = dayNumber(now, offset) - dayNumber(t, offset) < 1 ? formatTime(t, offset, "short") : (dayNumber(now, offset) - dayNumber(t, offset) == 1 ? "yesterday" : dayName(t, now, offset))
-// "Seen 4:42 PM" in a direct chat once the time is known; else the status as it is.
-fn seenText(status: string, t: number, now: number, offset: number): string = status == "Seen" and t > 0 ? `Seen ${seenWhen(t, now, offset)}` : status
+// "Read 4:42 PM" in a direct chat once the time is known; else the status as it is.
+fn seenText(status: string, t: number, now: number, offset: number): string = status == "Read" and t > 0 ? `Read ${seenWhen(t, now, offset)}` : status
 fn twoDigits(n: number): string = n < 10 ? `0${n}` : `${n}`
 // a video's length as a player shows it: "0:42", "1:05:03".
 fn lengthText(s: number): string = s >= 3600 ? `${floor(s / 3600)}:${twoDigits(floor(s / 60) % 60)}:${twoDigits(s % 60)}` : `${floor(s / 60)}:${twoDigits(s % 60)}`
@@ -74,7 +74,7 @@ component ReceiptMark
       width=`${size}em` height=`${size}em` flex-shrink=0 scale=(bare ? 0.8 : 1)
       color="-exact-secondary-label" aria-hidden=(label == "") aria-label=label testId=identifier
 
-// under the newest message: "Sending…", "Sent", "Delivered", "Seen 4:42 PM" or "Seen by Ana, Ben", on its
+// under the newest message: "Sending…", "Sent", "Delivered", "Read 4:42 PM" or "Seen by Ana, Ben", on its
 // sender's side; before your own, its receipt mark.
 component StatusLine
   props
@@ -85,6 +85,8 @@ component StatusLine
     indent: number
     identifier: string
     prior: string
+    direct: bool
+    readBreak: bool
     priorTicks: number
     retaining: bool
     landing: bool
@@ -94,21 +96,27 @@ component StatusLine
   derive reserved = (label != "" or (previous and retaining)) and not (landing and retaining)
   derive visible = reserved and not landing
   derive mark = previous ? priorTicks : ticks
+  derive caption = previous ? prior : (label == "" ? "Sent" : label)
   action measure(width: number, height: number)
     measuredHeight = height
   view
-    column align-self="stretch" height=(reserved ? measuredHeight : 0) flex-shrink=0 overflow="hidden"
+    column align-self="stretch" height=(reserved ? measuredHeight + (readBreak ? 23 : 0) : 0) flex-shrink=0 overflow="hidden"
       transition=(reduced ? "none" : "height 220ms 55ms cubic-bezier(.22,.72,.25,1)")
       // a status of two lines (a group's readers, large text) starts each line after the mark.
       row id=identifier resize=measure font="-exact-caption1" align-items="baseline" gap="0.3em"
         align-self=(own ? "flex-end" : "flex-start") flex-shrink=0 opacity=(visible ? 1 : 0) aria-hidden=(not visible)
         scale=(visible or previous ? 1 : 0.22) transform-origin="50% 50%"
         transition=(reduced ? "none" : (visible ? "opacity 180ms ease-out, scale 420ms cubic-bezier(.24,.56,.32,1)" : "opacity 115ms ease-out"))
-        padding=(own ? "3px 6px 0 0" : `3px 0 0 ${indent + 6}px`) max-width="80%" box-sizing="border-box"
-        if mark > 0
+        padding=(own ? (direct ? `0 ${indent + 20}px 0 0` : `3px ${indent + 6}px 0 0`) : `3px 0 0 ${indent + 6}px`) max-width="80%" box-sizing="border-box"
+        if mark > 0 and not direct
           ReceiptMark(level=mark, network=network, size=1.0, label="", identifier=`${identifier}-ticks`)
-        text (previous ? prior : (label == "" ? "Sent" : label)) font="-exact-caption1" color="-exact-secondary-label" min-width=0
-          text-align=(own and ticks == 0 ? "end" : "start") testId="status"
+        if direct and caption.startsWith("Read ")
+          text font="-exact-caption1" color="-exact-secondary-label" min-width=0 testId="status"
+            text "Read" font-weight=600 color="-exact-secondary-label"
+            text caption.slice(4) color="-exact-secondary-label"
+        else
+          text caption font="-exact-caption1" color="-exact-secondary-label" min-width=0
+            font-weight=(direct and mark > 0 ? 600 : 400) text-align=(own and ticks == 0 ? "end" : "start") testId="status"
 
 // the jump to the newest message, bottom right over the chat while it is out of view, with how
 // many messages are unread ("23" and an arrow, as Beeper has it); the arrow alone when none are.

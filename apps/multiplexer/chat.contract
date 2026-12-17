@@ -43,6 +43,8 @@ component ChatBar
     info: action
     // a held message's menu covers the bar.
     covered: bool
+    focused: bool
+    close: action
     // a merged chat's rooms (none for any other chat), the one shown, and a tap on another.
     tabs: MergeTab[]
     shown: string
@@ -94,12 +96,13 @@ component ChatBar
         // whatever Back's count, until a long name needs that room.
         row position="relative" padding="62px 16px 0" align-items="flex-start"
           view flex="1 1 0" display="flex" justify-content="flex-start"
-            // the edge swipe presses it too: its id is the screen's Back.
-            button id="back" press=back buttonStyle="glass" min-width=44 height=44 flex-shrink=0 pointer-events="auto"
-              aria-label=(unread > 0 ? `Back, ${unread} unread ${unread == 1 ? "chat" : "chats"}` : "Back") testId="back"
-              image "symbol:back" font-size=labelSize
-              if unread > 0
-                text unreadText(unread) font-size=labelSize
+            if not focused
+              // the edge swipe presses it too: its id is the screen's Back.
+              button id="back" press=back buttonStyle="glass" min-width=44 height=44 flex-shrink=0 pointer-events="auto"
+                aria-label=(unread > 0 ? `Back, ${unread} unread ${unread == 1 ? "chat" : "chats"}` : "Back") testId="back"
+                image "symbol:back" font-size=labelSize
+                if unread > 0
+                  text unreadText(unread) font-size=labelSize
           // nothing in the middle until the chat's name is known (the list still loads).
           if name != ""
             // the title, and a merged chat's networks under it.
@@ -122,7 +125,7 @@ component ChatBar
                     line-clamp=(largeText ? 2 : 1)
                     testId="chat-name"
               // a merged chat: its networks under the name, the one shown chosen; a tap shows that network's chat.
-              if tabs.length > 1
+              if not focused and tabs.length > 1
                 row role="tablist" aria-label="Network" gap=4 margin-top=6 padding=3 border-radius=25 backgroundMaterial="glass"
                   pointer-events="auto" justify-content="center" max-width="100%" box-sizing="border-box" testId="merge-tabs"
                   for t in tabs key=t.id
@@ -136,11 +139,16 @@ component ChatBar
                         text networkName(t.network) font="-exact-footnote" font-size="min(-exact-footnote, 17px)" font-weight=(t.id == shown ? 600 : 400)
                           line-clamp=1 min-width=0 color="-exact-label"
           view flex="1 1 0" display="flex" justify-content="flex-end"
-            button popovertarget="chat-actions" buttonStyle="glass" width=44 height=44 flex-shrink=0 pointer-events="auto"
-              aria-label="More" testId="chat-more"
-              // three dots alone in the glass, as iOS's bar buttons (not ellipsis.circle, a ring in a ring).
-              // capped as Back's chevron, so the two stay one weight at the accessibility sizes.
-              image "symbol:ellipsis" font-size=labelSize
+            if focused
+              button id="back" press=close buttonStyle="glass" width=44 height=44 flex-shrink=0 pointer-events="auto"
+                aria-label="Close Replies" testId="cancel-reply" retainFocus=true
+                image "symbol:close" font-size=labelSize
+            else
+              button popovertarget="chat-actions" buttonStyle="glass" width=44 height=44 flex-shrink=0 pointer-events="auto"
+                aria-label="More" testId="chat-more"
+                // three dots alone in the glass, as iOS's bar buttons (not ellipsis.circle, a ring in a ring).
+                // capped as Back's chevron, so the two stay one weight at the accessibility sizes.
+                image "symbol:ellipsis" font-size=labelSize
     // the inbox's actions that suit an open chat, in Beeper's order; the chat's info page adds the rest.
     column id="chat-actions" popover="auto" role="menu" pointer-events="auto"
       button press=pin popovertarget="chat-actions" popovertargetaction="hide" testId="chat-pin"

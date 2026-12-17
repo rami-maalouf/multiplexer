@@ -257,7 +257,8 @@ members Multiplexer
           sentMilliseconds = draftMilliseconds
           beginSendFlight(sendId, true)
           send sentVoice = sendVoice(openRoom, d, composer.replyTo, sendId, session.userId, shown)
-          cancelReply()
+          if not replying
+            cancelReply()
           if voicePlaying == "draft"
             stopVoiceNow()
           if viewport.prefersReducedMotion or frame("conversation").unavailable or frame("composer-glass").unavailable

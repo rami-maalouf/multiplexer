@@ -5,7 +5,7 @@ mock.module('@exact/notifications', () => ({
   clearAppBadge: async () => {}, closeNotification: async () => {}, notificationStatus: async () => ({}),
   setAppBadge: async () => {}, showNotification: async () => {},
 }));
-const { statusOf } = await import('./app.ts');
+const { answer, statusOf } = await import('./app.ts');
 const own = { isOwn: true, state: 'sent', readers: [] as { name: string; time: number }[], isDelivered: false };
 const ana = { name: 'Ana', time: 2000 }, ben = { name: 'Ben', time: 3000 };
 
@@ -19,9 +19,9 @@ test('a delivery report advances the receipt to delivered', () => {
   expect(statusOf({ ...own, isDelivered: true }, true)).toEqual({ status: 'Delivered', statusTime: 0, ticks: 2 });
 });
 
-test('a read own message is seen, delivered or not', () => {
-  expect(statusOf({ ...own, readers: [ana] }, false)).toEqual({ status: 'Seen', statusTime: 2000, ticks: 3 });
-  expect(statusOf({ ...own, isDelivered: true, readers: [ana, ben] }, false)).toEqual({ status: 'Seen', statusTime: 3000, ticks: 3 });
+test('a read own message has a read receipt, delivered or not', () => {
+  expect(statusOf({ ...own, readers: [ana] }, false)).toEqual({ status: 'Read', statusTime: 2000, ticks: 3 });
+  expect(statusOf({ ...own, isDelivered: true, readers: [ana, ben] }, false)).toEqual({ status: 'Read', statusTime: 3000, ticks: 3 });
   expect(statusOf({ ...own, readers: [ana, ben] }, true)).toEqual({ status: 'Seen by Ana and Ben', statusTime: 0, ticks: 3 });
 });
 
@@ -39,7 +39,6 @@ test("another person's message never has an outgoing receipt", () => {
 });
 
 test('a direct reply keeps the outgoing marker and a fast acknowledgement transfers it once', async () => {
-  const { answer } = await import('./app.ts');
   const raw = (id: string, isOwn: boolean) => ({
     ...own, id, event: id, sender: isOwn ? 'me' : 'other', senderName: 'Name', isOwn, time: 4000,
     body: 'Message', audio: {}, video: {}, file: {}, reply: {},
@@ -63,7 +62,6 @@ test('a direct reply keeps the outgoing marker and a fast acknowledgement transf
 });
 
 test('leaving the foreground stops the typing listener without sending a typing notice', async () => {
-  const { answer } = await import('./app.ts');
   const watch = mock((_key: string) => {});
   const later = mock(async ({ roomId }: { op: string; roomId: string }) => ({ room: roomId, active: roomId !== '' }));
   const load = (room: string) => answer('loadTyping', [room], {} as never, {} as never, { available: true, watch, later } as never);
@@ -71,4 +69,62 @@ test('leaving the foreground stops the typing listener without sending a typing 
   expect(await load('')).toEqual({ room: '', active: false });
   expect(watch.mock.calls).toEqual([['typing']]);
   expect(later.mock.calls).toEqual([[{ op: 'typing', roomId: 'room' }], [{ op: 'typing', roomId: '' }]]);
+});
+
+const raw = (id: string, isOwn = true) => ({
+  ...own, id, event: id, isOwn, sender: isOwn ? 'me' : 'other', senderName: isOwn ? 'Me' : 'Ana',
+  time: 4000, isDelivered: isOwn, body: 'Hello', audio: {}, video: {}, file: {}, reply: {},
+});
+const transcript = (room: string, messages: ReturnType<typeof raw>[], direct = true) => {
+  const native = { available: true, watch() {}, later: async () => ({ atStart: true, settling: false, firstUnread: '', messages }) };
+  return async () => (await answer('loadMessages', [room, direct, direct ? 'Ana' : 'Study group', 0, 'signal', 'thread'],
+    {} as never, {} as never, native as never)).messages;
+};
+
+test('a direct read marker separates runs until the newer message is read', async () => {
+  const first = { ...raw('a'), readers: [ana] };
+  const next = raw('b');
+  const load = transcript('read-boundary', [first, next]);
+  expect(await load()).toMatchObject([
+    { status: 'Read', statusTime: ana.time, ticks: 3, endsRun: true, readBreak: true },
+    { status: 'Delivered', ticks: 2, readBreak: false },
+  ]);
+  next.readers = [{ ...ana, time: 5000 }];
+  expect(await load()).toMatchObject([
+    { status: '', endsRun: false, readBreak: false },
+    { status: 'Read', statusTime: 5000, ticks: 3, readBreak: false },
+  ]);
+});
+
+test('incoming messages leave the direct read and delivery markers on their own rows', async () => {
+  const first = { ...raw('first'), readers: [ana] };
+  const next = raw('next');
+  const incoming = { ...raw('reply', false), readers: [ben] };
+  const load = transcript('interleaved', [first, incoming, next, raw('latest', false)]);
+  expect(await load()).toMatchObject([
+    { status: 'Read', ticks: 3, endsRun: true, readBreak: false },
+    { status: '', ticks: 0, readBreak: false },
+    { status: 'Delivered', ticks: 2, endsRun: true, readBreak: false },
+    { status: '', ticks: 0, readBreak: false },
+  ]);
+  next.readers = [{ ...ana, time: 5400 }];
+  expect((await load()).map(m => m.status)).toEqual(['', '', 'Read', '']);
+});
+
+test('group readers stay on the latest outgoing and incoming messages without a direct read break', async () => {
+  const old = { ...raw('old'), readers: [ana] };
+  const latest = raw('latest');
+  const incoming = { ...raw('incoming', false), readers: [ben] };
+  const load = transcript('group-readers', [old, latest, incoming], false);
+  expect(await load()).toMatchObject([
+    { status: '', ticks: 0, endsRun: false, readBreak: false },
+    { status: 'Delivered', ticks: 2, readBreak: false },
+    { status: 'Seen by Ben', ticks: 0, readBreak: false },
+  ]);
+  latest.readers = [ana, ben];
+  expect(await load()).toMatchObject([
+    { status: '', ticks: 0, endsRun: false, readBreak: false },
+    { status: 'Seen by Ana and Ben', ticks: 3, readBreak: false },
+    { status: 'Seen by Ben', ticks: 0, readBreak: false },
+  ]);
 });

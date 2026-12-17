@@ -48,7 +48,7 @@ component MessageActions
     canTranscribe: bool
     canEdit: bool
     canDelete: bool
-    canBookmark: bool
+    hasEvent: bool
     bookmarked: bool
     reply: action
     share: action
@@ -62,7 +62,8 @@ component MessageActions
   view
     scroll width="14.5rem" max-width="100%" max-height=maxHeight padding="6px 0" border-radius=22 backgroundMaterial="material" role="menu"
       testId="message-actions" transform-origin=origin animation=motion
-      MenuRow(label="Reply", symbol="symbol:icon.arrowshape-turn-up-left", press=reply, destructive=false, identifier="menu-reply")
+      if hasEvent
+        MenuRow(label="Reply", symbol="symbol:icon.arrowshape-turn-up-left", press=reply, destructive=false, identifier="menu-reply")
       if canShare
         MenuRow(label="Share", symbol="symbol:share", press=share, destructive=false, identifier="menu-share")
       if canForward
@@ -72,7 +73,7 @@ component MessageActions
       if canTranscribe
         MenuRow(label="Transcribe", symbol="symbol:icon.transcribe", press=transcribe, destructive=false, identifier="menu-transcribe")
       MenuRow(label="Mark as Unread", symbol="symbol:icon.mark-unread", press=markUnread, destructive=false, identifier="menu-unread")
-      if canBookmark
+      if hasEvent
         MenuRow(label=(bookmarked ? "Remove Bookmark" : "Bookmark"), symbol=(bookmarked ? "symbol:icon.bookmark-slash" : "symbol:bookmark"),
           press=bookmark, destructive=false, identifier="menu-bookmark")
       if canEdit or canDelete

@@ -71,7 +71,7 @@ members Multiplexer
     // an action reads state as it was when it began, so what this one decides is bound first.
     let flies = not (viewport.prefersReducedMotion or pageFrame.unavailable or pill.unavailable)
     flightPhase = flies ? 1 : 0
-    flightHold = not atTranscriptEnd and flies
+    flightHold = flies and not (replying ? atReplyEnd : atTranscriptEnd)
     flightBottom = pageFrame.y + pageFrame.height - pill.y - pill.height
     fieldBottom = pill.y + pill.height
     fieldX = pill.x
@@ -80,7 +80,7 @@ members Multiplexer
     flightScale = voice ? 0.9 : 0.73 + 0.2 * min(1, max(0, (pill.height - 48) / 100))
     if not flies
       sentAway = id
-    else if atTranscriptEnd
+    else if not replying and atTranscriptEnd
       scrollIntoView("transcript", id, offset=1000000, behavior="smooth")
     flightSlide = 0
     flightShift = 0
@@ -102,7 +102,7 @@ members Multiplexer
     else if (flightVoice ? failed(sentVoice) : failed(sent)) or (match flightMessage { case some(m) => m.state == "failed", case none => false })
       flightPhase = 0
     else if flightHold
-      if atTranscriptEnd and flightMessage != none
+      if (replying ? atReplyEnd : atTranscriptEnd) and flightMessage != none
         flightHold = false
         flightAt = stamp
       else if stamp - flightAt > 1500
@@ -149,8 +149,8 @@ members Multiplexer
         flightPhase = 4
       if stamp - squashAt >= 35
         let target = match flightMessage { case some(m) => m.id, case none => flightId }
-        let row = frame(flightVoice ? `voice-${target}` : `bubble-${target}`)
-        let container = frame(`row-${target}`)
+        let row = frame(replying ? (flightVoice ? `focused-voice-${target}` : `focus-${target}`) : (flightVoice ? `voice-${target}` : `bubble-${target}`))
+        let container = frame(replying ? `focus-row-${target}` : `row-${target}`)
         if not row.unavailable and not row.provisional and not container.unavailable and not container.provisional
           let below = container.y + container.height - row.y - row.height
           let end = fieldBottom - frame("composer-glass").height - 6 - (composerSurface.desktop ? 8 : 0) - below
@@ -160,7 +160,7 @@ members Multiplexer
   task failedTextSend when failed(sent)
     after(1, restoreSendDraft)
   // the sent row is in the list now: the chat scrolls to it, to the very end.
-  task endBeforeFlight when flightHold and flightPhase > 0 and flightRoom == openRoom and flightMessage != none key=flightId
+  task endBeforeFlight when (flightHold or replying) and flightPhase > 0 and flightRoom == openRoom and flightMessage != none key=flightId
     after(1, toEnd)
   task sendingFlight when flightPhase > 0
     every(frame, animateSend)
