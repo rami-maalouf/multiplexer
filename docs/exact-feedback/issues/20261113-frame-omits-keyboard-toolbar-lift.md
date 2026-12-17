@@ -25,3 +25,13 @@ Observed with Exact `6f4917bda` and exact-templates `041917c`. Kept local; not s
 ## Bottom-anchored send flight (2026-11-13)
 
 A bottom-anchored overlay also needed calibration against its measured initial frame. A direct route-height formula overshot the destination and jumped at handoff. Correcting the anchor using the measured flier bottom removed that discontinuity in the inspected native recordings. Multiline sends must use the current composer height when capping the landing target, because clearing the composer changes its height. No framework change was needed.
+
+## Focused conversations (2026-12-17)
+
+A scrollable group of replies anchored above a keyboard toolbar needs to know
+the space between the field and the top bar. The chat recipe and scrolling
+reference explain bounding a list and following its end. Neither gives the
+displayed height above a lifted toolbar. About two minutes looking for it.
+Reusing the native field measurement after the keyboard settled avoided a
+fixed keyboard-height assumption. A keyboard-adjusted visible rectangle for
+the route would help.

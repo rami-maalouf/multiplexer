@@ -51,3 +51,12 @@ for the overlaid composer. Targeting the padded end with a large offset and inst
 behavior kept two successive replies above the composer. This case took about six
 minutes. A visibility check that includes the keyboard and a recipe for a padded
 transcript would catch it. This observation does not establish a missing row.
+
+## Focused reply list (2026-12-17)
+
+The focused list opened at the original in a conversation with 28 test replies.
+An optimistic send called scrollIntoView for its new key in the same action.
+A screenshot after the send still showed the original and the first replies.
+Waiting for the key to exist and tracking this list's own end put the send
+above the keyboard. About a minute comparing the two drives. The chat recipe
+could show this case alongside the usual send from the end.

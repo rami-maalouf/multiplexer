@@ -45,3 +45,10 @@ A second simulator build on December 12 also paused after the package completion
 ## Release archive follow-up (2026-12-12)
 
 The optimized Rust build reported 95 seconds and the Swift package reported 116.58 seconds. Compiler processes continued running after both completion messages, with the archive still pending. Showing the active native compilation stage would distinguish progress from a stalled build.
+
+## First drive after a clean install (2026-12-17)
+
+The app was already running on the simulator. The next agent drive printed
+only the toolchain selection for over three minutes. The process list showed
+a quiet build of the JavaScript bake helper. Announcing this stage on a cold
+cache would distinguish compilation from waiting for the simulator.

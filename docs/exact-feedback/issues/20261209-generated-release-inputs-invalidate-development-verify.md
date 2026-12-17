@@ -17,3 +17,9 @@ A second 2026-12-11 reproduction on a fresh checkout took 210 seconds for the fi
 ### Agent drive on 2026-12-16
 
 On `79621e7ce` changing a fixture made `agent ios` rebuild, then refuse the fresh development app with "out/app.plan changed since ... receipt.json was built". A second drive without edits rebuilt and launched successfully. No release build was involved.
+
+## After an installed simulator drive (2026-12-17)
+
+Switching from an installed test fixture to a longer conversation in agent ios
+gave "ios build is stale" for out/app.hbc, out/app.plan and out/module.rs.
+The same command with the same fixture worked on retry. About twenty seconds.

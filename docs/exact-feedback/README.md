@@ -200,12 +200,12 @@ Later-lane evidence (2026-11-04): communities and Requests, finding 122; New Spa
 | 168 | A box's `height` refuses a text-style length that its `font-size` takes, and `contract build --json` prints the one refusal once per use site (seven times). | About 2 min | P3 | [a-box-height-refuses-a-text-style](issues/20261114-a-box-height-refuses-a-text-style.md) |
 | 169 | `openURL` and the in-app browser cannot open a link only in an installed app that claims it, then fall back; the app module has no log call. | About 12 min | P3 | [openurl-has-no-universal-links-only](issues/20261114-openurl-has-no-universal-links-only.md) |
 | 170 | A wrapped row in a list section has a tall gap (about 38 points) between its lines on iOS, and `row-gap` is accepted but ignored. | About 6 min | P3 | [a-wrapped-row-in-a-list-section](issues/20261114-a-wrapped-row-in-a-list-section-has-a-tall-line-gap.md) |
-| 166 | Further evidence on 2026-11-18 for the quiet JavaScript bake stage. A screenshot drive waits silently through a native rebuild, then refuses the completed build if an unused Contract file was added during it. | About 3 min | P3 | [native-drive-build-progress](issues/20261112-native-drive-build-progress.md) |
+| 166 | Further evidence on 2026-11-18 and 2026-12-17 for the quiet JavaScript bake stage. A screenshot drive waits silently through a native rebuild, then refuses the completed build if an unused Contract file was added during it. | About 3 min | P3 | [native-drive-build-progress](issues/20261112-native-drive-build-progress.md) |
 | 171 | `ios --run` installs on a different simulator than the one named in the app's `.exact/simulator` file, so the next `agent ios` builds and installs again. | About 2 min and one extra install | P3 | [ios-run-ignores-the-app-s-simulator-file](issues/20261118-ios-run-ignores-the-app-s-simulator-file.md) |
 | 172 | A clamped text of app data spills past its column without `overflow-wrap`; nothing flags it before a drive, and the sample chat app's reply bar and quote lack it. | One drive | P3 | [a-clamped-text-of-app-data-spills](issues/20261118-a-clamped-text-of-app-data-spills-without-overflow-wrap.md) |
 | 173 | The iOS host places a long-press context panel's lifted copy in one frame, so the app cannot animate it; `contextTarget` and `contextMagnify` are in no doc. | About 40 min, three builds and filmed drives | P3 | [the-host-places-a-context-panel](issues/20261118-the-host-places-a-context-panel-in-one-frame.md) |
 | 174 | The sample chat app's menu defines an exit keyframe it never uses and appears in one frame; the motion recipe omits a state-chosen `transform-origin` with a literal keyframe. | Part of a 40 min task | P3 | [the-sample-chat-app-s-menu](issues/20261118-the-sample-chat-app-s-menu-has-no-motion.md) |
-| 175 | `scrollIntoView` to a row that the same action's optimistic send adds does nothing and says nothing far from a virtualized list's end; the chat recipe does not say so or point to `scrollend`. | About 20 min, one filmed drive | P3 | [scrollintoview-to-a-row-not-yet](issues/20261118-scrollintoview-to-a-row-not-yet-in-the-list.md) |
+| 175 | Reproduced on 2026-12-17 in a focused reply list. `scrollIntoView` to a row that the same action's optimistic send adds does nothing and says nothing far from a virtualized list's end; the chat recipe does not say so or point to `scrollend`. | About 20 min, one filmed drive | P3 | [scrollintoview-to-a-row-not-yet](issues/20261118-scrollintoview-to-a-row-not-yet-in-the-list.md) |
 | 176 | An `svg` cannot sit in a text paragraph, and the inline alternative, an icon token, needs outlined strokes and is fitted into a square, so a wide glyph shrinks. | About 40 min, four drives | P3 | [an-inline-glyph-in-a-paragraph](issues/20261118-an-inline-glyph-in-a-paragraph-must-be-a-square-icon.md) |
 | 177 | A computed `vertical-align` fails only in the web target's check, reported as a `typescript-check` error at `app.ts` line 0. | A few minutes | P3 | [a-computed-vertical-align-fails](issues/20261118-a-computed-vertical-align-fails-only-in-the-web-check.md) |
 | 178 | `contract vocab svg` does not say which font an svg's `em` follows; sizes were set by eye. | Several screenshot drives | P3 | [contract-vocab-svg-em](issues/20261118-contract-vocab-svg-does-not-say-what-em-means.md) |
@@ -221,7 +221,7 @@ Later-lane evidence (2026-11-04): communities and Requests, finding 122; New Spa
 | 188 | A simulator CLI launch can block the image workers opening capture assets, leaving remote thumbnails blank. | About seven minutes | P2 | [simulator capture asset path](issues/20261207-simulator-capture-asset-path.md) |
 | 189 | A windowed iOS list with a fixed header and scrolling pins needs an independently measured header and a synthetic first row. | About ten minutes | P3 | [windowed list header](issues/20261209-windowed-list-header.md) |
 | 190 | Observe includes full URLs and route parameters in navigation metrics. | Two exporter filters and a payload regression test | P1 | [private route values](issues/20261209-observe-private-route-values.md) |
-| 191 | Generated outputs invalidate the verifier’s development receipt, including after a development-only build (2026-12-11) and a fixture change (2026-12-16). | One repeated iOS verify run | P3 | [cross-profile staleness](issues/20261209-generated-release-inputs-invalidate-development-verify.md) |
+| 191 | Generated outputs invalidate the verifier’s development receipt, including after a development-only build (2026-12-11) and fixture changes (2026-12-16 and 2026-12-17). | One repeated iOS verify run | P3 | [cross-profile staleness](issues/20261209-generated-release-inputs-invalidate-development-verify.md) |
 | 192 | A mismatched installed clipboard package produces an origin schema error (reproduced 2026-12-12). | About two minutes | P3 | [package mismatch](issues/20261211-native-package-schema-mismatch.md) |
 | 193 | Pressable padding around a focused field needs its own focus retention. | About a minute | P3 | [composer focus](issues/20261212-chat-recipe-omits-focus-retention-on.md) |
 | 194 | A migrated controls screen passes the iOS build and launches into a menu error. | About 12 min | P1 | [apple-migration-accepts-menu-controls-that](issues/20261212-apple-migration-accepts-menu-controls-that.md) |
@@ -279,7 +279,7 @@ it must keep `!/.exact/diary/`.
 
 | Finding | Cost | Severity | Evidence |
 |---|---|---|---|
-| frame omits the keyboard toolbar lift | about 45 min | P3 | [keyboard geometry](issues/20261113-frame-omits-keyboard-toolbar-lift.md) |
+| frame omits the keyboard toolbar lift, including when bounding a reply list (2026-12-17) | about 45 min | P3 | [keyboard geometry](issues/20261113-frame-omits-keyboard-toolbar-lift.md) |
 | framework symlink fails source identity capture (also reproduced 2026-12-07, 2026-12-13 and 2026-12-16) | about 5 min and rebuilding | P3 | [build paths](issues/20261113-symlink-framework-source-identity.md) |
 | a row found by the test is still under the keyboard after scrolling to its end (2026-12-13) | about 6 min | P3 | [keyboard toolbar](issues/20261118-scrollintoview-to-a-row-not-yet-in-the-list.md) |
 | chat recipe omits the template send handoff | about 20 min | P3 | [send recipe](issues/20261113-chat-send-motion-recipe.md) |
@@ -308,6 +308,8 @@ it must keep `!/.exact/diary/`.
 | a temporary native trace rebuilds vendor bindings | several minutes | P2 | [native rebuild](issues/20261027-module-swift-recompiles-vendor-bindings.md) |
 
 ## Sent to the Exact team
+
+Focused replies, 2026-12-17. Receipt `1b473962-4189-4a7d-b714-faba4ac39b41` covers only the [approved diary](../../apps/multiplexer/.exact/diary/sent/2026-12-16-reply-threads.md). The isolated submission included zero commands and zero attachments. Hashes of the remaining 22 diaries and the command log matched afterward.
 
 Message motion, 2026-12-16. Receipt `aceba915-35ec-49f2-8eeb-f18610d5dd55` covers only the [approved diary](../../apps/multiplexer/.exact/diary/sent/2026-12-16-message-motion.md). The isolated preview matched the diary with no attachments. The other 22 diaries, all seven command entries and the command cursor stayed unchanged.
 
