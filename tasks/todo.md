@@ -12,7 +12,8 @@
 - [x] Deploy the [server change](../server/README.md#suppressing-bridge-setup-and-imported-history) from the configured MacBook after rerunning the ten offline tests. Synapse 1.164.0 restarted successfully. The playbook reported four changes and zero failures. Self-check reported 36 OK and zero failures. The deployed file and configuration matched the local SHA-256 `59b8b862a2a9c87cee27b428dfb372ce850236a40361da76f20de28ac284c090`. Module import passed. Matrix returned 200 and Sygnal rejected GET with the expected 405. Docker logging was disabled, so startup warnings could not be checked.
 - [x] Publish `fbc4b3a` from main to the [existing AppDrop](https://appdrop.app/d/nb2nfrv68c). Independent readback confirmed build 19, revision 17, the original bundle ID and recipient signing. All 13 archive checks passed. The separate distribution export check was skipped. Confirm the foreground handler in the release module and the shared scope source in the matching extension symbols.
 - [x] Send the two approved Exact diaries in isolation. [Receipt and scope](../docs/exact-feedback/README.md#sent-to-the-exact-team) exclude other diaries, commands and attachments.
-- [ ] Check physical delivery, cleanup and live bridge imports with approved test accounts. This release updated the shared preview only. No direct device install, real account access or test messages.
+- [x] Export the published build 19 archive for direct installation. Verify both signatures, profiles, shared access, development push and matching executable UUIDs for the app, notification extension and three frameworks. Update the paired iPhone 16 Pro in place. CoreDevice reported a single Mux installation under the original bundle ID, changing from 0.1.0 build 18 to build 19. The app stayed closed.
+- [ ] Check physical delivery, cleanup and live bridge imports with approved test accounts. No real account access or test messages during installation.
 
 ## iPhone build 18 (2026-12-17)
 
