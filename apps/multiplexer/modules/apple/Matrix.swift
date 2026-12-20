@@ -77,8 +77,8 @@ final class Matrix: ExactModule {
         }
         #else
         lifecycle.append(NotificationCenter.default.addObserver(forName: UIApplication.didBecomeActiveNotification,
-                                                                 object: nil, queue: .main) { [weak self] _ in
-            self?.context.changed("chat-notifications")
+                                                                 object: nil, queue: .main) { [weak context] _ in
+            context?.changed("chat-notifications")
         })
         let changed: @MainActor @Sendable (Bool) -> Void = { [weak self] front in
             if front { self?.phoneContacts.invalidate() }
