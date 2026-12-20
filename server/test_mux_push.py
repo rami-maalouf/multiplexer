@@ -87,6 +87,7 @@ class PushTest(IsolatedAsyncioTestCase):
                 access_token=None,
                 data={
                     "format": "event_id_only",
+                    "default_payload": {"mux_session": "synthetic-session"},
                     "url": "https://gateway.invalid/_matrix/push/v1/notify",
                 },
             )
@@ -119,7 +120,11 @@ class PushTest(IsolatedAsyncioTestCase):
     async def test_new_portal(self):
         fresh_id = await self.new_portal()
         self.assertEqual(self.post.await_count, 1)
-        self.assertEqual(self.post.await_args.args[1]["notification"]["event_id"], fresh_id)
+        payload = self.post.await_args.args[1]["notification"]
+        self.assertEqual(payload["event_id"], fresh_id)
+        self.assertEqual(
+            payload["devices"][0]["data"]["default_payload"]["mux_session"], "synthetic-session"
+        )
 
     async def test_original_gateway_behavior(self):
         self.pusher = self.create_pusher(APP, install=False)

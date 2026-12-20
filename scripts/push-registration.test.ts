@@ -63,13 +63,14 @@ func moduleLog(_ line: String) {}
         precondition(refreshed.keychain.value?.pushkey == Pusher.pushkey(apnsToken: Data([1])))
         var raw = try JSONSerialization.jsonObject(with: Data(refreshed.account.payload.utf8)) as! [String: Any]
         let scope = raw.removeValue(forKey: "mux_session") as? String
-        precondition(scope?.isEmpty == false, "raw fallback cannot be matched to its session")
+        precondition(scope == NotificationScope.identifier(store: "store"), "raw fallback cannot be matched to its session")
         let expected = try JSONSerialization.jsonObject(with: Data(Pusher.apnsPayload.utf8)) as! NSDictionary
         precondition((raw as NSDictionary) == expected)
         let next = Matrix()
         next.keychain.value?.store = "second-store"
         _ = try await next.registerPush()
         let nextRaw = try JSONSerialization.jsonObject(with: Data(next.account.payload.utf8)) as! [String: Any]
+        precondition(nextRaw["mux_session"] as? String == NotificationScope.identifier(store: "second-store"))
         precondition(nextRaw["mux_session"] as? String != scope)
 
         let changedWhileWaiting = Matrix()
