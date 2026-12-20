@@ -76,6 +76,10 @@ final class Matrix: ExactModule {
             })
         }
         #else
+        lifecycle.append(NotificationCenter.default.addObserver(forName: UIApplication.didBecomeActiveNotification,
+                                                                 object: nil, queue: .main) { [weak self] _ in
+            self?.context.changed("chat-notifications")
+        })
         let changed: @MainActor @Sendable (Bool) -> Void = { [weak self] front in
             if front { self?.phoneContacts.invalidate() }
             self?.inFront = front
@@ -322,9 +326,17 @@ final class Matrix: ExactModule {
                          "readers": $0.readBy.map { ["name": $0.name, "time": Double($0.timestamp ?? 0)] }]
                     }])
                 case "clearChatNotifications":
-                    let count = try await ChatNotifications.clear(userId: request["owner"] as? String ?? "",
-                        roomId: request["roomId"] as? String ?? "", currentUser: { try self.stored()?.session.session.userId })
+                    #if os(iOS)
+                    let owner = request["owner"] as? String ?? ""
+                    let count = await ChatNotifications.clear(userId: owner, roomId: request["roomId"] as? String ?? "",
+                                                              reading: request["reading"] as? Bool ?? false) {
+                        guard let stored = try? self.keychain.read(), stored.session.userId == owner else { return nil }
+                        return stored.store
+                    }
                     reply.send(["count": count])
+                    #else
+                    reply.send(["count": 0])
+                    #endif
                 case "markRead":
                     // the screen asks once the reader has seen the chat's newest message; a load does not.
                     let account = try await signedIn()
