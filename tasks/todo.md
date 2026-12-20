@@ -1,5 +1,16 @@
 # Mux: tasks
 
+## Chat notifications and curved sends (2026-12-20)
+
+- [x] Reproduce a late push with the pinned host presenter. After the initial cleanup it requested both a banner and a list entry. Verify that the open conversation filters matching pushes while at the newest message, forwards taps and other alerts, and restores the host delegate when leaving. Refresh cleanup on activation and when the cached transcript becomes live. See [notification handling](../docs/notification-taps.md).
+- [x] Reproduce a raw fallback missing any account scope and a stale push acquiring another account's destination. Register a marker derived from the random per-sign-in store identifier. Check scoped and unscoped fallbacks, other accounts, other rooms, expiration, sender photos and malformed destinations. Existing raw alerts without an owner cannot safely be selected.
+- [x] Reproduce a LinkedIn conversation with a bot invitation, 50 old messages and one fresh message using the pinned Synapse HTTP pusher and an offline gateway. Without the module the gateway received 52 requests. With it only the fresh message arrived. All ten [offline tests](../server/test_mux_push.py) passed, including sandbox, bot warnings, retries and unsupported versions. Check the Ansible module paths and digest locally. The one-minute grace period protects messages triggering room creation but can admit recent imports or miss an unusually delayed first message.
+- [x] Restore the outgoing text bubble's horizontal lead, contraction and leftward expansion while keeping the list and receipts coordinated. A short text on a 402-point-wide iPhone simulator narrowed to 48 points and settled at 66. The preceding build narrowed to 58 and the earlier curve to 50. Inspect short, multiline and focused sends using fictional data.
+- [x] Check dark and light appearances and Reduce Motion. The normal-speed recording stays in this checkout with the other ignored captures.
+- [x] Pass 149 Bun checks across the app and scripts, including the simulator communication intent test. Seven archive and distribution checks require release artifacts and were skipped. Compile the notification extension against the iPhone SDK and run the Contract JSON check. Check the Exact issue format with the local Exact 2 issue tool.
+- [x] Rebuild after correcting the activation observer's Swift capture warning. Verify the installed app and module match the new binaries. All 20 native iOS tests passed. Light and dark screens and relaunch had no findings. All 22 screens fit at the largest text size. The optional Lean check was unavailable. Shut down the simulator.
+- [ ] Deploy the [server change](../server/README.md#suppressing-bridge-setup-and-imported-history) and distribute the iPhone build after approval. Verify physical notification delivery, entry and return with test accounts. No production changes or real-account access in the local checks.
+
 ## iPhone build 18 (2026-12-17)
 
 - [x] Push `bae7612` on main. Verify the pinned Exact Apple host at `79621e7ce`, matching MatrixCore source copies and 15 passing publishing, installation and configuration tests.

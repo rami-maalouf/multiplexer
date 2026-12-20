@@ -40,19 +40,22 @@ a cross-process identity, and JSON-encoded `notifications.notificationclick`
 arguments. Exact owns launch-time queuing and duplicate callback suppression.
 Do not replace this with an unscoped `navigate` URL: that bypasses the account check.
 
-## Old messages a bridge fills in
+## Bridge setup and imported history
 
-When a bridge makes a new chat, it fills it with the messages from before (up to 50). On our
-server each one is sent as an ordinary message with its original time, and the server pushes
-every one: no push rule can tell them from news, and the push carries no time. The extension
-reads the message's time (`PushContent.timestamp`). A message more than ten minutes older
-than its push is shown quiet: no sound, no banner, no screen wake (`NotificationAge.swift`).
-The extension also removes the quiet notifications already delivered for the same chat, so a
-chat's history leaves about one entry in Notification Center. iOS lets an extension change a
-notification but not drop it; dropping needs Apple's restricted
-`com.apple.developer.usernotifications.filtering` entitlement, which the app does not have.
-A push whose message cannot be read in time keeps its "New message" alert, since its age is
-not known. Opening the chat removes the quiet entries as it removes the others.
+The [Synapse filter](../server/README.md#suppressing-bridge-setup-and-imported-history)
+runs before the push gateway. Once deployed, it skips bridge setup invitations
+and successful chat creation notices for Mux. It keeps bot warnings, login
+requests and ordinary messages. It also skips an imported message when the
+original timestamp is more than one minute before the verified bridge room
+was created. A message that triggered creation can precede the room by a few
+seconds. Imports within that minute can still alert. A gateway retry does not
+change this decision. The conversation and its history remain available.
+
+On a server without the filter, the iPhone extension can still make a bridged
+message over ten minutes old passive and remove earlier passive entries for
+that conversation. This fallback depends on reading the message in time.
+It can leave an entry in Notification Center. A timeout can still show
+“New message”. The app has no notification filtering entitlement.
 
 ## Regression checks
 
@@ -61,7 +64,8 @@ On the Mac, set `EXACT2` to the framework checkout used to build the app:
 ```sh
 EXACT2=/path/to/exact bun test scripts/notification-activation.test.ts \
   scripts/notification-service.test.ts scripts/notification-age.test.ts \
-  apps/multiplexer/notification-target.test.ts
+  scripts/push-registration.test.ts apps/multiplexer/notification-target.test.ts
+uv run server/test_mux_push.py
 SIMULATOR=<owned-booted-udid> bun test scripts/communication-notification.test.ts
 ```
 
