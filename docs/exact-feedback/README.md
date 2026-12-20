@@ -310,6 +310,8 @@ it must keep `!/.exact/diary/`.
 
 ## Sent to the Exact team
 
+Conversation notifications and curved sends, 2026-12-20. Receipt `051df8cf-895b-46f4-ba95-80cb06f5328e` covers the approved [notification diary](../../apps/multiplexer/.exact/diary/sent/2026-12-20-notification-delivery.md) and [send animation diary](../../apps/multiplexer/.exact/diary/sent/2026-12-20-send-curve.md). The isolated submission contained zero logged commands and zero attachments. The other 22 diaries stayed local.
+
 Send and receipt motion, 2026-12-17. Receipt `dadad053-6e28-4d53-82c5-abd85cddc5bf` covers only the [approved diary](../../apps/multiplexer/.exact/diary/sent/2026-12-17-receipt-motion.md). The isolated request contained zero commands and zero attachments. Hashes of the other 22 diaries, command log and command cursor matched afterward.
 
 Focused replies, 2026-12-17. Receipt `1b473962-4189-4a7d-b714-faba4ac39b41` covers only the [approved diary](../../apps/multiplexer/.exact/diary/sent/2026-12-16-reply-threads.md). The isolated submission included zero commands and zero attachments. Hashes of the remaining 22 diaries and the command log matched afterward.
