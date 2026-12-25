@@ -1,5 +1,14 @@
 # Mux: tasks
 
+## iPhone build 20 (2026-12-25)
+
+- [x] Check build 19 on both destinations. It lacked Storage. Bring the Storage changes alone onto main, preserve the earlier notification fixes and leave the toolchain migration on its own branch.
+- [x] Pass the contract check and 151 Bun tests. Seven tests require release artifacts. The first iOS verification caught a 20-point Storage target and a missing cross-platform icon fallback. Add a 44-point minimum and a portable drawing, inspect the Settings and empty Storage screens, then repeat verification on iPhone 17. All 21 tests passed, light and dark checks and relaunch were clean, and all 23 screens fit at maximum text size. The optional Lean tooling was unavailable.
+- [x] Restore missing locked Cargo dependencies and regenerate stale SDK stat caches. Under heavy machine load, packaging the preview exceeded the 30-second test limit twice. With a three-minute limit the same assertions passed in 69 seconds. All 13 applicable archive checks passed. The separate App Store export check was skipped.
+- [x] Publish main at `0844987` to the [existing AppDrop](https://appdrop.app/d/nb2nfrv68c). Recheck the source bundle, recipient signing, build 20 and revision 18. No access changes.
+- [x] Export the same archive with the matching development profiles after automatic signing selected a wildcard profile. Verify signatures, shared groups, notification entitlements, matching executable UUIDs for the app, notification extension and three frameworks, and Storage in both modules. CoreDevice confirmed the in-place update from 0.1.0 build 19 to 20. No app launch, chat access or deletion on the paired phone.
+- [x] Send the approved release diary alone. [Receipt and scope](../docs/exact-feedback/README.md#sent-to-the-exact-team) exclude the 22 other pending diaries, commands and attachments.
+
 ## Local media storage (2026-12-20)
 
 - [x] Add Settings > Storage to the shared app sources, with a size chart, cache categories, chat totals, sent and received filters, a review sheet, automatic downloads and an oldest-first size limit. Count hard-linked share copies once. Clean up the recorder and encoder inputs after successful voice enqueue.
