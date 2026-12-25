@@ -50,6 +50,7 @@
         "/labels/edit",
         "/labels/pick",
         "/settings",
+        "/settings/storage",
         "/bookmarks",
         "/scheduled",
         "/scheduled/:delay/time",
@@ -100,6 +101,7 @@
   ],
   "modules": [
     "accent-picker",
+    "media-storage",
     "overscroll-lights",
     "zoom-photo"
   ],

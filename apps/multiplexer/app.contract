@@ -307,6 +307,7 @@ routes nav
     labelEdit "/labels/edit"
     labelPick "/labels/pick"
     settings "/settings"
+      mediaStorage "/settings/storage"
     bookmarks "/bookmarks"
     scheduled "/scheduled"
       laterChange "/scheduled/:delay/time"
@@ -1260,6 +1261,8 @@ component Multiplexer
   // the up-down button opens the filter sheet; a row chooses a network ("": every network) and
   // closes it.
   // the title's menu: Settings; Select Chats and Merge Chats come later.
+  action showStorage
+    nav = push(nav, path("mediaStorage"))
   action showSettings
     nav = push(nav, path("settings"))
   action chooseSpeed(s: number)
@@ -1775,8 +1778,13 @@ component Multiplexer
                   text "Back to sample inbox"
         if e.name == "loginHelp"
           LoginHelp(route=`${e.id}`, close=back)
+        if e.name == "mediaStorage"
+          column navigationKey=`${e.id}` position="absolute" inset=0 display="flex" flex-direction="column" background-color="-exact-grouped-background" testId="storage"
+            header display="flex" align-items="center"
+              text "Storage" role="heading" aria-level=2 flex=1
+            media-storage flex=1 min-height=0 testId="media-storage"
         if e.name == "settings"
-          SettingsScreen(contacts=phoneContacts, contactsBusy=pending(contactsChanged), contactsFailed=(failed(phoneContacts) or failed(contactsChanged)), toggleContacts=togglePhoneContacts, chooseAccent=chooseAccent, resetAccent=resetAccent, appearance=appearance, route=`${e.id}`, userId=session.userId, profile=profile, speed=voiceSpeed, chooseSpeed=chooseSpeed,
+          SettingsScreen(showStorage=showStorage, contacts=phoneContacts, contactsBusy=pending(contactsChanged), contactsFailed=(failed(phoneContacts) or failed(contactsChanged)), toggleContacts=togglePhoneContacts, chooseAccent=chooseAccent, resetAccent=resetAccent, appearance=appearance, route=`${e.id}`, userId=session.userId, profile=profile, speed=voiceSpeed, chooseSpeed=chooseSpeed,
             signOut=askSignOut, recovery=recovery, recoveryDraft=recoveryDraft, unlocking=pending(unlocked), refused=recoveryRefused,
             typeKey=typeRecoveryKey, unlock=unlockRecovery, largeText=viewport.accessibilityTextSize,
             notifications=notifications.state, messageNotifications=messageNotifications,

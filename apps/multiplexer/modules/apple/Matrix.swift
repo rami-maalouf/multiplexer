@@ -26,6 +26,9 @@ final class Matrix: ExactModule {
             OverscrollLightsInstance(module, props, events)
         }
         #endif
+        views["media-storage"] = ExactNativeFactory(for: Matrix.self, firstFrame: true) { module, _, events in
+            MainActor.assumeIsolated { MediaStorageInstance(module, events) }
+        }
         return views
     }
 
@@ -94,7 +97,12 @@ final class Matrix: ExactModule {
     }
     /// Topics that changed and app.ts has not heard of yet: a burst of changes becomes one ask.
     private var changedTopics: Set<String> = []
-    /// Downloaded pictures, as `app:/cache/matrix-media/<name>` in the view.
+    @MainActor lazy var downloads = MediaDownloads(cache: context.cache)
+    @MainActor func didClearMedia() {
+        shownThumbnails = shownThumbnails.filter { $0.value.hasPrefix("app:/tmp/") }
+        failedDownloads.removeAll()
+    }
+    // downloaded pictures, videos and audio, separate from upload staging.
     var media: URL { context.cache.appendingPathComponent("matrix-media", isDirectory: true) }
     /// Thumbnails on their way, and ones that failed (not tried again until the next launch).
     private var downloading: Set<String> = [], failedDownloads: Set<String> = []
@@ -307,6 +315,7 @@ final class Matrix: ExactModule {
                     let opening = try await account.opening(roomId: roomId, limit: request["limit"] as? Int ?? 20,
                                                             early: request["early"] as? Bool ?? true)
                     let messages = opening.messages
+                    downloads.observe(messages, room: roomId, account: account, directory: media)
                     reply.send(["atStart": opening.atStart, "firstUnread": opening.firstUnread ?? "", "settling": opening.settling,
                                 "messages": messages.map {
                         ["id": $0.id, "presentationId": $0.presentationId, "event": $0.eventId, "sender": $0.sender, "senderName": $0.senderName, "body": $0.body,
@@ -363,16 +372,19 @@ final class Matrix: ExactModule {
                 case "photo":
                     let file = try await signedIn().imageFile(roomId: request["roomId"] as? String ?? "",
                                                               messageId: request["messageId"] as? String ?? "", full: true, directory: media)
+                    downloads.opened(file, request: request, kind: .images)
                     reply.send(["path": "app:/cache/matrix-media/\(file.lastPathComponent)"])
                 case "video":
                     // a video message's video, downloaded once to play.
                     let file = try await signedIn().videoFile(roomId: request["roomId"] as? String ?? "",
                                                               messageId: request["messageId"] as? String ?? "", directory: media)
+                    downloads.opened(file, request: request, kind: .videos)
                     reply.send(["path": "app:/cache/matrix-media/\(file.lastPathComponent)"])
                 case "audio":
                     // a voice message's sound, downloaded once to play.
                     let file = try await signedIn().audioFile(roomId: request["roomId"] as? String ?? "",
                                                               messageId: request["messageId"] as? String ?? "", directory: media)
+                    downloads.opened(file, request: request, kind: .audio)
                     reply.send(["path": "app:/cache/matrix-media/\(file.lastPathComponent)"])
                 case "prepareVoice", "sendVoice":
                     // a recording made ready (Ogg Opus, its length and waveform), then sent as a voice message.
@@ -389,6 +401,7 @@ final class Matrix: ExactModule {
                 case "file":
                     let file = try await signedIn().fileContent(roomId: request["roomId"] as? String ?? "",
                                                                  messageId: request["messageId"] as? String ?? "", directory: files)
+                    downloads.opened(file, request: request)
                     let folder = file.deletingLastPathComponent().lastPathComponent
                     reply.send(["path": "app:/cache/matrix-files/\(folder)/\(file.lastPathComponent)", "name": file.lastPathComponent])
                 case "recovery":
@@ -426,6 +439,7 @@ final class Matrix: ExactModule {
                     // a photo's or file's original, under its sender's name, for the share sheet.
                     let file = try await signedIn().mediaFile(roomId: request["roomId"] as? String ?? "",
                                                               messageId: request["messageId"] as? String ?? "", directory: files)
+                    downloads.opened(file, request: request)
                     let folder = file.deletingLastPathComponent().lastPathComponent
                     reply.send(["path": "app:/cache/matrix-files/\(folder)/\(file.lastPathComponent)", "name": file.lastPathComponent])
                 case "emojis":
@@ -737,7 +751,8 @@ final class Matrix: ExactModule {
     /// A chat as app.ts takes it; `listed`: the list shows it. Its picture, once downloaded,
     /// tells `topic`.
     @MainActor private func roomRecord(_ room: RoomSummary, listed: Bool, _ account: MatrixAccount, topic: String) -> [String: Any] {
-        ["id": room.id, "name": room.name, "roomName": room.roomName, "isDirect": room.isDirect, "lastMessage": room.lastMessage,
+        downloads.rooms[room.id] = room.name
+        return ["id": room.id, "name": room.name, "roomName": room.roomName, "isDirect": room.isDirect, "lastMessage": room.lastMessage,
          "lastSender": room.lastSenderName, "lastIsOwn": room.lastIsOwn, "lastStatus": room.lastStatus, "lastTime": Double(room.lastTimestamp),
          "unread": room.unreadCount, "network": room.network, "markedUnread": room.isMarkedUnread,
          "oneToOne": room.isOneToOne, "listed": listed, "nameBeforeContacts": room.nameBeforeContacts ?? "",
@@ -829,7 +844,7 @@ final class Matrix: ExactModule {
              "avatar": cached(m.chat.avatarName, topic: "search") { _ = try await account.avatarFile(roomId: m.chat.id, directory: self.media) },
              "event": m.eventId, "senderName": m.senderName, "isOwn": m.isOwn, "body": m.body, "time": Double(m.timestamp),
              "kind": m.kind.rawValue, "links": m.links,
-             "picture": cached(m.image?.thumbnailName ?? m.video?.posterName ?? "", topic: "search") {
+             "picture": cached(m.image?.thumbnailName ?? m.video?.posterName ?? "", topic: "search", origin: MediaOrigin(room: m.chat.id, own: m.isOwn, kind: .images)) {
                  _ = try await account.searchPicture(eventId: m.eventId, directory: self.media) },
              "width": m.image?.width ?? m.video?.width ?? 0, "height": m.image?.height ?? m.video?.height ?? 0,
              "seconds": Int((Double(m.video?.duration ?? m.audio?.duration ?? 0) / 1000).rounded(m.audio == nil ? .down : .toNearestOrAwayFromZero)),
@@ -861,7 +876,7 @@ final class Matrix: ExactModule {
     /// the one it showed before, if any.
     @MainActor private func thumbnail(_ account: MatrixAccount, roomId: String, message: Message) -> String {
         let key = "\(roomId)/\(message.id)"
-        let path = cached(message.image?.thumbnailName ?? "", then: .room(roomId)) {
+        let path = cached(message.image?.thumbnailName ?? "", then: .room(roomId), origin: MediaOrigin(room: roomId, own: message.isOwn, kind: .images)) {
             _ = try await account.imageFile(roomId: roomId, messageId: message.id, full: false, directory: self.media)
         }
         if path.isEmpty { return message.image == nil ? "" : shownThumbnails[key] ?? "" }
@@ -872,7 +887,7 @@ final class Matrix: ExactModule {
     /// A video message's poster as an `app:/` path once it is here (see `cached`); "" for none.
     @MainActor private func poster(_ account: MatrixAccount, roomId: String, message: Message) -> String {
         guard let video = message.video else { return "" }
-        return cached(video.posterName, then: .room(roomId)) {
+        return cached(video.posterName, then: .room(roomId), origin: MediaOrigin(room: roomId, own: message.isOwn, kind: .images)) {
             _ = try await account.videoPoster(roomId: roomId, messageId: message.id, directory: self.media)
         }
     }
@@ -922,6 +937,19 @@ final class Matrix: ExactModule {
         let replyTo = request["replyTo"] as? String ?? ""
         try await account.sendVoice(roomId: request["roomId"] as? String ?? "", note: note,
                                     replyTo: replyTo.isEmpty ? nil : replyTo, presentationId: request["presentationId"] as? String ?? "")
+        // the queue has its own copy after join. discard only this successful
+        // take and its encoder output, never a draft or another queued source.
+        let temp = context.temporary
+        if file.deletingLastPathComponent().deletingLastPathComponent().path == temp.appendingPathComponent("voice-notes").path,
+           file.lastPathComponent == "Voice message.ogg" {
+            unlink(file.path)
+            rmdir(file.deletingLastPathComponent().path)
+            if let raw = appFile(request["recording"] as? String ?? ""),
+               raw.deletingLastPathComponent().path == temp.appendingPathComponent("voice").path,
+               raw.lastPathComponent.hasPrefix("take-") {
+                unlink(raw.path)
+            }
+        }
         return ["ok": true]
     }
 
@@ -944,18 +972,19 @@ final class Matrix: ExactModule {
 
     /// A downloaded picture's `app:/` path once its file is here. Until then "": `fetch`
     /// starts (once), and when it ends app.ts is told `change`, so it asks again.
-    @MainActor func cached(_ name: String, then change: MatrixChange, fetch: @escaping () async throws -> Void) -> String {
-        cached(name, topic: topic(change), fetch: fetch)
+    @MainActor func cached(_ name: String, then change: MatrixChange, origin: MediaOrigin? = nil, fetch: @escaping () async throws -> Void) -> String {
+        cached(name, topic: topic(change), origin: origin, fetch: fetch)
     }
 
     /// The same, telling app.ts's sources that watch `topic` (`rooms`, `thread:<room id>`, `search`, `info:<room id>`).
-    @MainActor func cached(_ name: String, topic: String, fetch: @escaping () async throws -> Void) -> String {
+    @MainActor func cached(_ name: String, topic: String, origin: MediaOrigin? = nil, fetch: @escaping () async throws -> Void) -> String {
         guard !name.isEmpty else { return "" }
         if FileManager.default.fileExists(atPath: media.appendingPathComponent(name).path) { return "app:/cache/matrix-media/\(name)" }
         guard !failedDownloads.contains(name), downloading.insert(name).inserted else { return "" }
         Task { @MainActor in
             do {
                 try await fetch()
+                downloads.downloaded(media.appendingPathComponent(name), origin: origin)
                 changed(topic: topic)
             } catch {
                 failedDownloads.insert(name)
@@ -1024,6 +1053,7 @@ final class Matrix: ExactModule {
         if !forgotten { try pending.write(stored) }
         try keychain.delete()
         try? FileManager.default.removeItem(at: resolved.directory)
+        downloads.reset()
         try? FileManager.default.removeItem(at: media)
         try? FileManager.default.removeItem(at: files)
         shownThumbnails = [:]

@@ -1,5 +1,13 @@
 # Mux: tasks
 
+## Local media storage (2026-12-20)
+
+- [x] Add Settings > Storage to the shared app sources, with a size chart, cache categories, chat totals, sent and received filters, a review sheet, automatic downloads and an oldest-first size limit. Count hard-linked share copies once. Clean up the recorder and encoder inputs after successful voice enqueue.
+- [x] Exercise the native screen on a dedicated iPhone 17 simulator with a temporary Settings start route and synthetic files. 763.9 MB became 681.4 MB after clearing only 82.5 MB of sent audio. Setting a 500 MB limit left 482.3 MB. Removing 57.5 MB of received audio by chat left 424.8 MB, then Clear Media Cache left 0 B. Checked cancellation, persisted switches, light and dark appearance, an unreadable folder and Try Again. No real account used.
+- [x] Add offline checks for hard links, symlink exclusions, file replacement during review, older file attribution, the size threshold and automatic requests with a fake account. Normalize the Mac's equivalent /var and /private/var paths before checking the removal boundary.
+- [x] The contract check, 113 Bun tests and all 21 native iOS tests passed. The final simulator build cleared the full 763.9 MB fixture and showed an empty folder on disk. Rechecked the chart and stacked rows at the largest system text setting. Restored the normal startup route before the full suite.
+- [ ] Verify playback after redownloading encrypted media, send-queue recovery and cellular behavior on a physical test phone. The chart measures app download files. It excludes the SDK store, temporary working files and system-managed caches.
+
 ## Chat notifications and curved sends (2026-12-20)
 
 - [x] Reproduce a late push with the pinned host presenter. After the initial cleanup it requested both a banner and a list entry. Verify that the open conversation filters matching pushes while at the newest message, forwards taps and other alerts, and restores the host delegate when leaving. Refresh cleanup on activation and when the cached transcript becomes live. See [notification handling](../docs/notification-taps.md).
